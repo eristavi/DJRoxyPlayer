@@ -6,12 +6,15 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.9';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.9';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.9';
+} from './engine-media.js?ver=0.0.10';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.10';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.10';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.10';
 
 const players = new Set();
 const mounted = new WeakMap();
+const launchers = new Set();
+const launcherMounted = new WeakMap();
 const scheme = matchMedia('(prefers-color-scheme: dark)');
 const cls = name => 'roxyplayer-' + name;
 const sel = name => '.' + cls(name);
@@ -730,6 +733,114 @@ class Player {
 
 let sender=null, receiver=null;
 
+/** Reuse the bounded metadata queue without creating an audio element. */
+export function probeLauncherMetadata(track, signal) {
+	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
+	const task = metadataQueue.then(async () => {
+		if (signal?.aborted || !track || track.demo) return empty;
+		const url = safeUrl(track.src);
+		const tags = track.file instanceof File ? await readMP3Metadata(track.file) :
+			url ? await readRemoteMetadata(url, signal) : empty;
+		return signal?.aborted ? empty : tags;
+	}).catch(() => empty);
+	metadataQueue = task.then(() => {});
+	return task;
+}
+
+/** A launcher is a transport source, never an embedded or hidden audio player. */
+class Launcher {
+	constructor(root, config, options = {}) {
+		this.root = root;
+		this.launchOnly = true;
+		this.disposed = false;
+		this.playing = false;
+		this.time = 0;
+		this.life = new AbortController();
+		this.transport = sender ||= new Sender(players);
+		this.playlist = !!config.playlist;
+		this.playlistId = Number.isSafeInteger(config.playlistId) && config.playlistId > 0 ? config.playlistId : 0;
+		this.name = clean(config.name);
+		this.cover = safeUrl(config.cover);
+		this.tracks = (Array.isArray(config.tracks) ? config.tracks : []).slice(0,MAX_TRACKS).map(normalizeTrack);
+		this.index = this.tracks.findIndex(track => !!track.url);
+		this.appearance = appearance(config.appearance);
+		this.showName = config.showName !== false;
+		this.showCover = config.showCover !== false;
+		this.popupUrl = safeUrl(config.popupUrl);
+		this.key = sourceKey(this);
+		this.settings = launcherSettings(config.launcher, this.appearance.accent);
+		this.view = createLauncherView(root, this.settings, {
+			name: this.sourceName(),
+			artwork: this.sourceArtwork(),
+			previewArtwork: options.previewArtwork,
+			available: !!this.track?.url,
+		}, () => this.transport.open(this), this.life.signal);
+		if (!options.editor && !this.playlist && this.track?.src &&
+			this.settings.type === 'artwork' && !this.sourceArtwork() &&
+			!(this.settings.artStyle === 'custom' && this.settings.imageUrl)) {
+			const signal = this.life.signal;
+			const probe = () => {
+				probeLauncherMetadata(this.track,signal).then(tags => {
+					if (signal.aborted || this.disposed) return;
+					if (tags.metadataTitle) this.track.autoTitle = clean(tags.metadataTitle);
+					if (tags.metadataArtist) this.track.autoArtist = clean(tags.metadataArtist);
+					displayMetadata(this.track);
+					if (tags.coverBlob) this.track.embeddedUrl = URL.createObjectURL(tags.coverBlob);
+					this.view.setSource(this.sourceName(),this.sourceArtwork(),this.track.embeddedUrl);
+				});
+			};
+			const win = root.ownerDocument.defaultView || window;
+			if ('IntersectionObserver' in win) {
+				this.observer = new win.IntersectionObserver(entries => {
+					if (entries.some(entry => entry.isIntersecting)) {
+						this.observer.disconnect(); probe();
+					}
+				});
+				this.observer.observe(root);
+			} else probe();
+		}
+	}
+	get track() { return this.tracks[this.index]; }
+	sourceName() {
+		return this.playlist ? this.name : this.track?.title || this.track?.fallbackTitle || '';
+	}
+	sourceArtwork() {
+		return this.playlist ? this.cover : this.track?.customArtwork || this.track?.embeddedArtwork || '';
+	}
+	setMessage(value) { this.view.setMessage(value); }
+	snapshot() {
+		return {
+			key:this.key, playlist:this.playlist, playlistId:this.playlistId, name:this.name,
+			cover:this.cover, showName:this.showName, showCover:this.showCover,
+			tracks:this.tracks.map(transferTrack), index:this.index, time:0,
+			playing:true, launchOnly:true, volume:.8, muted:false, loop:false, shuffle:false,
+			appearance:this.appearance,
+		};
+	}
+	dispose() {
+		if (this.disposed) return;
+		this.disposed = true;
+		this.transport.trackChanged(this);
+		this.life.abort();
+		this.observer?.disconnect();
+		this.tracks.forEach(releaseTrack);
+		this.root.querySelector('[data-roxyplayer-launcher-view]')?.replaceChildren();
+		launchers.delete(this);
+		launcherMounted.delete(this.root);
+	}
+}
+
+export function mountLauncher(root, config, options = {}) {
+	if (!root?.querySelector('[data-roxyplayer-launcher-view]')) throw new Error('Missing RoxyPlayer launcher');
+	launcherMounted.get(root)?.dispose();
+	const launcher = new Launcher(root,config,options);
+	launcherMounted.set(root,launcher);
+	launchers.add(launcher);
+	return launcher;
+}
+export function unmountLauncher(root) { launcherMounted.get(root)?.dispose(); }
+
+
 export function mountPlayer(root,config,options={}) {
 	if(!root||!$('[data-roxyplayer-deck]',root))throw new Error('Missing RoxyPlayer deck');
 	mounted.get(root)?.dispose();
@@ -742,7 +853,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.9';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.10';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
@@ -763,6 +874,16 @@ function bootstrap() {
 		if(!receiver)receiver=new Receiver((config,transport)=>mountPlayer(windowRoot,config,{popup:true,transport}));
 		return;
 	}
+	for (const root of document.querySelectorAll('[data-roxyplayer-launcher]')) {
+		if (launcherMounted.has(root)) continue;
+		try {
+			const config = JSON.parse($('[data-roxyplayer-launcher-config]',root).textContent);
+			mountLauncher(root,config);
+		} catch {
+			const view = $('[data-roxyplayer-launcher-view]',root);
+			if (view) view.textContent = 'Audio unavailable.';
+		}
+	}
 	for(const root of document.querySelectorAll('[data-roxyplayer-engine]')) {
 		if(mounted.has(root))continue;
 		try {
@@ -781,5 +902,6 @@ window.addEventListener('pagehide',event=>{
 	sender?.dispose();
 	receiver?.dispose();
 	for(const player of [...players])player.dispose();
+	for(const launcher of [...launchers])launcher.dispose();
 });
 window.addEventListener('pageshow',event=>{if(event.persisted)bootstrap();});
