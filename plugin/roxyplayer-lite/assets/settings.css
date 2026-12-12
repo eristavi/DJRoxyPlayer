@@ -1,7 +1,7 @@
 /* Baseline 01 Design Studio; all rules stay inside the owned Settings screen. */
 .roxyplayer-settings {
 	--roxyplayer-studio-ink:#191a1d;--roxyplayer-studio-sub:#62656d;--roxyplayer-studio-line:#e4e5e8;
-	--roxyplayer-studio-radius:18px;max-width:1220px;margin-inline:auto;color:var(--roxyplayer-studio-ink);
+	--roxyplayer-studio-radius:18px;color:var(--roxyplayer-studio-ink);
 	font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
 }
 .roxyplayer-settings, .roxyplayer-settings * { box-sizing:border-box }
@@ -119,4 +119,25 @@
 }
 @media(prefers-reduced-motion:reduce) {
 	.roxyplayer-settings .roxyplayer-studio-load,.roxyplayer-settings .roxyplayer-studio-switch,.roxyplayer-settings .roxyplayer-studio-switch::after { transition:none }
+}
+
+/* Native admin gutters and small-screen control rhythm are shared in admin.css. */
+@media(max-width:782px) {
+	.roxyplayer-settings .roxyplayer-studio-intro { margin-block:20px 18px; }
+	.roxyplayer-settings .roxyplayer-studio-example { margin-bottom:18px; }
+	.roxyplayer-settings .roxyplayer-studio-load { min-height:36px; }
+	.roxyplayer-settings .roxyplayer-studio-section-title { gap:8px; }
+	.roxyplayer-settings .roxyplayer-studio-mode button { min-height:34px; }
+	.roxyplayer-settings .roxyplayer-studio-data label { align-items:flex-start; }
+	.roxyplayer-settings .roxyplayer-studio-data input[type="checkbox"] { flex:none; margin-top:2px; }
+}
+@media(max-width:520px) {
+	.roxyplayer-settings .roxyplayer-studio-custom-body { display:block; }
+	.roxyplayer-settings .roxyplayer-studio-setting:nth-last-child(2) { border-bottom:1px solid #ececef; }
+	.roxyplayer-settings .roxyplayer-studio-intro h1 { font-size:clamp(25px,8vw,32px);letter-spacing:-1px; }
+	.roxyplayer-settings .roxyplayer-studio-stage { padding:12px; }
+	.roxyplayer-settings .roxyplayer-studio-section-title h2 { gap:6px; }
+	.roxyplayer-settings .roxyplayer-studio-custom-head { padding:14px; }
+	.roxyplayer-settings .roxyplayer-studio-custom-body { padding-inline:14px; }
+	.roxyplayer-settings .roxyplayer-studio-save { gap:8px; }
 }

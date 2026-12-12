@@ -9,7 +9,7 @@ namespace RoxyPlayer;
 
 defined( 'ABSPATH' ) || exit;
 ?>
-<div class="wrap roxyplayer-root">
+<div class="wrap roxyplayer-root roxyplayer-admin">
 	<div class="roxyplayer-brandline"><img src="<?php echo esc_url( $brand ); ?>" alt="" width="38" height="38"><strong>RoxyPlayer</strong></div>
 	<nav class="roxyplayer-tabs" aria-label="<?php esc_attr_e( 'RoxyPlayer navigation', 'roxyplayer-lite' ); ?>">
 		<a href="<?php echo esc_url( $base ); ?>" aria-current="page"><?php esc_html_e( 'Playlists', 'roxyplayer-lite' ); ?></a>
@@ -35,20 +35,20 @@ defined( 'ABSPATH' ) || exit;
 				</form>
 			</div>
 			<?php if ( $result ) : ?>
-				<table class="roxyplayer-playlists-table">
-					<thead><tr><th scope="col"><?php esc_html_e( 'Playlist', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Tracks', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Duration', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'roxyplayer-lite' ); ?></th></tr></thead>
-					<tbody>
+				<table class="roxyplayer-playlists-table" role="table" aria-label="<?php esc_attr_e( 'Playlists', 'roxyplayer-lite' ); ?>">
+					<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><?php esc_html_e( 'Playlist', 'roxyplayer-lite' ); ?></th><th scope="col" role="columnheader"><?php esc_html_e( 'Tracks', 'roxyplayer-lite' ); ?></th><th scope="col" role="columnheader"><?php esc_html_e( 'Duration', 'roxyplayer-lite' ); ?></th><th scope="col" role="columnheader"><?php esc_html_e( 'Actions', 'roxyplayer-lite' ); ?></th></tr></thead>
+					<tbody role="rowgroup">
 					<?php foreach ( $result as $roxyplayer_playlist ) : ?>
 						<?php $roxyplayer_edit = add_query_arg( 'id', (int) $roxyplayer_playlist['id'], add_query_arg( 'view', 'edit', $base ) ); ?>
-						<tr>
-							<td><div class="roxyplayer-namecell"><img class="roxyplayer-list-cover" src="<?php echo esc_url( $roxyplayer_playlist['cover'] ? $roxyplayer_playlist['cover'] : $brand ); ?>" alt="" width="52" height="52"><div class="roxyplayer-names"><a class="roxyplayer-playlist-link" href="<?php echo esc_url( $roxyplayer_edit ); ?>"><?php echo esc_html( $roxyplayer_playlist['name'] ); ?></a>
+						<tr role="row">
+							<td role="cell"><div class="roxyplayer-namecell"><img class="roxyplayer-list-cover" src="<?php echo esc_url( $roxyplayer_playlist['cover'] ? $roxyplayer_playlist['cover'] : $brand ); ?>" alt="" width="52" height="52"><div class="roxyplayer-names"><a class="roxyplayer-playlist-link" href="<?php echo esc_url( $roxyplayer_edit ); ?>"><?php echo esc_html( $roxyplayer_playlist['name'] ); ?></a>
 									<?php if ( '' !== $roxyplayer_playlist['description'] ) : ?>
 										<div class="roxyplayer-description" title="<?php echo esc_attr( $roxyplayer_playlist['description'] ); ?>"><?php echo esc_html( $roxyplayer_playlist['description'] ); ?></div>
 									<?php endif; ?>
 								</div></div></td>
-							<td class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Tracks', 'roxyplayer-lite' ); ?>"><?php echo esc_html( $roxyplayer_playlist['summary']['track_count'] ); ?></td>
-							<td class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Duration', 'roxyplayer-lite' ); ?>"><?php echo esc_html( Playlist_Admin::duration( $roxyplayer_playlist['summary'] ) ); ?></td>
-							<td><div class="roxyplayer-list-actions">
+							<td role="cell" class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Tracks', 'roxyplayer-lite' ); ?>"><?php echo esc_html( $roxyplayer_playlist['summary']['track_count'] ); ?></td>
+							<td role="cell" class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Duration', 'roxyplayer-lite' ); ?>"><?php echo esc_html( Playlist_Admin::duration( $roxyplayer_playlist['summary'] ) ); ?></td>
+							<td role="cell"><div class="roxyplayer-list-actions">
 								<a href="<?php echo esc_url( $roxyplayer_edit ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span><?php esc_html_e( 'Edit', 'roxyplayer-lite' ); ?></a>
 								<button type="button" class="roxyplayer-link" data-roxyplayer-action="duplicate" data-roxyplayer-id="<?php echo esc_attr( $roxyplayer_playlist['id'] ); ?>"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php esc_html_e( 'Duplicate', 'roxyplayer-lite' ); ?></button>
 								<button type="button" class="roxyplayer-link roxyplayer-danger" data-roxyplayer-action="delete" data-roxyplayer-id="<?php echo esc_attr( $roxyplayer_playlist['id'] ); ?>" data-roxyplayer-name="<?php echo esc_attr( $roxyplayer_playlist['name'] ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span><?php esc_html_e( 'Delete', 'roxyplayer-lite' ); ?></button>
@@ -97,7 +97,7 @@ defined( 'ABSPATH' ) || exit;
 			<section class="roxyplayer-panel">
 				<div class="roxyplayer-panel-head"><div><h2><?php esc_html_e( 'Tracks', 'roxyplayer-lite' ); ?></h2><div class="roxyplayer-summary" data-roxyplayer-summary aria-live="polite"></div></div><div class="roxyplayer-source-actions"><button type="button" class="button" data-roxyplayer-action="media"><span class="dashicons dashicons-open-folder" aria-hidden="true"></span><?php esc_html_e( 'Media Library', 'roxyplayer-lite' ); ?></button><button type="button" class="button" data-roxyplayer-action="url"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span><?php esc_html_e( 'From URL', 'roxyplayer-lite' ); ?></button></div></div>
 				<div class="roxyplayer-edit-note"><?php esc_html_e( 'Click the vinyl, track name or artist to edit. Artwork stays inside the record. Changes apply only to this playlist.', 'roxyplayer-lite' ); ?></div>
-				<div class="roxyplayer-tablewrap"><table class="roxyplayer-tracks-table"><thead><tr><th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Reorder', 'roxyplayer-lite' ); ?></span></th><th scope="col">#</th><th scope="col"><?php esc_html_e( 'Track / Artist', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Duration', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'roxyplayer-lite' ); ?></th></tr></thead><tbody data-roxyplayer-tracks></tbody></table>
+				<div class="roxyplayer-tablewrap"><table class="roxyplayer-tracks-table" role="table" aria-label="<?php esc_attr_e( 'Tracks', 'roxyplayer-lite' ); ?>"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><span class="screen-reader-text"><?php esc_html_e( 'Reorder', 'roxyplayer-lite' ); ?></span></th><th scope="col" role="columnheader">#</th><th scope="col" role="columnheader"><?php esc_html_e( 'Track / Artist', 'roxyplayer-lite' ); ?></th><th scope="col" role="columnheader"><?php esc_html_e( 'Duration', 'roxyplayer-lite' ); ?></th><th scope="col" role="columnheader"><?php esc_html_e( 'Actions', 'roxyplayer-lite' ); ?></th></tr></thead><tbody role="rowgroup" data-roxyplayer-tracks></tbody></table>
 				<div class="roxyplayer-list-empty" data-roxyplayer-empty><span class="dashicons dashicons-format-audio" aria-hidden="true"></span><h3><?php esc_html_e( 'No tracks yet', 'roxyplayer-lite' ); ?></h3><?php esc_html_e( 'Add audio from the Media Library or a direct audio URL.', 'roxyplayer-lite' ); ?></div></div>
 				<div class="roxyplayer-track-footer"><span><?php esc_html_e( 'Drag tracks to reorder, or use the up and down arrows.', 'roxyplayer-lite' ); ?></span><div class="roxyplayer-source-actions"><button type="button" class="button" data-roxyplayer-action="media"><?php esc_html_e( 'Media Library', 'roxyplayer-lite' ); ?></button><button type="button" class="button" data-roxyplayer-action="url"><?php esc_html_e( 'From URL', 'roxyplayer-lite' ); ?></button></div></div>
 			</section>

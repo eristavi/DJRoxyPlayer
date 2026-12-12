@@ -38,8 +38,9 @@ final class Playlist_Admin {
 					return;
 				}
 				wp_enqueue_media();
-				wp_enqueue_style( 'roxyplayer-playlists', plugins_url( 'assets/playlists.css', $plugin_file ), array(), '0.0.2' );
-				wp_enqueue_script( 'roxyplayer-playlists', plugins_url( 'assets/playlists.js', $plugin_file ), array( 'media-views', 'wp-i18n' ), '0.0.2', true );
+				Admin_Menu::enqueue_common_assets( $plugin_file );
+				wp_enqueue_style( 'roxyplayer-playlists', plugins_url( 'assets/playlists.css', $plugin_file ), array( Admin_Menu::STYLE ), Engine::VERSION );
+				wp_enqueue_script( 'roxyplayer-playlists', plugins_url( 'assets/playlists.js', $plugin_file ), array( 'media-views', 'wp-i18n' ), Engine::VERSION, true );
 				wp_set_script_translations( 'roxyplayer-playlists', 'roxyplayer-lite' );
 			}
 		);
