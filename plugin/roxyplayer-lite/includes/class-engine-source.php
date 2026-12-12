@@ -199,6 +199,7 @@ final class Engine_Source {
 			'playlist'    => true,
 			'name'        => $row['name'],
 			'description' => $row['description'],
+			'summary'     => $summary,
 			'cover'       => $this->image( (int) $row['cover_attachment_id'], $preview ),
 			'tracks'      => $tracks,
 		);
