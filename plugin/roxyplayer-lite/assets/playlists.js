@@ -103,6 +103,18 @@
 	const coverController = new AbortController();
 	let dragIndex = null;
 
+	// Dispose our own frame and its native modal container, not the global
+	// WordPress media manager. The library state owns an uploader subscription.
+	const releaseMediaFrame = () => {
+		if (!mediaFrame) return;
+		const frame = mediaFrame;
+		mediaFrame = null;
+		frame.detach();
+		frame.state()?.trigger('deactivate');
+		frame.remove();
+		frame.modal?.remove();
+	};
+
 	const setDirty = () => {
 		dirty = true;
 		state.textContent = tr('Unsaved changes');
@@ -121,7 +133,7 @@
 		probeController?.abort();
 		coverController.abort();
 		for (const track of tracks) if (track.embeddedCover) URL.revokeObjectURL(track.embeddedCover);
-		mediaFrame?.remove();
+		releaseMediaFrame();
 		window.removeEventListener('beforeunload', protectDraft);
 	}, { once: true });
 
@@ -284,7 +296,7 @@
 	};
 
 	const selectMedia = (kind, callback, restore) => {
-		if (mediaFrame) mediaFrame.remove();
+		releaseMediaFrame();
 		mediaFrame = wp.media({
 			title: kind === 'audio' ? tr('Add audio to playlist') : tr('Select artwork'),
 			library: { type: kind },

@@ -30,7 +30,7 @@ final class Admin_Menu {
 			'manage_options',
 			'roxyplayer',
 			array( self::class, 'playlists' ),
-			plugins_url( 'assets/brand.svg', $plugin_file )
+			plugins_url( 'assets/menu-icon.svg', $plugin_file )
 		);
 
 		Playlist_Admin::assets( $hook, $plugin_file );

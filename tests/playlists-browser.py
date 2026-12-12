@@ -20,6 +20,7 @@ def click_action(page, action, scope=None):
 
 def choose_media(page, attachment_id):
     modal = page.locator(".media-modal")
+    expect(modal).to_have_count(1, timeout=15000)
     expect(modal).to_be_visible(timeout=15000)
     tab = modal.get_by_role('tab', name='Media Library', exact=True)
     if tab.count() and tab.get_attribute('aria-selected') != 'true':
