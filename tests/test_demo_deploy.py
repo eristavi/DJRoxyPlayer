@@ -1,0 +1,57 @@
+"""Offline contracts for the one-batch native demo installer."""
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZipFile
+
+spec = importlib.util.spec_from_file_location(
+    "demo_deploy", Path(__file__).resolve().parents[1] / "tools" / "demo-deploy.py")
+deploy = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(deploy)
+
+
+class InstallerContract(unittest.TestCase):
+    def test_exact_origin(self):
+        self.assertEqual(deploy.url("/wp-admin/plugins.php"), "https://btcy.eu/wp-admin/plugins.php")
+        for bad in ("http://btcy.eu", "https://other.example/", "//other.example/", "https://btcy.eu@other.example", "https://btcy.eu:443/", "https://btcy.eu/#fragment"):
+            with self.subTest(bad=bad), self.assertRaises(deploy.Stop):
+                deploy.url(bad)
+
+    def test_upload_and_overwrite_action(self):
+        html = b'<form method="post" enctype="multipart/form-data" action="update.php?action=upload-plugin"><input type="file" name="pluginzip"><input type="hidden" name="_wpnonce" value="abcdef1234"></form>'
+        target, fields = deploy.upload_form(deploy.Page(html))
+        self.assertEqual(target, "https://btcy.eu/wp-admin/update.php?action=upload-plugin")
+        self.assertEqual(fields["_wpnonce"], "abcdef1234")
+        with self.assertRaises(deploy.Stop):
+            deploy.upload_form(deploy.Page(html.replace(b"update.php", b"https://other.example/update.php")))
+        link = b'<a class="update-from-upload-overwrite" href="update.php?action=upload-plugin&amp;overwrite=update-plugin&amp;package=12&amp;_wpnonce=abcdef1234">Replace</a>'
+        self.assertIn("overwrite=update-plugin", deploy.overwrite_link(deploy.Page(link), "update-plugin"))
+        with self.assertRaises(deploy.Stop):
+            deploy.overwrite_link(deploy.Page(link), "downgrade-plugin")
+
+    def test_target_plugin_only(self):
+        row = b'<table id="the-list"><tr class="active" data-plugin="roxyplayer-lite/roxyplayer-lite.php"><td><div class="plugin-version-author-uri">Version 0.0.1 | By RoxyPlayer</div><a href="plugins.php?action=deactivate&amp;plugin=roxyplayer-lite%2Froxyplayer-lite.php&amp;_wpnonce=abcdef1234">Deactivate</a></td></tr></table>'
+        current = deploy.state(deploy.Page(row))
+        self.assertTrue(current["active"])
+        self.assertEqual(current["version"], "0.0.1")
+        self.assertIn("action=deactivate", deploy.action_link(current["links"], "deactivate"))
+        with self.assertRaises(deploy.Stop):
+            deploy.action_link(deploy.Page(row.replace(b"roxyplayer-lite%2Froxyplayer-lite.php", b"unrelated%2Fplugin.php")).links, "deactivate")
+
+    def test_archive_rejects_unexpected_entries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder) / "test.zip"
+            with ZipFile(p, "w") as archive:
+                archive.writestr(deploy.PLUGIN, "<?php\n * Version: 0.0.1\n")
+                archive.writestr("other/plugin.php", "<?php")
+            with self.assertRaises(deploy.Stop):
+                deploy.checked_zip(p, "0.0.1")
+            with ZipFile(p, "w") as archive:
+                archive.writestr(deploy.PLUGIN, "<?php\n * Version: 0.0.1\n")
+            with self.assertRaises(deploy.Stop):
+                deploy.checked_zip(p, "0.0.1", "0" * 64)
+
+
+if __name__ == "__main__":
+    unittest.main()

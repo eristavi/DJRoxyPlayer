@@ -1,0 +1,282 @@
+<?php
+/**
+ * Playlist Manager native admin controller and view data.
+ *
+ * @package RoxyPlayer
+ */
+
+namespace RoxyPlayer;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Registers only manager-specific assets and authorized mutations.
+ */
+final class Playlist_Admin {
+
+	/**
+	 * Register the authenticated request handler.
+	 *
+	 * @return void
+	 */
+	public static function register(): void {
+		add_action( 'wp_ajax_roxyplayer_playlist_mutation', array( self::class, 'mutate' ) );
+	}
+
+	/**
+	 * Load assets only for the actual Playlist Manager screen.
+	 *
+	 * @param string $hook Registered menu hook.
+	 * @param string $plugin_file Main plugin file.
+	 * @return void
+	 */
+	public static function assets( string $hook, string $plugin_file ): void {
+		add_action(
+			'admin_enqueue_scripts',
+			static function ( string $screen ) use ( $hook, $plugin_file ): void {
+				if ( $screen !== $hook ) {
+					return;
+				}
+				wp_enqueue_media();
+				wp_enqueue_style( 'roxyplayer-playlists', plugins_url( 'assets/playlists.css', $plugin_file ), array(), '0.0.2' );
+				wp_enqueue_script( 'roxyplayer-playlists', plugins_url( 'assets/playlists.js', $plugin_file ), array( 'media-views', 'wp-i18n' ), '0.0.2', true );
+				wp_set_script_translations( 'roxyplayer-playlists', 'roxyplayer-lite' );
+			}
+		);
+	}
+
+	/**
+	 * Process JSON payloads from the manager, never public requests.
+	 *
+	 * @return void
+	 */
+	public static function mutate(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'roxyplayer-lite' ) ), 403 );
+		}
+		check_ajax_referer( 'roxyplayer_playlist_mutation', 'nonce' );
+
+		if ( Schema::VERSION !== (int) get_option( Schema::OPTION, 0 ) ) {
+			wp_send_json_error( array( 'message' => __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) ), 409 );
+		}
+
+		// JSON fields are validated individually by Playlist_Writer before persistence.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Structured JSON must not be sanitized before decoding.
+		$raw = isset( $_POST['payload'] ) && is_string( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
+		if ( strlen( $raw ) > 4000000 ) {
+			wp_send_json_error( array( 'message' => __( 'Playlist request is too large.', 'roxyplayer-lite' ) ), 413 );
+		}
+		$data = json_decode( $raw, true, 16 );
+		if ( ! is_array( $data ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ) ), 400 );
+		}
+
+		$id     = absint( $data['id'] ?? 0 );
+		$writer = new Playlist_Writer();
+		$result = match ( $data['operation'] ?? '' ) {
+			'save'      => $writer->save( $id, $data ),
+			'duplicate' => $writer->duplicate( $id ),
+			'delete'    => $writer->delete( $id ),
+			default     => new \WP_Error( 'roxyplayer_invalid_operation', __( 'Unknown playlist operation.', 'roxyplayer-lite' ) ),
+		};
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+		}
+		wp_send_json_success( array( 'id' => true === $result ? $id : $result ) );
+	}
+
+	/**
+	 * Resolve a media reference without exposing unreadable attachments.
+	 *
+	 * @param int $id Attachment ID.
+	 * @return array|null Media details.
+	 */
+	private static function media( int $id ): ?array {
+		if ( ! $id ) {
+			return null;
+		}
+		$post = get_post( $id );
+		if ( ! $post || 'attachment' !== $post->post_type || 'trash' === $post->post_status || ! current_user_can( 'read_post', $id ) ) {
+			return null;
+		}
+
+		$metadata = wp_get_attachment_metadata( $id );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$url      = wp_get_attachment_url( $id );
+		$cover    = wp_attachment_is_image( $id ) ? wp_get_attachment_image_url( $id, 'thumbnail' ) : wp_get_attachment_image_url( get_post_thumbnail_id( $id ), 'thumbnail' );
+
+		return array(
+			'id'       => $id,
+			'title'    => $metadata['title'] ?? '',
+			'artist'   => $metadata['artist'] ?? '',
+			'filename' => $url ? wp_basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ) : $post->post_title,
+			'duration' => isset( $metadata['length'] ) && is_numeric( $metadata['length'] ) ? (float) $metadata['length'] : null,
+			'cover'    => $cover ? $cover : '',
+			'url'      => $url ? $url : '',
+		);
+	}
+
+	/**
+	 * Return summary rows and image data for a bounded page in two queries.
+	 *
+	 * @param array $rows Playlist rows.
+	 * @return array|\WP_Error Rows with counts and duration.
+	 */
+	private static function overview( array $rows ): array|\WP_Error {
+		global $wpdb;
+
+		if ( ! $rows ) {
+			return array();
+		}
+
+		$tables = Schema::tables();
+		$ids    = array_map( 'intval', array_column( $rows, 'id' ) );
+		$slots  = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Only generated %d placeholders, never user SQL.
+		$counts = $wpdb->get_results( $wpdb->prepare( "SELECT playlist_id, COUNT(*) AS track_count, COALESCE(SUM(duration_seconds), 0) AS known_seconds, COUNT(*) - COUNT(duration_seconds) AS unknown_count FROM %i WHERE playlist_id IN ($slots) GROUP BY playlist_id", $tables['tracks'], ...$ids ), ARRAY_A );
+		if ( $wpdb->last_error ) {
+			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
+		}
+		$counts = array_column( $counts, null, 'playlist_id' );
+		foreach ( $rows as &$row ) {
+			$row['summary'] = $counts[ $row['id'] ] ?? array(
+				'track_count'   => 0,
+				'known_seconds' => 0,
+				'unknown_count' => 0,
+			);
+			$cover          = self::media( (int) $row['cover_attachment_id'] );
+			$row['cover']   = $cover['cover'] ?? '';
+		}
+		unset( $row );
+
+		return $rows;
+	}
+
+	/**
+	 * Build editor data, preserving existing missing references.
+	 *
+	 * @param int $id Playlist ID or zero.
+	 * @return array|\WP_Error Editor state.
+	 */
+	private static function editor( int $id ): array|\WP_Error {
+		$repo = new Playlist_Repository();
+		if ( ! $id ) {
+			return array(
+				'id'                  => 0,
+				'name'                => '',
+				'description'         => '',
+				'cover_attachment_id' => null,
+				'cover'               => '',
+				'tracks'              => array(),
+			);
+		}
+
+		$row = $repo->find( $id );
+		if ( ! is_array( $row ) ) {
+			return new \WP_Error( 'roxyplayer_missing_playlist', __( 'This playlist no longer exists or could not be loaded.', 'roxyplayer-lite' ) );
+		}
+		$summary = $repo->summary( $id );
+		if ( is_wp_error( $summary ) || $summary['track_count'] > Playlist_Writer::MAX_TRACKS ) {
+			return new \WP_Error( 'roxyplayer_playlist_limit', __( 'This playlist exceeds the supported editor size or could not be loaded.', 'roxyplayer-lite' ) );
+		}
+
+		$tracks = array();
+		for ( $offset = 0; $offset < $summary['track_count']; $offset += 100 ) {
+			$batch = $repo->tracks( $id, 100, $offset );
+			if ( is_wp_error( $batch ) ) {
+				return $batch;
+			}
+			array_push( $tracks, ...$batch );
+		}
+
+		$media = array();
+		foreach ( $tracks as &$track ) {
+			foreach ( array( 'attachment_id', 'artwork_attachment_id' ) as $key ) {
+				$attachment_id = (int) $track[ $key ];
+				if ( $attachment_id && ! array_key_exists( $attachment_id, $media ) ) {
+					$media[ $attachment_id ] = self::media( $attachment_id );
+				}
+			}
+			$track['media'] = $media[ (int) $track['attachment_id'] ] ?? null;
+			$track['art']   = $media[ (int) $track['artwork_attachment_id'] ]['cover'] ?? '';
+		}
+		unset( $track );
+		$cover         = self::media( (int) $row['cover_attachment_id'] );
+		$row['cover']  = $cover['cover'] ?? '';
+		$row['tracks'] = $tracks;
+
+		return $row;
+	}
+
+	/**
+	 * Render the actual approved manager using the native admin shell.
+	 *
+	 * @return void
+	 */
+	public static function render(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'roxyplayer-lite' ) );
+		}
+
+		// Read-only navigation parameters. Mutations use a separate nonce-protected handler.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
+		$mode   = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
+		$id     = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		$page   = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+		$saved  = 'edit' === $mode && $id && isset( $_GET['saved'] ) && 1 === absint( $_GET['saved'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$is_editor = in_array( $mode, array( 'create', 'edit' ), true );
+		$base      = admin_url( 'admin.php?page=roxyplayer' );
+		$brand     = plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' );
+		$repo      = new Playlist_Repository();
+		$data      = array(
+			'ajax'  => admin_url( 'admin-ajax.php' ),
+			'base'  => $base,
+			'brand' => $brand,
+			'nonce' => wp_create_nonce( 'roxyplayer_playlist_mutation' ),
+			'limit' => Playlist_Writer::MAX_TRACKS,
+		);
+
+		if ( $is_editor ) {
+			$result = self::editor( 'edit' === $mode ? $id : 0 );
+		} else {
+			$result = $repo->list_page( $page, 25, $search );
+			if ( ! is_wp_error( $result ) ) {
+				$result = self::overview( $result );
+			}
+		}
+
+		if ( is_wp_error( $result ) ) {
+			wp_admin_notice( esc_html( $result->get_error_message() ), array( 'type' => 'error' ) );
+			return;
+		}
+
+		$data['mode'] = $is_editor ? 'editor' : 'overview';
+		if ( $is_editor ) {
+			$data['playlist'] = $result;
+		}
+		$create = add_query_arg( 'view', 'create', $base );
+
+		require dirname( __DIR__ ) . '/views/playlists.php';
+	}
+
+	/**
+	 * Format a known total with a separate count of unknown durations.
+	 *
+	 * @param array $summary Aggregate values.
+	 * @return string Display text.
+	 */
+	public static function duration( array $summary ): string {
+		$seconds = (int) round( (float) $summary['known_seconds'] );
+		$time    = $seconds >= 3600 ? sprintf( '%d:%02d:%02d', intdiv( $seconds, 3600 ), intdiv( $seconds % 3600, 60 ), $seconds % 60 ) : sprintf( '%d:%02d', intdiv( $seconds, 60 ), $seconds % 60 );
+		$unknown = (int) $summary['unknown_count'];
+		if ( $unknown ) {
+			/* translators: %d: number of tracks whose duration is unknown. */
+			return $time . ' + ' . sprintf( _n( '%d unknown', '%d unknown', $unknown, 'roxyplayer-lite' ), $unknown );
+		}
+		return $time;
+	}
+}
