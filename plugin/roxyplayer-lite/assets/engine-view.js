@@ -2,7 +2,7 @@
  * Shared presentation from Baseline 01. Static approved markup and SVGs only.
  * Dynamic strings are escaped or set through textContent.
  */
-import { N, clamp } from './engine-media.js?ver=0.0.3';
+import { N } from './engine-media.js?ver=0.0.4';
 export const $ = (selector, root) => root.querySelector(selector);
 export const esc = (x) => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const fmt=(n)=>{if(!Number.isFinite(n))return'--:--';n=Math.max(0,Math.floor(n));const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
@@ -147,17 +147,28 @@ export const defaults = Object.freeze({
 	cornerRadius: 18, showArtwork: true, showBranding: false,
 });
 
+/** Keep sparse, typed overrides; an invalid property inherits rather than
+ * replacing another valid setting. This mirrors Settings::sanitize_overrides. */
+export function appearanceOverrides(input = {}) {
+	const a = input && typeof input === 'object' && !Array.isArray(input) ? { ...input } : {};
+	const out = {};
+	if (['dark','light','auto'].includes(a.theme)) out.theme = a.theme;
+	if (typeof a.accent === 'string' && /^#[\da-f]{6}$/i.test(a.accent) && a.accent.length === 7) out.accent = a.accent.toLowerCase();
+	if (['bars','rounded','line'].includes(a.waveStyle)) out.waveStyle = a.waveStyle;
+	if (Number.isInteger(a.waveHeight) && a.waveHeight >= 36 && a.waveHeight <= 100 && a.waveHeight % 4 === 0) out.waveHeight = a.waveHeight;
+	if ([4,18,28].includes(a.cornerRadius)) out.cornerRadius = a.cornerRadius;
+	if (typeof a.showArtwork === 'boolean') out.showArtwork = a.showArtwork;
+	if (typeof a.showBranding === 'boolean') out.showBranding = a.showBranding;
+	return out;
+}
+
+/** Shared precedence for previews: individual property, global, default. */
+export function resolveAppearance(global = {}, overrides = {}) {
+	return { ...defaults, ...appearanceOverrides(global), ...appearanceOverrides(overrides) };
+}
+
 export function appearance(input = {}) {
-	const a = { ...defaults, ...(input && typeof input === 'object' ? input : {}) };
-	return {
-		theme: ['dark','light','auto'].includes(a.theme) ? a.theme : defaults.theme,
-		accent: typeof a.accent === 'string' && /^#[\da-f]{6}$/i.test(a.accent) ? a.accent.toLowerCase() : defaults.accent,
-		waveStyle: ['bars','rounded','line'].includes(a.waveStyle) ? a.waveStyle : defaults.waveStyle,
-		waveHeight: Number.isFinite(a.waveHeight) ? Math.round(clamp(a.waveHeight,36,100) / 4) * 4 : defaults.waveHeight,
-		cornerRadius: [4,18,28].includes(a.cornerRadius) ? a.cornerRadius : defaults.cornerRadius,
-		showArtwork: typeof a.showArtwork === 'boolean' ? a.showArtwork : defaults.showArtwork,
-		showBranding: typeof a.showBranding === 'boolean' ? a.showBranding : defaults.showBranding,
-	};
+	return resolveAppearance(input);
 }
 
 export function paintAppearance(root, deck, a, media, popup) {

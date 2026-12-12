@@ -1,7 +1,7 @@
 # RoxyPlayer Lite — Development plan
 
 **Date:** 12 December 2026  
-**Status:** RP-01 and RP-02 completed; RP-03 v0.0.3 implementation ready for direct demo installation under the owner's no-CI policy.  
+**Status:** RP-01 through RP-03 completed; RP-03 v0.0.3 deployed to btcy.eu (run 49028413519). RP-04 v0.0.4 implementation submitted for direct demo installation under the owner's no-CI policy.  
 **Primary specification:** [WORDPRESS-HANDOVER.md](WORDPRESS-HANDOVER.md)  
 **Original engine:** [HANDOVER.md](HANDOVER.md)
 
@@ -55,4 +55,4 @@ The authorized demo is https://btcy.eu. RP-01 verified REST authentication using
 
 The existing repository MIT license is preserved. The approved future plugin distribution target is GPL-2.0-or-later; verify correct notices and licensing for bundled code/assets before release. Do not replace the original license or remove its copyright notice in the consolidation.
 
-RP-03 contains the shared engine; its demo installation is authorized without CI. RP-04 Settings integration follows the demo update.
+RP-04 contains the global Settings Design Studio and shared property-level inheritance service. After direct demo installation, RP-05 Single Player Gutenberg block is next; RP-06 is the approved Playlist Player block (Design Decision 04).
