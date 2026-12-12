@@ -141,7 +141,8 @@ with sync_playwright() as playwright:
     reference.close()
     page.set_viewport_size({"width": 1440, "height": 1050})
 
-    page.get_by_role("button", name="Save Playlist", exact=True).first.click()
+    with page.expect_navigation(wait_until="load", timeout=30000):
+        page.get_by_role("button", name="Save Playlist", exact=True).first.click()
     expect(page.locator("[data-roxyplayer-notice]")).to_contain_text("Playlist saved", timeout=15000)
     expect(page.locator("[data-roxyplayer-notice]")).to_be_visible()
     assert not errors, errors
@@ -155,9 +156,12 @@ with sync_playwright() as playwright:
     restore.click()
     expect(page.locator(".media-modal")).not_to_be_visible()
     expect(rows.nth(1).locator(".roxyplayer-record-label img")).to_have_count(0)
-    page.get_by_role("button", name="Save Playlist", exact=True).first.click()
+    with page.expect_navigation(wait_until="load", timeout=30000):
+        page.get_by_role("button", name="Save Playlist", exact=True).first.click()
     expect(page.locator("[data-roxyplayer-notice]")).to_contain_text("Playlist saved", timeout=15000)
 
+    expect(rows).to_have_count(2)
+    expect(rows.nth(1).locator(".roxyplayer-record-label img")).to_have_count(0)
     page.goto(ADMIN)
     expect(page.locator(".roxyplayer-playlist-link")).to_have_text("CI Native Playlist")
     page.screenshot(path=str(OUT / f"{BROWSER}-overview.png"), full_page=True)
