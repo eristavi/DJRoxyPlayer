@@ -38,12 +38,12 @@ defined( 'ABSPATH' ) || exit;
 						<?php $edit = add_query_arg( array( 'view' => 'edit', 'id' => (int) $playlist['id'] ), $base ); ?>
 						<tr>
 							<td><div class="roxyplayer-namecell"><img class="roxyplayer-list-cover" src="<?php echo esc_url( $playlist['cover'] ?: $brand ); ?>" alt="" width="52" height="52"><div class="roxyplayer-names"><a class="roxyplayer-playlist-link" href="<?php echo esc_url( $edit ); ?>"><?php echo esc_html( $playlist['name'] ); ?></a><?php if ( '' !== $playlist['description'] ) : ?><div class="roxyplayer-description" title="<?php echo esc_attr( $playlist['description'] ); ?>"><?php echo esc_html( $playlist['description'] ); ?></div><?php endif; ?></div></div></td>
-							<td class="roxyplayer-num" data-label="<?php esc_attr_e( 'Tracks', 'roxyplayer-lite' ); ?>"><?php echo esc_html( $playlist['summary']['track_count'] ); ?></td>
-							<td class="roxyplayer-num" data-label="<?php esc_attr_e( 'Duration', 'roxyplayer-lite' ); ?>"><?php echo esc_html( Playlist_Admin::duration( $playlist['summary'] ) ); ?></td>
+							<td class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Tracks', 'roxyplayer-lite' ); ?>"><?php echo esc_html( $playlist['summary']['track_count'] ); ?></td>
+							<td class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Duration', 'roxyplayer-lite' ); ?>"><?php echo esc_html( Playlist_Admin::duration( $playlist['summary'] ) ); ?></td>
 							<td><div class="roxyplayer-list-actions">
 								<a href="<?php echo esc_url( $edit ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span><?php esc_html_e( 'Edit', 'roxyplayer-lite' ); ?></a>
-								<button type="button" class="roxyplayer-link" data-roxyplayer-action="duplicate" data-id="<?php echo esc_attr( $playlist['id'] ); ?>"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php esc_html_e( 'Duplicate', 'roxyplayer-lite' ); ?></button>
-								<button type="button" class="roxyplayer-link roxyplayer-danger" data-roxyplayer-action="delete" data-id="<?php echo esc_attr( $playlist['id'] ); ?>" data-name="<?php echo esc_attr( $playlist['name'] ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span><?php esc_html_e( 'Delete', 'roxyplayer-lite' ); ?></button>
+								<button type="button" class="roxyplayer-link" data-roxyplayer-action="duplicate" data-roxyplayer-id="<?php echo esc_attr( $playlist['id'] ); ?>"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php esc_html_e( 'Duplicate', 'roxyplayer-lite' ); ?></button>
+								<button type="button" class="roxyplayer-link roxyplayer-danger" data-roxyplayer-action="delete" data-roxyplayer-id="<?php echo esc_attr( $playlist['id'] ); ?>" data-roxyplayer-name="<?php echo esc_attr( $playlist['name'] ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span><?php esc_html_e( 'Delete', 'roxyplayer-lite' ); ?></button>
 							</div></td>
 						</tr>
 					<?php endforeach; ?>

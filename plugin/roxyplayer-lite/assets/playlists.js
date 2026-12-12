@@ -27,7 +27,7 @@
 	const showNotice = (message, error = false) => {
 		notice.textContent = message;
 		notice.hidden = false;
-		notice.toggleAttribute('data-error', error);
+		notice.toggleAttribute('data-roxyplayer-error', error);
 	};
 	const request = async (data) => {
 		const body = new URLSearchParams({
@@ -62,10 +62,10 @@
 			const action = event.target.closest('[data-roxyplayer-action]');
 			if (!action || !root.contains(action) || busy) return;
 			if (action.dataset.roxyplayerAction === 'duplicate') {
-				perform('duplicate', Number(action.dataset.id));
+				perform('duplicate', Number(action.dataset.roxyplayerId));
 			} else if (action.dataset.roxyplayerAction === 'delete') {
-				pending = Number(action.dataset.id);
-				find('[data-roxyplayer-delete-message]').textContent = action.dataset.name;
+				pending = Number(action.dataset.roxyplayerId);
+				find('[data-roxyplayer-delete-message]').textContent = action.dataset.roxyplayerName;
 				dialog.returnValue = 'cancel';
 				dialog.showModal();
 			}
@@ -99,14 +99,15 @@
 	let editingUrl = null;
 	let urlResult = null;
 	let probeController = null;
+	const coverController = new AbortController();
 	let dragIndex = null;
 
 	const setDirty = () => {
 		dirty = true;
 		state.textContent = tr('Unsaved changes');
-		state.removeAttribute('data-saved');
+		state.removeAttribute('data-roxyplayer-saved');
 	};
-	if (playlist.id) state.setAttribute('data-saved', '');
+	if (playlist.id) state.setAttribute('data-roxyplayer-saved', '');
 	else setDirty();
 
 	const protectDraft = (event) => {
@@ -117,6 +118,8 @@
 	window.addEventListener('beforeunload', protectDraft);
 	window.addEventListener('pagehide', () => {
 		probeController?.abort();
+		coverController.abort();
+		for (const track of tracks) if (track.embeddedCover) URL.revokeObjectURL(track.embeddedCover);
 		mediaFrame?.remove();
 		window.removeEventListener('beforeunload', protectDraft);
 	}, { once: true });
@@ -193,7 +196,7 @@
 	const inlineField = (track, field, label, value, index) => {
 		const input = element('input', 'roxyplayer-inline-field');
 		input.type = 'text';
-		input.dataset.field = field;
+		input.dataset.roxyplayerField = field;
 		input.maxLength = 512;
 		input.value = value;
 		input.placeholder = label;
@@ -221,7 +224,7 @@
 		const fragment = document.createDocumentFragment();
 		tracks.forEach((track, index) => {
 			const row = element('tr');
-			row.dataset.index = String(index);
+			row.dataset.roxyplayerIndex = String(index);
 			const gripCell = element('td');
 			const grip = actionButton('drag', tr('Drag to reorder'), 'menu');
 			grip.classList.add('roxyplayer-drag');
@@ -317,7 +320,7 @@
 				title: meta.title || attachment.title || '',
 				artist: meta.artist || '',
 				filename: attachment.filename || '',
-				cover: attachment.image?.src || '',
+				cover: attachment.thumb?.src || (attachment.image?.src !== attachment.icon ? attachment.image?.src || '' : ''),
 				url: attachment.url || '',
 			};
 			tracks.push({
@@ -473,7 +476,7 @@
 	};
 	urlForm.elements.url.addEventListener('input', () => { discardProbe(); urlStatus.textContent = ''; });
 	urlDialog.addEventListener('close', discardProbe);
-	urlForm.addEventListener('submit', (event) => {
+	urlForm.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		let url;
 		try { url = validUrl(urlForm.elements.url.value); }
@@ -481,6 +484,14 @@
 		if (editingUrl === null && tracks.length >= config.limit) {
 			urlStatus.textContent = sprintf(tr('Editor limit: %d tracks.'), config.limit);
 			return;
+		}
+		const submit = find('[data-roxyplayer-url-submit]');
+		if (submit.disabled) return;
+		const editIndex = editingUrl;
+		if (urlResult?.url !== url && (editIndex === null || tracks[editIndex]?.external_url !== url)) {
+			submit.disabled = true;
+			try { await testUrl(); } finally { submit.disabled = false; }
+			if (!urlDialog.open || editingUrl !== editIndex || urlResult?.url !== url) return;
 		}
 		const old = editingUrl === null ? null : tracks[editingUrl];
 		const same = old?.external_url === url;
@@ -506,7 +517,7 @@
 	root.addEventListener('click', (event) => {
 		const button = event.target.closest('[data-roxyplayer-action]');
 		if (!button || !root.contains(button) || busy) return;
-		const index = Number(button.closest('tr')?.dataset.index);
+		const index = Number(button.closest('tr')?.dataset.roxyplayerIndex);
 		const track = tracks[index];
 		switch (button.dataset.roxyplayerAction) {
 			case 'cover':
@@ -535,7 +546,7 @@
 		const handle = event.target.closest('[data-roxyplayer-action="drag"]');
 		if (!handle) return;
 		const row = handle.closest('tr');
-		dragIndex = Number(row.dataset.index);
+		dragIndex = Number(row.dataset.roxyplayerIndex);
 		row.setAttribute('data-roxyplayer-dragging', '');
 		event.dataTransfer.effectAllowed = 'move';
 		event.dataTransfer.setData('text/plain', 'roxyplayer-track');
@@ -553,7 +564,7 @@
 		const row = event.target.closest('tr');
 		if (!row) return;
 		event.preventDefault();
-		move(dragIndex, Number(row.dataset.index));
+		move(dragIndex, Number(row.dataset.roxyplayerIndex));
 		dragIndex = null;
 	});
 	list.addEventListener('dragend', () => {
@@ -596,5 +607,40 @@
 	});
 	renderCover();
 	renderTracks();
+	// Re-opened URL entries keep persisted text and duration. Read their embedded
+	// label only when visible, with at most two concurrent bounded requests.
+	const coverQueue = [];
+	let coverReads = 0;
+	const nextCover = () => {
+		if (coverController.signal.aborted) return;
+		while (coverReads < 2 && coverQueue.length) {
+			const track = coverQueue.shift();
+			if (!tracks.includes(track) || track.art || track.embeddedCover) continue;
+			coverReads++;
+			const controller = new AbortController();
+			const abort = () => controller.abort();
+			coverController.signal.addEventListener('abort', abort, { once: true });
+			const timer = setTimeout(abort, 5000);
+			readPrefix(track.external_url, controller.signal).then(readId3).then((tags) => {
+				if (!tags.cover) return;
+				if (coverController.signal.aborted || !tracks.includes(track) || track.art || track.embeddedCover) { URL.revokeObjectURL(tags.cover); return; }
+				track.embeddedCover = tags.cover;
+				const index = tracks.indexOf(track);
+				find('.roxyplayer-artwork', list.children[index])?.replaceWith(artwork(track));
+			}).catch(() => {}).finally(() => { clearTimeout(timer); coverController.signal.removeEventListener('abort', abort); coverReads--; nextCover(); });
+		}
+	};
+	if ('IntersectionObserver' in window) {
+		const observer = new IntersectionObserver((entries) => {
+			for (const entry of entries) if (entry.isIntersecting) {
+				observer.unobserve(entry.target);
+				const track = tracks[Number(entry.target.dataset.roxyplayerIndex)];
+				if (track?.source_type === 'url' && !track.art) coverQueue.push(track);
+			}
+			nextCover();
+		});
+		Array.from(list.children).forEach((row) => observer.observe(row));
+		window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+	}
 	if (new URL(location.href).searchParams.get('saved') === '1') showNotice(tr('Playlist saved.'));
 })();

@@ -26,6 +26,10 @@ jobs:
           coverage: none
       - name: Immutable design and logo
         run: python3 tools/check-design.py
+      - name: Scoped assets and JavaScript syntax
+        run: |
+          python3 tools/check-assets.py
+          find plugin -name '*.js' -print0 | xargs -0 -r -n1 node --check
       - name: PHP syntax
         run: find plugin tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Python and shell syntax
