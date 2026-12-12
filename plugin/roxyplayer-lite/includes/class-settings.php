@@ -14,17 +14,17 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Settings {
 
-	public const OPTION = 'roxyplayer_settings';
+	public const OPTION        = 'roxyplayer_settings';
 	public const DELETE_OPTION = 'roxyplayer_delete_on_uninstall';
 
 	public const DEFAULTS = array(
-		'theme'         => 'dark',
-		'accent'        => '#F6CB49',
-		'waveStyle'     => 'bars',
-		'waveHeight'    => 72,
-		'cornerRadius'  => 18,
-		'showArtwork'   => true,
-		'showBranding'  => false,
+		'theme'        => 'dark',
+		'accent'       => '#F6CB49',
+		'waveStyle'    => 'bars',
+		'waveHeight'   => 72,
+		'cornerRadius' => 18,
+		'showArtwork'  => true,
+		'showBranding' => false,
 	);
 
 	/**

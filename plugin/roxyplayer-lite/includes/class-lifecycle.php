@@ -151,8 +151,9 @@ final class Lifecycle {
 				}
 			}
 
-			$offset += count( $site_ids );
-		} while ( count( $site_ids ) === $limit );
+			$count   = count( $site_ids );
+			$offset += $count;
+		} while ( $count === $limit );
 
 		return true;
 	}

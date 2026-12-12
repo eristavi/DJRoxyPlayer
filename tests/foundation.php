@@ -121,8 +121,6 @@ switch ( $mode ) {
 	case 'network-seed':
 		roxyplayer_ci_assert( is_multisite(), 'Multisite fixture unavailable.' );
 		$origin = get_current_blog_id();
-		Lifecycle::activate( true );
-		roxyplayer_ci_assert( $origin === get_current_blog_id(), 'Network activation failed to restore context.' );
 		$ids = get_sites( array( 'fields' => 'ids', 'number' => 100 ) );
 		roxyplayer_ci_assert( 3 === count( $ids ), 'Expected three test sites, including site added after activation.' );
 		foreach ( $ids as $site_id ) {
@@ -138,6 +136,8 @@ switch ( $mode ) {
 				restore_current_blog();
 			}
 		}
+		Lifecycle::activate( true );
+		roxyplayer_ci_assert( $origin === get_current_blog_id(), 'Network activation failed to restore context.' );
 		break;
 
 	case 'network-removed':

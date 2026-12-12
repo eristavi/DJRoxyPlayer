@@ -113,7 +113,10 @@ KEY attachment_id (attachment_id)
 		return self::verify_table(
 			$tables['playlists'],
 			array( 'id', 'name', 'description', 'cover_attachment_id', 'created_at', 'updated_at' ),
-			array( 'PRIMARY' => array( 'id' ), 'name' => array( 'name' ) )
+			array(
+				'PRIMARY' => array( 'id' ),
+				'name'    => array( 'name' ),
+			)
 		) && self::verify_table(
 			$tables['tracks'],
 			array( 'id', 'playlist_id', 'sort_order', 'source_type', 'attachment_id', 'external_url', 'title_override', 'artist_override', 'artwork_attachment_id', 'duration_seconds', 'auto_title', 'auto_artist' ),
@@ -149,7 +152,7 @@ KEY attachment_id (attachment_id)
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual persisted indexes.
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
+		$rows           = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
 		$actual_indexes = array();
 
 		foreach ( $rows as $row ) {
@@ -159,7 +162,7 @@ KEY attachment_id (attachment_id)
 		foreach ( $indexes as $name => $expected ) {
 			$actual_index = $actual_indexes[ $name ] ?? array();
 			ksort( $actual_index );
-			if ( $expected !== array_values( $actual_index ) ) {
+			if ( array_values( $actual_index ) !== $expected ) {
 				return false;
 			}
 		}
