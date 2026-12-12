@@ -107,7 +107,8 @@ final class Lifecycle {
 
 				return true;
 			},
-			is_multisite()
+			is_multisite(),
+			true
 		);
 	}
 
@@ -118,7 +119,7 @@ final class Lifecycle {
 	 * @param bool     $network_wide Whether to iterate all sites.
 	 * @return true|WP_Error Operation result.
 	 */
-	private static function for_sites( callable $operation, bool $network_wide ): true|WP_Error {
+	private static function for_sites( callable $operation, bool $network_wide, bool $all_networks = false ): true|WP_Error {
 		if ( ! is_multisite() || ! $network_wide ) {
 			return $operation();
 		}
@@ -127,16 +128,19 @@ final class Lifecycle {
 		$limit  = 100;
 
 		do {
-			$site_ids = get_sites(
-				array(
-					'fields'     => 'ids',
-					'network_id' => get_current_network_id(),
-					'number'     => $limit,
-					'offset'     => $offset,
-					'orderby'    => 'id',
-					'order'      => 'ASC',
-				)
+			$args = array(
+				'fields' => 'ids',
+				'number' => $limit,
+				'offset' => $offset,
+				'orderby' => 'id',
+				'order' => 'ASC',
 			);
+			// Network activation is local; uninstall removes shared plugin files
+			// across the installation, honoring every site's existing opt-in.
+			if ( ! $all_networks ) {
+				$args['network_id'] = get_current_network_id();
+			}
+			$site_ids = get_sites( $args );
 
 			foreach ( $site_ids as $site_id ) {
 				switch_to_blog( (int) $site_id );

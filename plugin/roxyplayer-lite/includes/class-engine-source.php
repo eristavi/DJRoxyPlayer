@@ -20,6 +20,8 @@ final class Engine_Source {
 	 * @var array
 	 */
 	private array $attachments = array();
+	private static array $collections = array();
+	private const COLLECTION_CACHE_LIMIT = 4;
 
 	/**
 	 * Resolve readable attachment data.
@@ -29,32 +31,36 @@ final class Engine_Source {
 	 * @return \WP_Post|null Attachment or unavailable.
 	 */
 	private function attachment( int $id, bool $preview ): ?\WP_Post {
+		$key = get_current_blog_id() . ':' . ( $preview ? get_current_user_id() : 'public' ) . ':' . $id;
+		if ( ! array_key_exists( $key, $this->attachments ) ) {
+			$this->attachments[ $key ] = self::readable_attachment( $id, $preview );
+		}
+		return $this->attachments[ $key ];
+	}
+
+	/** One media visibility contract for the manager, writer and all blocks. */
+	public static function readable_attachment( int $id, bool $preview = false ): ?\WP_Post {
 		if ( $id < 1 ) {
 			return null;
 		}
-
-		// The authenticated editor preview controller checks editing permission.
-		// Independently require the actual attachment and parent read capability.
-		$preview = $preview && is_user_logged_in();
-		$key     = ( $preview ? 'preview-' : 'public-' ) . $id;
-		if ( array_key_exists( $key, $this->attachments ) ) {
-			return $this->attachments[ $key ];
+		$post = get_post( $id );
+		if ( ! $post || 'attachment' !== $post->post_type || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+			return null;
 		}
-
-		$post   = get_post( $id );
-		$parent = $post && $post->post_parent ? get_post( $post->post_parent ) : null;
-		$valid  = $post && 'attachment' === $post->post_type && 'trash' !== $post->post_status;
-
-		if ( $valid && $preview ) {
-			$valid = current_user_can( 'read_post', $id ) && ( ! $parent || current_user_can( 'read_post', $parent->ID ) );
-		} elseif ( $valid ) {
-			// Do not put protected attachment URLs or metadata into public cached HTML.
-			$valid = 'publish' === get_post_status( $post ) && '' === $post->post_password &&
-				( ! $post->post_parent || ( $parent && is_post_publicly_viewable( $parent ) && '' === $parent->post_password ) );
+		$parent = $post->post_parent ? get_post( $post->post_parent ) : null;
+		if ( $post->post_parent && ! $parent ) {
+			return null;
 		}
-
-		$this->attachments[ $key ] = $valid ? $post : null;
-		return $this->attachments[ $key ];
+		if ( $preview && is_user_logged_in() ) {
+			$readable = current_user_can( 'read_post', $id ) &&
+				( '' === $post->post_password || current_user_can( 'edit_post', $id ) ) &&
+				( ! $parent || ( current_user_can( 'read_post', $parent->ID ) &&
+					( '' === $parent->post_password || current_user_can( 'edit_post', $parent->ID ) ) ) );
+		} else {
+			$readable = 'publish' === get_post_status( $post ) && '' === $post->post_password &&
+				( ! $parent || ( is_post_publicly_viewable( $parent ) && '' === $parent->post_password ) );
+		}
+		return $readable ? $post : null;
 	}
 
 	/**
@@ -153,6 +159,10 @@ final class Engine_Source {
 	 * @return array|\WP_Error Collection or error.
 	 */
 	public function playlist( int $id, bool $preview = false ): array|\WP_Error {
+		$key = get_current_blog_id() . ':' . ( $preview ? get_current_user_id() : 'public' ) . ':' . $id;
+		if ( isset( self::$collections[ $key ] ) ) {
+			return self::$collections[ $key ];
+		}
 		$repository = new Playlist_Repository();
 		$row        = $repository->find( $id );
 		if ( ! is_array( $row ) ) {
@@ -195,7 +205,7 @@ final class Engine_Source {
 			$tracks[] = $this->track( $track, $preview );
 		}
 
-		return array(
+		$collection = array(
 			'playlist'    => true,
 			'playlistId'  => $id,
 			'name'        => $row['name'],
@@ -204,5 +214,10 @@ final class Engine_Source {
 			'cover'       => $this->image( (int) $row['cover_attachment_id'], $preview ),
 			'tracks'      => $tracks,
 		);
+		// Bounded request-local reuse; no persistent cache or stale cross-site entries.
+		if ( count( self::$collections ) < self::COLLECTION_CACHE_LIMIT ) {
+			self::$collections[ $key ] = $collection;
+		}
+		return $collection;
 	}
 }

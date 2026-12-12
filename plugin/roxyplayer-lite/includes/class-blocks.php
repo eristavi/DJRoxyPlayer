@@ -225,9 +225,12 @@ final class Blocks {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		$post_id = self::id( $request->get_param( 'postId' ) );
+		$post_id = Playlist_Writer::id( $request->get_param( 'postId' ) ?? 0 );
+		if ( null === $post_id ) {
+			return false;
+		}
 		if ( $post_id ) {
-			return current_user_can( 'edit_post', $post_id ) || current_user_can( 'edit_theme_options' );
+			return current_user_can( 'edit_post', $post_id );
 		}
 		return current_user_can( 'edit_posts' ) || current_user_can( 'edit_pages' ) || current_user_can( 'edit_theme_options' );
 	}

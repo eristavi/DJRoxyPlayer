@@ -89,7 +89,7 @@ KEY attachment_id (attachment_id)
 			);
 		}
 
-		if ( ! self::is_complete() || ! Settings::initialize() ) {
+		if ( ! self::is_complete() || ! self::transactional_tables() || ! Settings::initialize() ) {
 			return new WP_Error( 'roxyplayer_schema_incomplete', __( 'RoxyPlayer could not initialize its database. Check database permissions and retry activation.', 'roxyplayer-lite' ) );
 		}
 
@@ -99,6 +99,27 @@ KEY attachment_id (attachment_id)
 			return new WP_Error( 'roxyplayer_schema_version', __( 'RoxyPlayer could not save its database version.', 'roxyplayer-lite' ) );
 		}
 
+		return true;
+	}
+
+	/** Do not read an uninitialized or unknown newer shared schema. */
+	public static function available(): bool {
+		return self::VERSION === (int) get_option( self::OPTION, 0 );
+	}
+
+	/** Do not promise atomic writes against a nontransactional storage engine. */
+	public static function transactional(): bool {
+		return self::available() && self::transactional_tables();
+	}
+
+	private static function transactional_tables(): bool {
+		global $wpdb;
+		foreach ( self::tables() as $table ) {
+			$row = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $table ) ), ARRAY_A );
+			if ( ! is_array( $row ) || 0 !== strcasecmp( (string) ( $row['Engine'] ?? '' ), 'InnoDB' ) ) {
+				return false;
+			}
+		}
 		return true;
 	}
 
