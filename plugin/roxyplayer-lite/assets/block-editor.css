@@ -1,0 +1,59 @@
+/* Native Gutenberg panels and block canvas; only RoxyPlayer-owned elements. */
+.roxyplayer-block-inspector .roxyplayer-block-help,
+.roxyplayer-block-url-modal .roxyplayer-block-help {
+	color:#757575;font-size:12px;line-height:1.55;margin:9px 0;
+}
+.roxyplayer-block-inspector .roxyplayer-block-source-buttons {
+	display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+.roxyplayer-block-inspector .roxyplayer-block-source-buttons .components-button {
+	justify-content:center;min-width:0;height:auto;min-height:36px;padding:6px;white-space:normal;text-align:center;
+}
+.roxyplayer-block-inspector .roxyplayer-block-source-current {
+	display:flex;align-items:center;gap:8px;min-width:0;margin-top:12px;padding:10px;
+	background:#f6f7f7;border:1px solid #e2e4e7;border-radius:4px;
+}
+.roxyplayer-block-inspector .roxyplayer-block-source-current > div { min-width:0;flex:1; }
+.roxyplayer-block-inspector .roxyplayer-block-source-current .dashicons { flex:none;color:#646970; }
+.roxyplayer-block-inspector .roxyplayer-block-source-current strong,
+.roxyplayer-block-inspector .roxyplayer-block-source-current small { display:block;overflow-wrap:anywhere; }
+.roxyplayer-block-inspector .roxyplayer-block-source-current small { color:#646970;font-size:11px;margin-top:2px; }
+.roxyplayer-block-inspector .roxyplayer-block-metadata-field { margin-bottom:13px; }
+.roxyplayer-block-inspector .roxyplayer-block-metadata-field .components-button { margin-top:4px; }
+.roxyplayer-block-inspector .roxyplayer-block-artwork-field > strong { display:block;font-size:11px;text-transform:uppercase;font-weight:500;margin-bottom:8px; }
+.roxyplayer-block-inspector .roxyplayer-block-artwork-row { display:flex;align-items:center;gap:10px; }
+.roxyplayer-block-inspector .roxyplayer-block-vinyl { position:relative;flex:0 0 56px;width:56px;height:56px; }
+.roxyplayer-block-inspector .roxyplayer-block-vinyl > img:first-child { width:100%;height:100%;display:block; }
+.roxyplayer-block-inspector .roxyplayer-block-vinyl .roxyplayer-block-artwork-label {
+	position:absolute;left:28.5%;top:28.5%;width:43%;height:43%;border-radius:50%;object-fit:cover;
+}
+.roxyplayer-block-inspector .roxyplayer-block-artwork-actions { flex:1;min-width:0;display:grid;justify-items:start;gap:3px; }
+.roxyplayer-block-inspector .roxyplayer-block-artwork-actions .components-button { white-space:normal;height:auto;min-height:30px;text-align:left; }
+.roxyplayer-block-inspector .roxyplayer-block-artwork-actions .components-button.is-link { font-size:12px; }
+.roxyplayer-block-inspector .roxyplayer-block-inherit-box {
+	padding:11px 10px;border:1px solid #e2e4e7;background:#f6f7f7;border-radius:4px;
+}
+.roxyplayer-block-inspector .roxyplayer-block-note { color:#646970;font-size:12px;line-height:1.5;margin:10px 0; }
+.roxyplayer-block-inspector .roxyplayer-block-properties { margin-top:14px;display:grid;gap:12px; }
+.roxyplayer-block-inspector .roxyplayer-block-property { min-width:0; }
+.roxyplayer-block-inspector .roxyplayer-block-property-heading {
+	display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px;font-weight:500;font-size:12px;
+}
+.roxyplayer-block-inspector .roxyplayer-block-property-heading .components-button,
+.roxyplayer-block-inspector .roxyplayer-block-inherit { font-size:11px;min-height:24px;height:auto; }
+.roxyplayer-block-inspector .roxyplayer-block-inherit:disabled { text-decoration:none;color:#646970;opacity:1; }
+.roxyplayer-block-inspector .roxyplayer-block-color { display:flex;align-items:center;gap:9px;font-size:12px; }
+.roxyplayer-block-inspector .roxyplayer-block-color input { width:35px;height:30px;padding:1px;border:1px solid #b5b5b5;border-radius:3px;background:white; }
+.roxyplayer-block-inspector .roxyplayer-block-check-row { display:flex;align-items:center;justify-content:space-between;gap:6px; }
+.roxyplayer-block-inspector .roxyplayer-block-check-row > div { min-width:0; }
+.roxyplayer-block-url-modal { width:min(440px,calc(100vw - 32px)); }
+.roxyplayer-block-url-modal .roxyplayer-block-modal-actions { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px; }
+.wp-block-roxyplayer-single-player .roxyplayer-block-caption {
+	display:block;margin:8px 0 0;color:inherit;font:12px/1.5 system-ui,sans-serif;opacity:.72;
+}
+.wp-block-roxyplayer-single-player .roxyplayer-block-preview-placeholder {
+	display:flex;align-items:center;justify-content:center;gap:8px;min-height:100px;padding:12px;border:1px dashed currentColor;border-radius:4px;
+	font:13px/1.5 system-ui,sans-serif;
+}
+.wp-block-roxyplayer-single-player .roxyplayer-block-preview-placeholder p { margin:0; }
+.wp-block-roxyplayer-single-player > .roxyplayer-engine[hidden] { display:none !important; }
