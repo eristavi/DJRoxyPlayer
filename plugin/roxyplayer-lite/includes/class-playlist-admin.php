@@ -112,7 +112,7 @@ final class Playlist_Admin {
 		$metadata = is_array( $metadata ) ? $metadata : array();
 		$url      = wp_get_attachment_url( $id );
 		$cover_id = wp_attachment_is_image( $id ) ? $id : (int) get_post_thumbnail_id( $id );
-		$cover    = ( new Engine_Source() )->image( $cover_id, true );
+		$cover    = ( new Engine_Source() )->image( $cover_id, true, 'thumbnail' );
 
 		return array(
 			'id'       => $id,

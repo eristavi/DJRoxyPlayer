@@ -19,17 +19,19 @@ defined( 'ABSPATH' ) || exit;
 final class Playlist_Writer {
 
 	public const MAX_TRACKS = 2000;
+	// Block attributes and structured-clone transport use JavaScript safe integers.
+	public const MAX_ID = 9007199254740991;
 
 	/** Reject coerced, negative and overflowing IDs; zero is the absent sentinel. */
 	public static function id( mixed $value ): ?int {
 		if ( is_int( $value ) ) {
-			return $value >= 0 ? $value : null;
+			return $value >= 0 && $value <= self::MAX_ID ? $value : null;
 		}
 		if ( ! is_string( $value ) || ! preg_match( '/^(?:0|[1-9][0-9]*)$/D', $value ) ) {
 			return null;
 		}
 		$id = (int) $value;
-		return (string) $id === $value ? $id : null;
+		return (string) $id === $value && $id <= self::MAX_ID ? $id : null;
 	}
 
 	/**

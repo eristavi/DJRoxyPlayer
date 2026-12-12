@@ -74,7 +74,7 @@ final class Blocks {
 	}
 
 	private static function id( mixed $value ): int {
-		return is_int( $value ) && $value > 0 ? $value : 0;
+		return is_int( $value ) ? ( Playlist_Writer::id( $value ) ?? 0 ) : 0;
 	}
 
 	/** Translate only the owned single-track attributes to the shared source contract. */

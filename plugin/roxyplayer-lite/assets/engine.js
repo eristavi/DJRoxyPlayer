@@ -6,10 +6,10 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.10';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.10';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.10';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.10';
+} from './engine-media.js?ver=0.0.11';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.11';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.11';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.11';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -163,7 +163,7 @@ class Player {
 						this.visible = entry.isIntersecting;
 						if (this.visible) {
 							this.audio.preload='metadata';
-							if(this.audio.readyState===0&&this.audio.paused&&this.audio.networkState!==2&&this.track?.url)this.audio.load();
+							if(this.audio.readyState===0&&this.audio.paused&&this.audio.networkState!==this.audio.NETWORK_LOADING&&this.track?.url)this.audio.load();
 							this.prepare();
 						}
 					} else if (entry.isIntersecting) {
@@ -372,7 +372,7 @@ class Player {
 		if(selected) row.setAttribute('aria-current','true');
 		else row.removeAttribute('aria-current');
 		row.disabled = !t.url;
-		row.setAttribute('aria-label',(!t.url ? 'Unavailable: ' : playing ? 'Pause ' : 'Play ')+t.title);
+		row.setAttribute('aria-label',(!t.url ? 'Unavailable: ' : playing ? 'Pause ' : 'Play ')+(t.title||t.fallbackTitle));
 		$(sel('track-no'),row).innerHTML=playing?icon('logo',15):String(index+1).padStart(2,'0');
 		$(sel('list-title'),row).textContent=t.title;
 		$(sel('list-artist'),row).textContent=t.artist;
@@ -418,7 +418,8 @@ class Player {
 		if(this.total.textContent!==total) this.total.textContent=total;
 		const percent=String(Math.round(pct*100));
 		if(this.vinyl.getAttribute('aria-valuenow')!==percent)this.vinyl.setAttribute('aria-valuenow',percent);
-		this.vinyl.setAttribute('aria-disabled',String(!Number.isFinite(dur)||!this.track.url));
+		const unavailable=String(!Number.isFinite(dur)||!this.track.url);
+		if(this.vinyl.getAttribute('aria-disabled')!==unavailable)this.vinyl.setAttribute('aria-disabled',unavailable);
 		if(this.vinyl.getAttribute('aria-valuetext')!==description) this.vinyl.setAttribute('aria-valuetext',description);
 		const seekValue=String(Math.round(pct*1000));
 		if(this.seekInput.value!==seekValue)this.seekInput.value=seekValue;
@@ -724,7 +725,8 @@ class Player {
 	}
 	dispose() {
 		if(this.disposed)return;
-		this.transport?.trackChanged?.(this);
+		if(this.transport?.release)this.transport.release(this);
+		else this.transport?.trackChanged?.(this);
 		this.pause();
 		this.disposed=true;
 		this.lifetime.abort();
@@ -829,7 +831,7 @@ class Launcher {
 	dispose() {
 		if (this.disposed) return;
 		this.disposed = true;
-		this.transport.trackChanged(this);
+		this.transport.release(this);
 		this.life.abort();
 		this.observer?.disconnect();
 		this.tracks.forEach(releaseTrack);
@@ -862,7 +864,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.10';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.11';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

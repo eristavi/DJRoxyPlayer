@@ -2,7 +2,7 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS, N } from './engine-media.js?ver=0.0.10';
+import { safeUrl, clamp, MAX_TRACKS, N } from './engine-media.js?ver=0.0.11';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -164,6 +164,14 @@ export class Sender {
 		// Retain the acknowledged token so a subsequent embedded play can
 		// pause the independent window even after the local source changed.
 	}
+	/** Release a disposed editor/launcher without losing the acknowledged pause token. */
+	release(player) {
+		this.trackChanged(player);
+		if(this.last?.player===player) {
+			const studio=player.studioPreview?{studioPreview:true,disposed:true,appearance:player.appearance,showName:player.showName,showCover:player.showCover}:null;
+			this.last={id:this.last.id,player:studio,track:null};
+		}
+	}
 	appearance(player) {
 		const token=this.last?.player===player?this.last.id:this.pending?.player===player?this.pending.id:null;
 		if(token)send(this.popup,'appearance',token,{appearance:player.appearance,display:{showName:player.showName,showCover:player.showCover}});
@@ -172,6 +180,7 @@ export class Sender {
 		// Do not pause or close a successfully transferred independent player.
 		this.cancel(false);
 		this.life.abort();
+		this.last=null;this.popup=null;
 	}
 }
 
@@ -212,10 +221,11 @@ export class Receiver {
 			if(m.id===this.active&&event.source===this.activeSource)return;
 			this.challenge=m.id;
 			this.challengeSource=event.source;
+			this.challengeAt=Date.now();
 			send(event.source,'ready',m.id,{key:this.player?.key||''});
 			return;
 		}
-		const challenged=m.id===this.challenge&&event.source===this.challengeSource;
+		const challenged=m.id===this.challenge&&event.source===this.challengeSource&&Date.now()-this.challengeAt<=15000;
 		const active=m.id===this.active&&event.source===this.activeSource;
 		if(!challenged&&!active)return;
 		if(m.type==='focus'&&challenged) {

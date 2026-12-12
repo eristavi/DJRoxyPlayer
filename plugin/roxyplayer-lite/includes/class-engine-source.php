@@ -22,6 +22,7 @@ final class Engine_Source {
 	private array $attachments = array();
 	private static array $collections = array();
 	private const COLLECTION_CACHE_LIMIT = 4;
+	private static int $cached_track_count = 0;
 
 	/**
 	 * Resolve readable attachment data.
@@ -81,13 +82,13 @@ final class Engine_Source {
 	 * @param bool $preview Authorized editor preview.
 	 * @return string Image URL or empty string.
 	 */
-	public function image( int $id, bool $preview = false ): string {
+	public function image( int $id, bool $preview = false, string $size = 'medium' ): string {
 		$post = $this->attachment( $id, $preview );
 		if ( ! $post || ! wp_attachment_is_image( $id ) ) {
 			return '';
 		}
 
-		return self::url( wp_get_attachment_image_url( $id, 'medium' ) );
+		return self::url( wp_get_attachment_image_url( $id, $size ) );
 	}
 
 	/**
@@ -215,8 +216,9 @@ final class Engine_Source {
 			'tracks'      => $tracks,
 		);
 		// Bounded request-local reuse; no persistent cache or stale cross-site entries.
-		if ( count( self::$collections ) < self::COLLECTION_CACHE_LIMIT ) {
+		if ( count( self::$collections ) < self::COLLECTION_CACHE_LIMIT && self::$cached_track_count + count( $tracks ) <= Playlist_Writer::MAX_TRACKS ) {
 			self::$collections[ $key ] = $collection;
+			self::$cached_track_count += count( $tracks );
 		}
 		return $collection;
 	}

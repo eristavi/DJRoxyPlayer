@@ -1,7 +1,7 @@
 # RoxyPlayer Lite — Development plan
 
 **Date:** 12 December 2026  
-**Status:** RP-01 through RP-03 completed; RP-03 v0.0.3 deployed to btcy.eu (run 49028413519). RP-04 v0.0.4 deployed successfully (run 49029407755). RP-04.1 v0.0.5 deployed successfully (run 49030224082). RP-05 v0.0.6 deployed successfully (run 49033224473, attempt 3). RP-06 v0.0.7 deployed successfully (run 49034229565, attempt 2). RP-06.1 v0.0.8 deployed successfully (run 49035077962). RP-06.2 v0.0.9 deployed successfully (run 49035554853, attempt 3). RP-07 v0.0.10 implements the approved launcher-only Pop-out Player Gutenberg block, prepared for direct demo installation under the owner's no-CI policy.  
+**Status:** RP-01 through RP-03 completed; RP-03 v0.0.3 deployed to btcy.eu (run 49028413519). RP-04 v0.0.4 deployed successfully (run 49029407755). RP-04.1 v0.0.5 deployed successfully (run 49030224082). RP-05 v0.0.6 deployed successfully (run 49033224473, attempt 3). RP-06 v0.0.7 deployed successfully (run 49034229565, attempt 2). RP-06.1 v0.0.8 deployed successfully (run 49035077962). RP-06.2 v0.0.9 deployed successfully (run 49035554853, attempt 3). RP-07 v0.0.10 deployed successfully (run 49036437691, attempt 2). RP-08 v0.0.11 implements integration hardening and is prepared for direct demo installation under the owner's no-CI policy. Manual integration, accessibility and compatibility review remains outstanding.  
 **Primary specification:** [WORDPRESS-HANDOVER.md](WORDPRESS-HANDOVER.md)  
 **Original engine:** [HANDOVER.md](HANDOVER.md)
 
@@ -55,4 +55,4 @@ The authorized demo is https://btcy.eu. RP-01 verified REST authentication using
 
 The existing repository MIT license is preserved. The approved future plugin distribution target is GPL-2.0-or-later; verify correct notices and licensing for bundled code/assets before release. Do not replace the original license or remove its copyright notice in the consolidation.
 
-RP-07 implements the native launcher-only Pop-out Player Gutenberg block (Design Decision 05), reusing the Single/Playlist source selectors and existing shared engine/window protocol. After direct demo installation, RP-08 — Integration and hardening — is next. The receiver is playback-only: do not reintroduce a local file picker in the independent window (owner decision, 13 December 2026).
+RP-08 hardens the native three-block integration, media and database validation, Multisite scoping, shared metadata analysis, window transfer, and owned styles. See docs/RP-08-CONFORMANCE.md. After the direct demo installation, RP-09 — Release preparation — is next; stable acceptance remains separately authorized. The receiver is playback-only: do not reintroduce a local file picker in the independent window (owner decision, 13 December 2026).
