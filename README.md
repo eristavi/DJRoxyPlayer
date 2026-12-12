@@ -28,3 +28,16 @@ This is the approved interactive mockup, not a production release. Browser codec
 Read [HANDOVER.md](HANDOVER.md) for the approved behavior, source structure, current limitations and regression checklist.
 
 The existing repository [LICENSE](LICENSE) is retained.
+
+## WordPress plugin — approved design
+
+All six WordPress architectural decisions have been approved. The project is now ready for implementation planning; this repository still contains design references, not an installable WordPress plugin.
+
+- [WordPress development handover](WORDPRESS-HANDOVER.md) — consolidated approved architecture, data contract, administration, blocks, lifecycle and demo deployment requirements.
+- [Development plan](DEVELOPMENT-PLAN.md) — proposed implementation batches and verification gates.
+- [Gutenberg design approvals](GUTENBERG-DESIGN.md) — exact approved block designs.
+- [Playlists overview](roxy-playlists.html) and [playlist editor](roxy-playlist-editor.html) — approved interactive administration references.
+- [Single Player block](roxy-gutenberg-single-player.html), [Playlist Player block](roxy-gutenberg-playlist-player.html), [revised Pop-out Player block](roxy-gutenberg-popout-player-revised.html) — approved Gutenberg references.
+- [Original yellow vinyl logo](Vynil%20Yellow.svg) — official branding.
+
+The original Baseline 01 also defines the approved global Settings Design Studio. All seven source assets and the original technical handover are preserved unchanged. The designated demo website is btcy.eu; authentication and deployment remain to be verified during development. The original repository license is unchanged.
