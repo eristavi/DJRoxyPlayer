@@ -75,7 +75,7 @@ final class Engine_Source {
 	 * @param bool $preview Authorized editor preview.
 	 * @return string Image URL or empty string.
 	 */
-	private function image( int $id, bool $preview ): string {
+	public function image( int $id, bool $preview = false ): string {
 		$post = $this->attachment( $id, $preview );
 		if ( ! $post || ! wp_attachment_is_image( $id ) ) {
 			return '';

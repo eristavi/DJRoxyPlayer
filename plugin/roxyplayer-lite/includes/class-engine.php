@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Engine {
 
-	public const VERSION = '0.0.9';
+	public const VERSION = '0.0.10';
 	public const STYLE   = 'roxyplayer-engine';
 	public const MODULE  = 'roxyplayer/engine';
 
@@ -73,7 +73,21 @@ final class Engine {
 	public static function render( array $collection, array $appearance = array() ): string {
 		self::enqueue();
 
-		$config = array(
+		$config = self::configuration( $collection, $appearance );
+		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+
+		if ( false === $json ) {
+			return '<p>' . esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p>';
+		}
+
+		// JSON_HEX_* protects this inert data element, including closing script tags.
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The configuration is safely JSON encoded above.
+		return '<div class="roxyplayer-engine" data-roxyplayer-engine><div class="roxyplayer-player" data-roxyplayer-deck></div><script type="application/json" data-roxyplayer-config>' . $json . '</script></div>';
+	}
+
+	/** The embedded and launcher-only blocks use the same normalized source data. */
+	private static function configuration( array $collection, array $appearance ): array {
+		return array(
 			'playlist'   => ! empty( $collection['playlist'] ),
 			'playlistId' => (int) ( $collection['playlistId'] ?? 0 ),
 			'name'       => sanitize_text_field( $collection['name'] ?? '' ),
@@ -85,15 +99,22 @@ final class Engine {
 			'showCover'  => $collection['showCover'] ?? true,
 			'cover'      => $collection['cover'] ?? '',
 		);
-		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+	}
 
+	/** Launcher-only markup: inert source configuration and an owned mount point. */
+	public static function render_launcher( array $collection, array $appearance, array $launcher ): string {
+		self::enqueue();
+		$config             = self::configuration( $collection, $appearance );
+		$config['launcher'] = $launcher;
+		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( false === $json ) {
 			return '<p>' . esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p>';
 		}
-
-		// JSON_HEX_* protects this inert data element, including closing script tags.
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The configuration is safely JSON encoded above.
-		return '<div class="roxyplayer-engine" data-roxyplayer-engine><div class="roxyplayer-player" data-roxyplayer-deck></div><script type="application/json" data-roxyplayer-config>' . $json . '</script></div>';
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON_HEX_* above safely encodes the inert data.
+		return '<div class="roxyplayer-launcher" data-roxyplayer-launcher><div data-roxyplayer-launcher-view><p role="status">' .
+			esc_html__( 'Loading player…', 'roxyplayer-lite' ) . '</p></div><noscript><p>' .
+			esc_html__( 'JavaScript is required to open the independent player.', 'roxyplayer-lite' ) .
+			'</p></noscript><script type="application/json" data-roxyplayer-launcher-config>' . $json . '</script></div>';
 	}
 
 	/**

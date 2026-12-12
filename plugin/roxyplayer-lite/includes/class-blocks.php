@@ -14,6 +14,7 @@ final class Blocks {
 	public const STYLE       = 'roxyplayer-block-style';
 	public const SINGLE      = 'roxyplayer/single-player';
 	public const PLAYLIST    = 'roxyplayer/playlist-player';
+	public const POPOUT      = 'roxyplayer/popout-player';
 	public const REST_NS     = 'roxyplayer/v1';
 	public const SINGLE_PATH = '/single-preview';
 	public const PLAYLIST_PATH = '/playlist-preview';
@@ -38,6 +39,7 @@ final class Blocks {
 		wp_set_script_translations( self::EDITOR, 'roxyplayer-lite' );
 		register_block_type( $path, array( 'render_callback' => array( self::class, 'render_single' ) ) );
 		register_block_type( dirname( $path ) . '/playlist-player', array( 'render_callback' => array( self::class, 'render_playlist' ) ) );
+		register_block_type( dirname( $path ) . '/popout-player', array( 'render_callback' => array( self::class, 'render_popout' ) ) );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'editor_config' ) );
 	}
 
@@ -52,6 +54,8 @@ final class Blocks {
 		$config = array(
 			'blockName'  => self::SINGLE,
 			'playlistBlockName' => self::PLAYLIST,
+			'popoutBlockName' => self::POPOUT,
+			'launcherRules' => self::launcher_rules(),
 			'engineUrl'  => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine.js', $plugin ) ),
 			'demoUrl'    => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-demo.js', $plugin ) ),
 			'brandUrl'   => plugins_url( 'assets/brand.svg', $plugin ),
@@ -121,6 +125,76 @@ final class Blocks {
 		$collection['shuffle']   = true === ( $attributes['shuffleDefault'] ?? false );
 		$overrides = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
 		return '<div ' . $wrapper . '>' . Engine::render( $collection, $overrides ) . '</div>';
+	}
+
+	/** Launcher-only choices are separate from the shared player appearance. */
+	private static function launcher_rules(): array {
+		return array(
+			'types'     => array( 'button', 'artwork' ),
+			'sizes'     => array( 'small', 'medium', 'large' ),
+			'radii'     => array( 4, 18, 28 ),
+			'artStyles' => array( 'vinyl', 'album', 'custom' ),
+			'positions' => array( 'left', 'center', 'right' ),
+			'artMin'    => 100,
+			'artMax'    => 360,
+			'artStep'   => 10,
+			'textMax'   => 80,
+			'defaults'  => array(
+				'type'     => 'button',
+				'text'     => __( 'Listen Now', 'roxyplayer-lite' ),
+				'size'     => 'medium',
+				'radius'   => 18,
+				'artStyle' => 'vinyl',
+				'artSize'  => 200,
+				'position' => 'center',
+			),
+			'labels' => array(
+				'open'        => __( 'Opens in a separate window', 'roxyplayer-lite' ),
+				'unavailable' => __( 'Audio unavailable. Select an available source.', 'roxyplayer-lite' ),
+				'track'       => __( 'Audio recording', 'roxyplayer-lite' ),
+				'playlist'    => __( 'Playlist', 'roxyplayer-lite' ),
+				'loading'     => __( 'Loading player…', 'roxyplayer-lite' ),
+			),
+		);
+	}
+
+	private static function launcher_choice( mixed $value, array $choices, mixed $fallback ): mixed {
+		return in_array( $value, $choices, true ) ? $value : $fallback;
+	}
+
+	/** Publish only a launcher. Never create an embedded audio element for this block. */
+	public static function render_popout( array $attributes ): string {
+		$source     = new Engine_Source();
+		$is_playlist = ( $attributes['sourceMode'] ?? 'playlist' ) !== 'single';
+		$collection = $is_playlist
+			? ( self::id( $attributes['playlistId'] ?? 0 ) ? $source->playlist( self::id( $attributes['playlistId'] ) ) : null )
+			: array( 'playlist' => false, 'tracks' => array( self::single_track( $attributes ) ) );
+		$wrapper = get_block_wrapper_attributes( array( 'class' => 'roxyplayer-popout-block' ) );
+		if ( ! is_array( $collection ) || ! array_filter( $collection['tracks'], static fn( array $track ): bool => ! empty( $track['src'] ) ) ) {
+			return '<div ' . $wrapper . '><p class="roxyplayer-block-unavailable" role="status">' .
+				esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p></div>';
+		}
+		$rules    = self::launcher_rules();
+		$defaults = $rules['defaults'];
+		$color    = is_string( $attributes['buttonColor'] ?? null ) ? sanitize_hex_color( $attributes['buttonColor'] ) : null;
+		$text     = is_string( $attributes['buttonText'] ?? null ) ? mb_substr( sanitize_text_field( $attributes['buttonText'] ), 0, $rules['textMax'] ) : '';
+		$art_size = $attributes['artSize'] ?? $defaults['artSize'];
+		$art_size = is_int( $art_size ) && $art_size >= $rules['artMin'] && $art_size <= $rules['artMax'] && 0 === ( $art_size - $rules['artMin'] ) % $rules['artStep'] ? $art_size : $defaults['artSize'];
+		$launcher = array(
+			'type'     => self::launcher_choice( $attributes['launcherType'] ?? null, $rules['types'], $defaults['type'] ),
+			'text'     => $text,
+			'size'     => self::launcher_choice( $attributes['buttonSize'] ?? null, $rules['sizes'], $defaults['size'] ),
+			'radius'   => self::launcher_choice( $attributes['buttonRadius'] ?? null, $rules['radii'], $defaults['radius'] ),
+			'color'    => is_string( $color ) && 7 === strlen( $color ) ? $color : '',
+			'artStyle' => self::launcher_choice( $attributes['artStyle'] ?? null, $rules['artStyles'], $defaults['artStyle'] ),
+			'artSize'  => $art_size,
+			'position' => self::launcher_choice( $attributes['launcherPosition'] ?? null, $rules['positions'], $defaults['position'] ),
+			'imageUrl' => $source->image( self::id( $attributes['launcherArtworkId'] ?? 0 ), false ),
+			'brandUrl' => plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' ),
+			'rules'    => $rules,
+		);
+		$overrides = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
+		return '<div ' . $wrapper . '>' . Engine::render_launcher( $collection, $overrides, $launcher ) . '</div>';
 	}
 
 	/** Native REST authentication and edit capability; not a public media API. */
