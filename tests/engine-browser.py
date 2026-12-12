@@ -1,0 +1,355 @@
+"""Real WordPress engine, generated audio, baseline geometry and pop-out regression."""
+import json
+import math
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "test-results"
+BASE = "http://127.0.0.1:8080"
+BROWSER = os.environ.get("RP_CI_BROWSER", "chromium")
+FIXTURES = Path(os.environ["RP_CI_FIXTURE_DIR"])
+ENGINE = BASE + "/?page_id=" + os.environ["RP_CI_ENGINE_PAGE"]
+PREFIX = ".roxyplayer-"
+ASSETS = BASE + "/wp-content/plugins/roxyplayer-lite/assets/"
+
+
+def button(scope, action):
+    return scope.locator(f'[data-roxyplayer-action="{action}"]').first
+
+
+def audio(scope):
+    return scope.locator("audio").first
+
+
+def wait_audio(scope, expression, timeout=15000):
+    audio(scope).evaluate("(el) => { if (!el) throw Error('Missing audio'); }")
+    scope.page.wait_for_function(
+        """([selector,expression]) => {
+            const elements = document.querySelectorAll(selector);
+            const el = elements[0];
+            return !!el && (expression === 'playing' ? !el.paused && el.currentTime > .1 :
+                expression === 'ready' ? el.readyState >= 1 && Number.isFinite(el.duration) :
+                expression === 'paused' ? el.paused : false);
+        }""",
+        arg=[scope.locator("audio").first.evaluate("""el => {
+            const root = el.closest('[data-roxyplayer-engine],[data-roxyplayer-window]');
+            if (!root.id) root.id = 'rpci-scope-' + Math.random().toString(36).slice(2);
+            return '#' + root.id + ' audio';
+        }"""), expression], timeout=timeout)
+
+
+def seek(scope, seconds):
+    slider = scope.locator(PREFIX + "seek")
+    slider.evaluate("""(input,seconds) => {
+        const a = input.closest('.roxyplayer-player').querySelector('audio');
+        input.value = Math.round(seconds / a.duration * 1000);
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    }""", seconds)
+    expect(slider).to_be_enabled()
+    assert abs(audio(scope).evaluate("el => el.currentTime") - seconds) < .35
+
+
+def click_play(scope):
+    button(scope, "play").click()
+    wait_audio(scope, "playing")
+
+
+def wait_wave(scope):
+    expect(scope.locator(".roxyplayer-wave-idle rect")).to_have_count(180, timeout=30000)
+    heights = scope.locator(".roxyplayer-wave-idle rect").evaluate_all("els => els.map(el=>Number(el.getAttribute('height')))")
+    assert max(heights) - min(heights) > 5, "Generated recording did not yield a real varied waveform"
+
+
+def geometry(page, selector, prop):
+    return page.locator(selector).first.evaluate("(el,p)=>getComputedStyle(el)[p]", prop)
+
+
+INIT = """
+window.__rpciGrains = [];
+window.__rpciMessages = [];
+window.addEventListener('message', event => {
+    if (event.data?.channel === 'roxyplayer-lite/v1') {
+        window.__rpciMessages.push({type:event.data.type,id:event.data.id,state:event.data.state});
+    }
+});
+if (window.AudioBufferSourceNode) {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function(...args) {
+        if(this.buffer && this.buffer.length < 5000) {
+            const data = this.buffer.getChannelData(0);
+            let min = Infinity, max = -Infinity;
+            for(const x of data){min=Math.min(min,x);max=Math.max(max,x);}
+            window.__rpciGrains.push({min,max,samples:data.length});
+        }
+        return start.apply(this,args);
+    };
+}
+"""
+
+with sync_playwright() as playwright:
+    browser = getattr(playwright, BROWSER).launch()
+    context = browser.new_context(viewport={"width":1440,"height":1080})
+    context.add_init_script(INIT)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: (errors.append(str(error)), print("Engine browser error:", error, flush=True)))
+    page.goto(ENGINE)
+    roots = page.locator("[data-roxyplayer-engine]")
+    expect(roots).to_have_count(2)
+    single, playlist = roots.nth(0), roots.nth(1)
+    expect(single.locator(PREFIX+"track-title")).to_have_text("Approved test tone",timeout=20000)
+    expect(playlist.locator(PREFIX+"track-row")).to_have_count(4)
+    wait_audio(single,"ready")
+    expect(single.locator(".roxyplayer-art-cover img")).to_be_visible(timeout=10000)
+    single.scroll_into_view_if_needed()
+    wait_wave(single)
+    assert page.locator('script[type="module"][src*="/assets/engine.js"]').count()==1
+    assert page.locator("#roxyplayer-engine-css").count()==1
+
+    # Compare computed geometry against the exact locked HTML, not recreated styles.
+    reference=browser.new_page(viewport={"width":1440,"height":1080})
+    reference.goto((ROOT/"roxy-player-base.html").as_uri())
+    expect(reference.locator("#single-player .art")).to_be_visible()
+    width=single.locator(PREFIX+"player").bounding_box()["width"]
+    reference.locator("#single-player").evaluate("(el,w)=>{el.style.width=w+'px';el.style.maxWidth='none';}",width)
+    reference.locator("#single-files").set_input_files(str(FIXTURES/"ci-engine.wav"))
+    expect(reference.locator("#single-player .wave-idle rect")).to_have_count(180,timeout=30000)
+    for actual, baseline, prop in [
+        ("player",".player","borderTopLeftRadius"),
+        ("player-main",".player-main","paddingTop"),
+        ("art",".art","width"),
+        ("wave-wrap",".wave-wrap","height"),
+        ("play-primary",".play-primary","width"),
+        ("control-bar",".control-bar","minHeight"),
+        ("player",".player","backgroundColor"),
+    ]:
+        a=single.locator(PREFIX+actual).evaluate("(el,p)=>getComputedStyle(el)[p]",prop)
+        b=geometry(reference,"#single-player "+baseline if baseline!=".player" else "#single-player",prop)
+        assert a==b, (actual,prop,a,b)
+    single.screenshot(path=str(OUT/f"{BROWSER}-engine-single.png"))
+    reference.locator("#single-player").screenshot(path=str(OUT/f"{BROWSER}-baseline-single.png"))
+
+    # Media Library playback is genuine; native time advances, seek and jumps work.
+    click_play(single)
+    button(single,"play").click()
+    wait_audio(single,"paused")
+    seek(single,1)
+    button(single,"forward").click()
+    assert audio(single).evaluate("el=>el.currentTime")>=10.8
+    button(single,"back").click()
+    assert abs(audio(single).evaluate("el=>el.currentTime")-1)<.5
+    volume=single.locator(PREFIX+"volume")
+    volume.evaluate("el=>{el.value=.35;el.dispatchEvent(new Event('input',{bubbles:true}));}")
+    assert abs(audio(single).evaluate("el=>el.volume")-.35)<.02
+    button(single,"volume").click()
+    assert audio(single).evaluate("el=>el.muted")
+    button(single,"volume").click()
+    assert not audio(single).evaluate("el=>el.muted")
+    button(single,"repeat").click()
+    expect(button(single,"repeat")).to_have_attribute("aria-pressed","true")
+    button(single,"repeat").click()
+
+    # Real ID3 cover/title/artist from the generated MP3, plus parser version regressions.
+    tags=page.evaluate("""async asset=>{
+        const m=await import(asset+'engine-media.js?ver=0.0.3');
+        const config=JSON.parse(document.querySelectorAll('[data-roxyplayer-config]')[1].textContent);
+        const file=new File([await (await fetch(config.tracks[0].src)).blob()],'fixture.mp3',{type:'audio/mpeg'});
+        const meta=await m.readMP3Metadata(file);
+        const enc=new TextEncoder(), text=Array.from(enc.encode('ID3 test'));
+        const ss=n=>[(n>>21)&127,(n>>14)&127,(n>>7)&127,n&127];
+        const be=(n,len)=>Array.from({length:len},(_,i)=>(n>>((len-1-i)*8))&255);
+        const variants=[];
+        for(const v of [2,3,4]){
+            const data=[0,...text];
+            const frame=[...enc.encode(v===2?'TT2':'TIT2'),...(v===2?be(data.length,3):v===3?be(data.length,4):ss(data.length)),...(v===2?[]:[0,0]),...data];
+            const blob=new File([new Uint8Array([73,68,51,v,0,0,...ss(frame.length),...frame])],'tag.mp3',{type:'audio/mpeg'});
+            variants.push((await m.readMP3Metadata(blob)).metadataTitle);
+        }
+        const tail=new Uint8Array(128);tail.set(enc.encode('TAG'));tail.set(enc.encode('Legacy title'),3);tail.set(enc.encode('Legacy artist'),33);
+        const legacy=await m.readMP3Metadata(new File([tail],'v1.mp3',{type:'audio/mpeg'}));
+        return {title:meta.metadataTitle,artist:meta.metadataArtist,cover:meta.coverBlob?.type,variants,legacy:legacy.metadataTitle,unsafe:m.safeUrl('javascript:alert(1)')};
+    }""",ASSETS)
+    assert tags["title"]=="Embedded fixture title" and tags["artist"]=="Embedded fixture artist",tags
+    assert tags["cover"]=="image/png" and tags["variants"]==["ID3 test"]*3 and tags["legacy"]=="Legacy title" and tags["unsafe"]=="",tags
+
+    # Scratching produces actual non-silent PCM grains, with signed angular seek.
+    single.scroll_into_view_if_needed()
+    seek(single,4)
+    art=single.locator(PREFIX+"art")
+    rect=art.bounding_box()
+    cx,cy=rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2
+    radius=rect["width"]*.39
+    page.mouse.move(cx+radius,cy)
+    page.mouse.down()
+    try:
+        # A previous visible player may own the one scratch cache. Await preparation.
+        expect(single.locator(PREFIX+"live-message")).to_have_text("",timeout=25000)
+        for degrees in range(10,91,10):
+            angle=math.radians(degrees)
+            page.mouse.move(cx+radius*math.cos(angle),cy+radius*math.sin(angle))
+            page.wait_for_timeout(12)
+    finally:
+        page.mouse.up()
+    assert audio(single).evaluate("el=>el.paused")
+    assert audio(single).evaluate("el=>el.currentTime")>4.45
+    assert page.evaluate("window.__rpciGrains.some(g=>g.max-g.min>.001)"),"No real scratch PCM grain generated"
+    page.mouse.move(cx,cy+radius)
+    page.mouse.down()
+    try:
+        for degrees in range(80,-1,-10):
+            angle=math.radians(degrees)
+            page.mouse.move(cx+radius*math.cos(angle),cy+radius*math.sin(angle))
+            page.wait_for_timeout(12)
+    finally:
+        page.mouse.up()
+    assert abs(audio(single).evaluate("el=>el.currentTime")-4)<.35
+    click_play(single)
+    art.focus()
+    art.press("ArrowRight")
+    assert not audio(single).evaluate("el=>el.paused")
+
+    # Selecting another player pauses the embedded source; URL playback and
+    # CORS-restricted native audio remain functional without fabricated peaks.
+    playlist.scroll_into_view_if_needed()
+    button(playlist,"next").click()
+    expect(playlist.locator(PREFIX+"track-title")).to_have_text("Direct URL tone")
+    wait_audio(playlist,"ready")
+    click_play(playlist)
+    wait_audio(single,"paused")
+    button(playlist,"play").click()
+    button(playlist,"next").click()
+    expect(playlist.locator(PREFIX+"track-title")).to_have_text("CORS restricted tone")
+    wait_audio(playlist,"ready")
+    click_play(playlist)
+    expect(playlist.locator(".roxyplayer-wave-idle rect")).to_have_count(0)
+    expect(playlist.locator(PREFIX+"status")).to_have_text("Progress only",timeout=20000)
+    button(playlist,"play").click()
+    button(playlist,"next").click()
+    expect(playlist.locator(PREFIX+"track-title")).to_have_text("Long test tone")
+    wait_audio(playlist,"ready")
+    assert audio(playlist).evaluate("el=>el.duration")>360
+    seek(playlist,20)
+    long_art=playlist.locator(PREFIX+"art")
+    long_rect=long_art.bounding_box()
+    page.mouse.move(long_rect["x"]+long_rect["width"]*.85,long_rect["y"]+long_rect["height"]*.5)
+    page.mouse.down()
+    expect(playlist.locator(PREFIX+"live-message")).to_contain_text("silent vinyl seeking")
+    page.mouse.up()
+    assert audio(playlist).evaluate("el=>el.paused")
+    button(playlist,"prev").click()
+    button(playlist,"prev").click()
+    expect(playlist.locator(PREFIX+"track-title")).to_have_text("Direct URL tone")
+    button(playlist,"shuffle").click()
+    expect(button(playlist,"shuffle")).to_have_attribute("aria-pressed","true")
+    button(playlist,"shuffle").click()
+
+    # Appearance stays local; baseline light palette and geometry are preserved.
+    page.evaluate("""async asset=>{
+        const m=await import(asset+'engine.js?ver=0.0.3');
+        const root=document.querySelector('[data-roxyplayer-engine]');
+        const cfg=JSON.parse(root.querySelector('[data-roxyplayer-config]').textContent);
+        m.mountPlayer(root,{...cfg,appearance:{theme:'light',accent:'#ff865e',waveStyle:'rounded',waveHeight:84,cornerRadius:28,showArtwork:false,showBranding:true}});
+    }""",ASSETS)
+    expect(single.locator(PREFIX+"art")).not_to_be_visible()
+    expect(single.locator(PREFIX+"credit")).to_be_visible()
+    assert geometry(page,"[data-roxyplayer-engine] "+PREFIX+"player","backgroundColor")=="rgb(255, 255, 255)"
+    assert playlist.locator(PREFIX+"player").evaluate("el=>getComputedStyle(el).backgroundColor")=="rgb(23, 25, 29)"
+    single.screenshot(path=str(OUT/f"{BROWSER}-engine-light.png"))
+    page.evaluate("""async asset=>{
+        const m=await import(asset+'engine.js?ver=0.0.3');
+        const root=document.querySelector('[data-roxyplayer-engine]');
+        m.mountPlayer(root,JSON.parse(root.querySelector('[data-roxyplayer-config]').textContent));
+    }""",ASSETS)
+    page.set_viewport_size({"width":390,"height":844})
+    reference.set_viewport_size({"width":390,"height":844})
+    width=single.locator(PREFIX+"player").bounding_box()["width"]
+    reference.locator("#single-player").evaluate("(el,w)=>{el.style.width=w+'px';}",width)
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"),"Mobile document overflows"
+    for actual, baseline, prop in [("art",".art","width"),("wave-wrap",".wave-wrap","height")]:
+        assert single.locator(PREFIX+actual).evaluate("(el,p)=>getComputedStyle(el)[p]",prop)==geometry(reference,"#single-player "+baseline,prop)
+    single.screenshot(path=str(OUT/f"{BROWSER}-engine-mobile.png"))
+    reference.close()
+    page.set_viewport_size({"width":1440,"height":1080})
+
+    # No scoped stylesheet rule affects an element outside the owned wrapper.
+    other=page.locator("#rpci-unrelated")
+    before=other.evaluate("el=>[getComputedStyle(el).width,getComputedStyle(el).backgroundColor,getComputedStyle(el).borderRadius]")
+    page.evaluate("document.querySelector('#roxyplayer-engine-css').disabled=true")
+    after=other.evaluate("el=>[getComputedStyle(el).width,getComputedStyle(el).backgroundColor,getComputedStyle(el).borderRadius]")
+    assert before==after,"Engine CSS escaped its root"
+    page.evaluate("document.querySelector('#roxyplayer-engine-css').disabled=false")
+
+    # Actual independent window, handover/blocked fallback, same-source focus,
+    # different source replacement and opener closure.
+    single.scroll_into_view_if_needed()
+    wait_audio(single,"ready")
+    seek(single,3)
+    click_play(single)
+    with page.expect_popup(timeout=15000) as opened:
+        button(single,"popout").click()
+    popup=opened.value
+    popup.on("pageerror",lambda error:(errors.append(str(error)),print("Popout error:",error,flush=True)))
+    popup.wait_for_load_state("domcontentloaded")
+    popup.set_viewport_size({"width":460,"height":670})
+    deck=popup.locator("[data-roxyplayer-window]")
+    expect(deck.locator(PREFIX+"track-title")).to_have_text("Approved test tone",timeout=20000)
+    wait_audio(deck,"ready")
+    # Autoplay may be blocked. Never stop the source before real receiver play.
+    popup.wait_for_function("""()=>{
+        const a=document.querySelector('audio'),m=document.querySelector('.roxyplayer-live-message');
+        return a&&!a.paused&&a.currentTime>0||m?.textContent.includes('Press Play');
+    }""",timeout=20000)
+    if audio(deck).evaluate("el=>el.paused"):
+        assert not audio(single).evaluate("el=>el.paused"),"Source stopped before receiving playback"
+        click_play(deck)
+    wait_audio(single,"paused")
+    assert not audio(deck).evaluate("el=>el.paused")
+    assert audio(deck).evaluate("el=>el.currentTime")>=2.8
+    assert popup.evaluate("""()=>window.__rpciMessages.filter(m=>m.type==='transfer').every(m=>m.state.tracks.every(t=>!('url' in t)&&!('embeddedUrl' in t)))""")
+    popup.screenshot(path=str(OUT/f"{BROWSER}-engine-popout.png"))
+    before=audio(deck).evaluate("el=>el.currentTime")
+    button(single,"popout").click()
+    expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
+    assert audio(deck).evaluate("el=>el.currentTime")>=before
+    assert not audio(deck).evaluate("el=>el.paused")
+
+    # Transfer a paused playlist; only its own list may scroll at compact height.
+    playlist.scroll_into_view_if_needed()
+    wait_audio(playlist,"ready")
+    assert audio(playlist).evaluate("el=>el.paused")
+    button(playlist,"popout").click()
+    expect(deck.locator(PREFIX+"collection-name")).to_have_text("Engine collection",timeout=20000)
+    wait_audio(deck,"ready")
+    expect(playlist.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
+    assert audio(deck).evaluate("el=>el.paused")
+    popup.set_viewport_size({"width":460,"height":390})
+    tracklist=deck.locator(PREFIX+"track-list")
+    assert tracklist.evaluate("el=>el.scrollHeight>el.clientHeight"),"Compact playlist does not scroll independently"
+    fixed=deck.locator(PREFIX+"control-bar").bounding_box()["y"]
+    tracklist.evaluate("el=>el.scrollTop=el.scrollHeight")
+    assert abs(deck.locator(PREFIX+"control-bar").bounding_box()["y"]-fixed)<1
+    popup.screenshot(path=str(OUT/f"{BROWSER}-engine-popout-compact.png"))
+
+    # Reject forged messages with incorrect origin or sender.
+    popup.evaluate("""()=>{
+        const last=window.__rpciMessages.filter(m=>m.type==='transfer').at(-1);
+        for(const [origin,source] of [['https://unrelated.example',window.opener],[location.origin,window]]) {
+            window.dispatchEvent(new MessageEvent('message',{origin,source,data:{channel:'roxyplayer-lite/v1',type:'appearance',id:last.id,appearance:{theme:'light'}}}));
+        }
+    }""")
+    assert deck.locator(PREFIX+"player").evaluate("el=>getComputedStyle(el).backgroundColor")=="rgb(23, 25, 29)"
+    click_play(deck)
+    before=audio(deck).evaluate("el=>el.currentTime")
+    page.close()
+    popup.wait_for_function("before=>{const a=document.querySelector('audio');return a&&!a.paused&&a.currentTime>before+.25;}",arg=before,timeout=10000)
+    button(deck,"play").click()
+    wait_audio(deck,"paused")
+    assert not errors, errors
+    # The receiver has no public data; unrelated public pages do not load the engine.
+    other_page=context.new_page()
+    other_page.goto(BASE)
+    assert other_page.locator("#roxyplayer-engine-css,script[src*='/assets/engine.js']").count()==0
+    browser.close()
+    print(f"{BROWSER}: real audio, waveform, PCM scratch, ID3, baseline geometry, instance isolation, CORS fallback and independent handover passed.",flush=True)

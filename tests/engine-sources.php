@@ -15,6 +15,7 @@ function rpci_engine_assert( bool $condition, string $message ): void {
 
 wp_set_current_user( get_user_by( 'login', 'ci_admin' )->ID );
 $public = (int) get_option( 'rpci_fixture_attachment' );
+update_post_meta( $public, '_wp_attached_file', 'ci-audio.mp3' );
 $adapter = new Engine_Source();
 $public_track = $adapter->track( array( 'source_type' => 'media', 'attachment_id' => $public, 'title_override' => 'Manual title', 'artist_override' => '' ) );
 rpci_engine_assert( '' !== $public_track['src'] && 'Manual title' === $public_track['titleOverride'] && '' === $public_track['artistOverride'], 'Public media or explicit overrides lost.' );
