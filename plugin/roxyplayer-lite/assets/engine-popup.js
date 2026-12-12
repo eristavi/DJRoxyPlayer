@@ -2,8 +2,8 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.5';
-import { $, icon } from './engine-view.js?ver=0.0.5';
+import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.6';
+import { $, icon } from './engine-view.js?ver=0.0.6';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';

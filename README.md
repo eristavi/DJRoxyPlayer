@@ -40,7 +40,7 @@ All six WordPress architectural decisions have been approved. The repository con
 - [Single Player block](roxy-gutenberg-single-player.html), [Playlist Player block](roxy-gutenberg-playlist-player.html), [revised Pop-out Player block](roxy-gutenberg-popout-player-revised.html) — approved Gutenberg references.
 - [Original yellow vinyl logo](Vynil%20Yellow.svg) — official branding.
 
-The original Baseline 01 also defines the approved global Settings Design Studio. All seven source assets and the original technical handover are preserved unchanged. The designated demo website is btcy.eu. RP-03 v0.0.3 was installed successfully; RP-04 v0.0.4 added the native Settings Design Studio and was installed successfully. RP-04.1 v0.0.5 addresses responsive administration before the Gutenberg batches. The original repository license is unchanged.
+The original Baseline 01 also defines the approved global Settings Design Studio. All seven source assets and the original technical handover are preserved unchanged. The designated demo website is btcy.eu. RP-03 v0.0.3 was installed successfully; RP-04 v0.0.4 added the native Settings Design Studio and was installed successfully. RP-04.1 v0.0.5 addressed responsive administration and was deployed successfully. RP-05 v0.0.6 implements the native Single Player Gutenberg block; Playlist and Pop-out blocks follow in RP-06 and RP-07. The original repository license is unchanged.
 
 **Design frozen:** [DESIGN-LOCK.md](DESIGN-LOCK.md) is mandatory for all development batches. No approved design decision may be changed without explicit owner approval.
 

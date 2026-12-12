@@ -1,0 +1,4 @@
+/* Native layout owns the outer block width and alignment. */
+.wp-block-roxyplayer-single-player.roxyplayer-single-block { min-width:0; }
+.wp-block-roxyplayer-single-player .roxyplayer-engine { min-width:0; max-width:100%; }
+.wp-block-roxyplayer-single-player .roxyplayer-block-unavailable { margin:0; padding:1em; border:1px solid currentColor; border-radius:4px; }
