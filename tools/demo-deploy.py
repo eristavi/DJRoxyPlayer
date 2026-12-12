@@ -20,9 +20,11 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.11"
-PREVIOUS = "0.0.10"
-PREVIOUS_SHA = "7367b168a0484ca4686fab330df5231be6a480bcbf1784f9053440170832f8bd"
+TARGET = "0.0.12"
+PREVIOUS = "0.0.11"
+# The preceding deployment was blocked; allow the last confirmed active version.
+ALLOWED_PRIOR = ("0.0.10", PREVIOUS)
+PREVIOUS_SHA = "968111a68410d1d2cdd645677623b09557a34e13ee286826ef6208b5216d02b5"
 ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js"]
 ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"
 LIMIT = 8 * 1024 * 1024
@@ -461,7 +463,7 @@ def main():
     client = Client()
     client.login()
     before = client.plugin_state()
-    require(before is None or before["version"] in (PREVIOUS, TARGET),
+    require(before is None or before["version"] in (*ALLOWED_PRIOR, TARGET),
             "Unknown installed version: deployment stopped before upload.")
     if before is None or before["version"] != TARGET:
         current = client.install(TARGET, new_raw, before)

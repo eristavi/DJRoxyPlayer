@@ -28,7 +28,31 @@
 .roxyplayer-root .roxyplayer-cover-preview .dashicons { font-size: 29px; width: 29px; height: 29px; color: #8c8f94; }
 .roxyplayer-root .roxyplayer-fields { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
 .roxyplayer-root .roxyplayer-fields label { display: block; font-weight: 600; min-width: 0; }
-.roxyplayer-root .roxyplayer-fields :where(input, textarea) { box-sizing: border-box; display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 8px 11px; min-height: 36px; border-radius: 3px; }
+.roxyplayer-root .roxyplayer-fields :is(input[type="text"], input[type="url"], textarea) {
+	-webkit-appearance: none;
+	appearance: none;
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	min-width: 0;
+	margin: 6px 0 0;
+	padding: 8px 11px;
+	min-height: 36px;
+	border: 1px solid #8c8f94;
+	border-radius: 3px;
+	background: #fff;
+	color: var(--roxyplayer-ink);
+	box-shadow: 0 0 0 transparent;
+}
+.roxyplayer-root .roxyplayer-fields :is(input[type="text"], input[type="url"], textarea):focus {
+	border-color: var(--roxyplayer-blue);
+	box-shadow: 0 0 0 1px var(--roxyplayer-blue);
+	outline: 2px solid transparent;
+}
+.roxyplayer-root .roxyplayer-fields :is(input[type="text"], input[type="url"], textarea)::placeholder {
+	color: var(--roxyplayer-muted);
+	opacity: 1;
+}
 .roxyplayer-root .roxyplayer-fields textarea { min-height: 86px; resize: vertical; }
 .roxyplayer-root .roxyplayer-optional, .roxyplayer-root .roxyplayer-summary { font-size: 12px; font-weight: 400; color: var(--roxyplayer-muted); }
 .roxyplayer-root .roxyplayer-summary { margin-top: 3px; }

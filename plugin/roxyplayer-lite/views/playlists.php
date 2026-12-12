@@ -89,7 +89,7 @@ defined( 'ABSPATH' ) || exit;
 						<button class="roxyplayer-link" type="button" data-roxyplayer-action="remove-cover" hidden><?php esc_html_e( 'Remove cover', 'roxyplayer-lite' ); ?></button>
 					</div>
 					<div class="roxyplayer-fields">
-						<label><?php esc_html_e( 'Playlist name', 'roxyplayer-lite' ); ?> <span class="roxyplayer-danger">*</span><input name="name" maxlength="180" required value="<?php echo esc_attr( $result['name'] ); ?>" placeholder="<?php esc_attr_e( 'Enter playlist name', 'roxyplayer-lite' ); ?>"></label>
+						<label><?php esc_html_e( 'Playlist name', 'roxyplayer-lite' ); ?> <span class="roxyplayer-danger">*</span><input type="text" name="name" maxlength="180" required value="<?php echo esc_attr( $result['name'] ); ?>" placeholder="<?php esc_attr_e( 'Enter playlist name', 'roxyplayer-lite' ); ?>"></label>
 						<label><?php esc_html_e( 'Description', 'roxyplayer-lite' ); ?> <span class="roxyplayer-optional"><?php esc_html_e( '(optional)', 'roxyplayer-lite' ); ?></span><textarea name="description" rows="3" maxlength="4000" placeholder="<?php esc_attr_e( 'Describe this playlist…', 'roxyplayer-lite' ); ?>"><?php echo esc_textarea( $result['description'] ); ?></textarea></label>
 					</div>
 				</div>
@@ -107,7 +107,7 @@ defined( 'ABSPATH' ) || exit;
 			<form data-roxyplayer-url-form>
 				<div class="roxyplayer-dialog-body"><h2 id="roxyplayer-url-title"><?php esc_html_e( 'Add audio from URL', 'roxyplayer-lite' ); ?></h2>
 					<div class="roxyplayer-fields"><label><?php esc_html_e( 'Audio URL', 'roxyplayer-lite' ); ?> <span class="roxyplayer-danger">*</span><input name="url" type="url" required maxlength="4096" placeholder="https://example.com/music/track.mp3"></label><p><?php esc_html_e( 'Use a direct HTTP(S) audio file URL, not a streaming service page. HTTPS is recommended.', 'roxyplayer-lite' ); ?></p>
-						<div class="roxyplayer-url-fields"><label><?php esc_html_e( 'Track name (optional)', 'roxyplayer-lite' ); ?><input name="title" maxlength="512" placeholder="<?php esc_attr_e( 'Auto-detect or enter title', 'roxyplayer-lite' ); ?>"></label><label><?php esc_html_e( 'Artist (optional)', 'roxyplayer-lite' ); ?><input name="artist" maxlength="512" placeholder="<?php esc_attr_e( 'Auto-detect or enter artist', 'roxyplayer-lite' ); ?>"></label></div>
+						<div class="roxyplayer-url-fields"><label><?php esc_html_e( 'Track name (optional)', 'roxyplayer-lite' ); ?><input type="text" name="title" maxlength="512" placeholder="<?php esc_attr_e( 'Auto-detect or enter title', 'roxyplayer-lite' ); ?>"></label><label><?php esc_html_e( 'Artist (optional)', 'roxyplayer-lite' ); ?><input type="text" name="artist" maxlength="512" placeholder="<?php esc_attr_e( 'Auto-detect or enter artist', 'roxyplayer-lite' ); ?>"></label></div>
 						<p><?php esc_html_e( 'Audio remains on the original server. RoxyPlayer will try to read its duration and embedded MP3 metadata. Some hosts restrict metadata, waveform and scratch access; ordinary playback may still work.', 'roxyplayer-lite' ); ?></p><div data-roxyplayer-url-status role="status"></div>
 					</div>
 				</div>

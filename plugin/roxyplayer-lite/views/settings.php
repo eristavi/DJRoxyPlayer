@@ -16,7 +16,6 @@ $icons = array(
 	'moon'    => '<path d="M20 15.4A9 9 0 0 1 8.6 4a9 9 0 1 0 11.4 11.4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
 	'sun'     => '<circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round"/>',
 	'monitor' => '<rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 21h8m-4-4v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-	'upload'  => '<path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
 	'check'   => '<path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
 	'plus'    => '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
 	'popout'  => '<path d="M14 4h6v6m0-6-9 9m7-1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -64,7 +63,7 @@ $swatches = array(
 			<h1><?php esc_html_e( 'Simply beautiful audio.', 'roxyplayer-lite' ); ?></h1>
 			<p><?php esc_html_e( 'Three ways to listen. One visual identity. Make it yours.', 'roxyplayer-lite' ); ?></p>
 		</div>
-		<span class="roxyplayer-studio-demo-tag"><?php $icon( 'info' ); ?><?php esc_html_e( 'Live previews · Load your own audio', 'roxyplayer-lite' ); ?></span>
+		<span class="roxyplayer-studio-demo-tag"><?php $icon( 'info' ); ?><?php esc_html_e( 'Live previews · Demo audio', 'roxyplayer-lite' ); ?></span>
 	</div>
 
 	<form action="<?php echo esc_url( admin_url( 'options.php' ) ); ?>" method="post" data-roxyplayer-settings-form>
@@ -74,23 +73,19 @@ $swatches = array(
 				<section class="roxyplayer-studio-example" aria-labelledby="roxyplayer-studio-single-title">
 					<div class="roxyplayer-studio-section-title">
 						<h2 id="roxyplayer-studio-single-title"><span>01</span> <?php esc_html_e( 'Single track', 'roxyplayer-lite' ); ?></h2>
-						<button type="button" class="roxyplayer-studio-load" data-roxyplayer-load-source="single"><?php $icon( 'upload' ); ?><?php esc_html_e( 'Load audio', 'roxyplayer-lite' ); ?></button>
-						<input type="file" accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.aac,.opus" hidden data-roxyplayer-local-source="single">
 					</div>
 					<div class="roxyplayer-engine" data-roxyplayer-studio-player="single"><div class="roxyplayer-player" data-roxyplayer-deck></div></div>
 				</section>
 				<section class="roxyplayer-studio-example" aria-labelledby="roxyplayer-studio-playlist-title">
 					<div class="roxyplayer-studio-section-title">
 						<h2 id="roxyplayer-studio-playlist-title"><span>02</span> <?php esc_html_e( 'Playlist player', 'roxyplayer-lite' ); ?></h2>
-						<button type="button" class="roxyplayer-studio-load" data-roxyplayer-load-source="playlist"><?php $icon( 'upload' ); ?><?php esc_html_e( 'Load playlist', 'roxyplayer-lite' ); ?></button>
-						<input type="file" accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.aac,.opus" multiple hidden data-roxyplayer-local-source="playlist">
 					</div>
 					<div class="roxyplayer-engine" data-roxyplayer-studio-player="playlist"><div class="roxyplayer-player" data-roxyplayer-deck></div></div>
 				</section>
 				<section class="roxyplayer-studio-example" aria-labelledby="roxyplayer-studio-window-title">
 					<div class="roxyplayer-studio-section-title">
 						<h2 id="roxyplayer-studio-window-title"><span>03</span> <?php esc_html_e( 'Independent pop-out', 'roxyplayer-lite' ); ?></h2>
-						<button type="button" class="roxyplayer-studio-load" data-roxyplayer-open-window><?php $icon( 'popout' ); ?><?php esc_html_e( 'Open window', 'roxyplayer-lite' ); ?></button>
+						<button type="button" class="roxyplayer-studio-open-window" data-roxyplayer-open-window><?php $icon( 'popout' ); ?><?php esc_html_e( 'Open window', 'roxyplayer-lite' ); ?></button>
 					</div>
 					<div class="roxyplayer-studio-stage">
 						<div class="roxyplayer-studio-mode" role="group" aria-label="<?php esc_attr_e( 'Pop-out preview layout', 'roxyplayer-lite' ); ?>">
@@ -168,7 +163,7 @@ $swatches = array(
 				</div>
 				<footer class="roxyplayer-studio-custom-footer">
 					<?php $icon( 'info' ); ?>
-					<span><?php esc_html_e( 'Changes apply instantly to all three previews. Demo tracks are silent with illustrative waveforms; local files stay on your device. Hold and turn the vinyl to scratch. Save Settings to apply changes to all inherited players.', 'roxyplayer-lite' ); ?></span>
+					<span><?php esc_html_e( 'Changes apply instantly to all three previews. Demo tracks are silent with illustrative waveforms. Hold and turn the vinyl to scratch. Save Settings to apply changes to all inherited players.', 'roxyplayer-lite' ); ?></span>
 				</footer>
 			</aside>
 		</div>

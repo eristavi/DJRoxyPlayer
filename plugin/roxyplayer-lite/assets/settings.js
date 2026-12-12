@@ -2,10 +2,9 @@
  * Settings-only Design Studio. All transports, waveforms, vinyl and popup
  * behavior use the existing shared player engine.
  */
-import { mountPlayer, localTrack, updateStudioAppearance } from './engine.js?ver=0.0.11';
-import { resolveAppearance } from './engine-view.js?ver=0.0.11';
-import { MAX_TRACKS } from './engine-media.js?ver=0.0.11';
-import { createDemoPlaylist } from './engine-demo.js?ver=0.0.11';
+import { mountPlayer, updateStudioAppearance } from './engine.js?ver=0.0.12';
+import { resolveAppearance } from './engine-view.js?ver=0.0.12';
+import { createDemoPlaylist } from './engine-demo.js?ver=0.0.12';
 
 const studio = document.querySelector('[data-roxyplayer-studio]');
 
@@ -79,8 +78,6 @@ if (studio) {
 		} else if (button.hasAttribute('data-roxyplayer-swatch')) {
 			form.querySelector('[data-roxyplayer-field="accent"]').value = button.dataset.roxyplayerSwatch.toLowerCase();
 			showDraft();
-		} else if (button.hasAttribute('data-roxyplayer-load-source')) {
-			studio.querySelector('[data-roxyplayer-local-source="' + button.dataset.roxyplayerLoadSource + '"]').click();
 		} else if (button.hasAttribute('data-roxyplayer-window-mode')) {
 			const next = button.dataset.roxyplayerWindowMode;
 			if (!['single', 'playlist'].includes(next) || next === mode) return;
@@ -94,18 +91,4 @@ if (studio) {
 		}
 	});
 
-	for (const slot of ['single', 'playlist']) {
-		const input = studio.querySelector('[data-roxyplayer-local-source="' + slot + '"]');
-		input.addEventListener('change', () => {
-			const selected = Array.from(input.files).slice(0, slot === 'single' ? 1 : MAX_TRACKS);
-			if (!selected.length) return;
-			sources[slot] = {
-				tracks: selected.map(localTrack), playlist: slot === 'playlist',
-				name: slot === 'playlist' ? 'Local playlist' : '',
-			};
-			mount(slot);
-			if (mode === slot) mount('window');
-			input.value = '';
-		});
-	}
 }

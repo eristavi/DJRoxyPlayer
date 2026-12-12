@@ -83,7 +83,15 @@
 			: h(Button, { variant: 'secondary', onClick: open, disabled, className: 'roxyplayer-block-media-button', icon: type === 'audio' ? 'upload' : undefined }, label);
 		return h(MediaUploadCheck, {
 			fallback: toolbar ? null : h(Button, { variant: 'secondary', disabled: true }, label),
-		}, h(MediaUpload, { allowedTypes: [type], multiple: false, value: value || undefined, onSelect, render }));
+		}, h(MediaUpload, {
+			allowedTypes: [type], multiple: false, value: value || undefined,
+			// This shared Gutenberg picker is exclusively for one recording or one image.
+			// Reject unexpected multi-selection payloads rather than silently accepting a file.
+			onSelect: media => {
+				if (!Array.isArray(media) && id(media?.id)) onSelect(media);
+			},
+			render,
+		}));
 	}
 
 	function URLDialog({ value, close, commit }) {
