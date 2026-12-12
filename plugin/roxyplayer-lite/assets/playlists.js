@@ -659,5 +659,4 @@
 		Array.from(list.children).forEach((row) => observer.observe(row));
 		window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
 	}
-	if (new URL(location.href).searchParams.get('saved') === '1') showNotice(tr('Playlist saved.'));
 })();

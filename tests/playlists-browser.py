@@ -47,7 +47,11 @@ with sync_playwright() as playwright:
     browser = getattr(playwright, BROWSER).launch()
     page = browser.new_page(viewport={"width": 1440, "height": 1050})
     errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
+    def on_page_error(error):
+        errors.append(str(error))
+        print(f"Browser error: {error}", flush=True)
+
+    page.on("pageerror", on_page_error)
     page.goto(BASE + "/wp-login.php")
     page.locator("#user_login").fill("ci_admin")
     page.locator("#user_pass").fill("ci_fixture_password")
@@ -139,6 +143,8 @@ with sync_playwright() as playwright:
 
     page.get_by_role("button", name="Save Playlist", exact=True).first.click()
     expect(page.locator("[data-roxyplayer-notice]")).to_contain_text("Playlist saved", timeout=15000)
+    expect(page.locator("[data-roxyplayer-notice]")).to_be_visible()
+    assert not errors, errors
     expect(rows).to_have_count(2)
     expect(rows.nth(1).locator('[data-roxyplayer-field="title_override"]')).to_have_value("Edited native title")
     expect(rows.nth(1).locator('[data-roxyplayer-field="artist_override"]')).to_have_value("Edited artist")

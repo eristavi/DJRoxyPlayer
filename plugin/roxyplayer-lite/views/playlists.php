@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 		<a href="<?php echo esc_url( $base ); ?>" aria-current="page"><?php esc_html_e( 'Playlists', 'roxyplayer-lite' ); ?></a>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=roxyplayer-settings' ) ); ?>"><?php esc_html_e( 'Settings', 'roxyplayer-lite' ); ?></a>
 	</nav>
-	<div class="roxyplayer-notice" data-roxyplayer-notice role="status" hidden></div>
+	<div class="roxyplayer-notice" data-roxyplayer-notice role="status"<?php echo $saved ? '' : ' hidden'; ?>><?php if ( $saved ) { esc_html_e( 'Playlist saved.', 'roxyplayer-lite' ); } ?></div>
 	<?php if ( ! $is_editor ) : ?>
 		<div class="roxyplayer-page-head">
 			<div><h1><?php esc_html_e( 'Playlists', 'roxyplayer-lite' ); ?></h1><p><?php esc_html_e( 'Create and manage playlists for your RoxyPlayer blocks.', 'roxyplayer-lite' ); ?></p></div>

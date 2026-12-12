@@ -225,6 +225,7 @@ final class Playlist_Admin {
 		$id     = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		$page   = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+		$saved  = 'edit' === $mode && $id && isset( $_GET['saved'] ) && 1 === absint( $_GET['saved'] );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$is_editor = in_array( $mode, array( 'create', 'edit' ), true );
