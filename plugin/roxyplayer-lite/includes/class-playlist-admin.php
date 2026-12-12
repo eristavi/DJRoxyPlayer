@@ -38,8 +38,9 @@ final class Playlist_Admin {
 					return;
 				}
 				wp_enqueue_media();
-				wp_enqueue_style( 'roxyplayer-playlists', plugins_url( 'assets/playlists.css', $plugin_file ), array(), '0.0.2' );
-				wp_enqueue_script( 'roxyplayer-playlists', plugins_url( 'assets/playlists.js', $plugin_file ), array( 'media-views', 'wp-i18n' ), '0.0.2', true );
+				Admin_Menu::enqueue_common_assets( $plugin_file );
+				wp_enqueue_style( 'roxyplayer-playlists', plugins_url( 'assets/playlists.css', $plugin_file ), array( Admin_Menu::STYLE ), Engine::VERSION );
+				wp_enqueue_script( 'roxyplayer-playlists', plugins_url( 'assets/playlists.js', $plugin_file ), array( 'media-views', 'wp-i18n' ), Engine::VERSION, true );
 				wp_set_script_translations( 'roxyplayer-playlists', 'roxyplayer-lite' );
 			}
 		);
@@ -182,8 +183,8 @@ final class Playlist_Admin {
 		}
 
 		$tracks = array();
-		for ( $offset = 0; $offset < $summary['track_count']; $offset += 100 ) {
-			$batch = $repo->tracks( $id, 100, $offset );
+		for ( $offset = 0; $offset < $summary['track_count']; $offset += Playlist_Repository::TRACK_BATCH_SIZE ) {
+			$batch = $repo->tracks( $id, Playlist_Repository::TRACK_BATCH_SIZE, $offset );
 			if ( is_wp_error( $batch ) ) {
 				return $batch;
 			}
@@ -243,7 +244,7 @@ final class Playlist_Admin {
 		if ( $is_editor ) {
 			$result = self::editor( 'edit' === $mode ? $id : 0 );
 		} else {
-			$result = $repo->list_page( $page, 25, $search );
+			$result = $repo->list_page( $page, Playlist_Repository::PAGE_SIZE, $search );
 			if ( ! is_wp_error( $result ) ) {
 				$result = self::overview( $result );
 			}

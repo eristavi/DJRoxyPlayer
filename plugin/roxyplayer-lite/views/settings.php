@@ -51,7 +51,7 @@ $swatches = array(
 	'#C09BFA' => __( 'Lavender', 'roxyplayer-lite' ),
 );
 ?>
-<div class="wrap roxyplayer-settings" data-roxyplayer-studio>
+<div class="wrap roxyplayer-settings roxyplayer-admin" data-roxyplayer-studio>
 	<div class="roxyplayer-studio-brand"><img src="<?php echo esc_url( $brand ); ?>" width="38" height="38" alt=""><strong>RoxyPlayer</strong></div>
 	<nav class="roxyplayer-studio-tabs" aria-label="<?php esc_attr_e( 'RoxyPlayer navigation', 'roxyplayer-lite' ); ?>">
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=roxyplayer' ) ); ?>"><?php esc_html_e( 'Playlists', 'roxyplayer-lite' ); ?></a>

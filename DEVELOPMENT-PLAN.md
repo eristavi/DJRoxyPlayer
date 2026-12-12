@@ -1,7 +1,7 @@
 # RoxyPlayer Lite — Development plan
 
 **Date:** 12 December 2026  
-**Status:** RP-01 through RP-03 completed; RP-03 v0.0.3 deployed to btcy.eu (run 49028413519). RP-04 v0.0.4 implementation submitted for direct demo installation under the owner's no-CI policy.  
+**Status:** RP-01 through RP-03 completed; RP-03 v0.0.3 deployed to btcy.eu (run 49028413519). RP-04 v0.0.4 deployed successfully (run 49029407755). RP-04.1 v0.0.5 is the requested administration responsive polish and hardcoding audit, before RP-05, under the owner's no-CI policy.  
 **Primary specification:** [WORDPRESS-HANDOVER.md](WORDPRESS-HANDOVER.md)  
 **Original engine:** [HANDOVER.md](HANDOVER.md)
 

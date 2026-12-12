@@ -165,8 +165,8 @@ final class Engine_Source {
 		}
 
 		$rows = array();
-		for ( $offset = 0; $offset < $summary['track_count']; $offset += 100 ) {
-			$batch = $repository->tracks( $id, 100, $offset );
+		for ( $offset = 0; $offset < $summary['track_count']; $offset += Playlist_Repository::TRACK_BATCH_SIZE ) {
+			$batch = $repository->tracks( $id, Playlist_Repository::TRACK_BATCH_SIZE, $offset );
 			if ( is_wp_error( $batch ) ) {
 				return $batch;
 			}
@@ -175,7 +175,7 @@ final class Engine_Source {
 
 		// Prime core post and metadata caches in bounded groups, not per track.
 		$ids = array_unique( array_filter( array_merge( array( (int) $row['cover_attachment_id'] ), array_map( 'intval', array_column( $rows, 'attachment_id' ) ), array_map( 'intval', array_column( $rows, 'artwork_attachment_id' ) ) ) ) );
-		foreach ( array_chunk( $ids, 100 ) as $group ) {
+		foreach ( array_chunk( $ids, Playlist_Repository::TRACK_BATCH_SIZE ) as $group ) {
 			get_posts(
 				array(
 					'post_type'              => 'attachment',

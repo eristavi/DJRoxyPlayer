@@ -6,9 +6,13 @@
 export const N = 180;
 export const DISC_PERIOD = 2.8;
 export const MAX_INPUT = 35 * 1024 * 1024;
+// Keep the browser playlist limit aligned with Playlist_Writer::MAX_TRACKS.
+export const MAX_TRACKS = 2000;
+export const MAX_WAVE_SECONDS = 900;
+export const MAX_SCRATCH_SECONDS = 360;
 export const SCRATCH_MAX_BYTES = 128 * 1024 * 1024;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-export const scratchEligible = (file, duration) => !!file && file.size <= MAX_INPUT && Number.isFinite(duration) && duration > 0 && duration <= 360;
+export const scratchEligible = (file, duration) => !!file && file.size <= MAX_INPUT && Number.isFinite(duration) && duration > 0 && duration <= MAX_SCRATCH_SECONDS;
 
 // Read only the ID3 tag, independently of waveform analysis and file length.
 // Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.
@@ -231,7 +235,7 @@ export async function readRemoteMetadata(url, signal) {
 /** Fetch a complete eligible selected recording only for waveform/PCM analysis. */
 export async function analysisFile(track, signal) {
 	if (track.file) return track.file.size <= MAX_INPUT ? track.file : null;
-	if (!track.src || !Number.isFinite(track.duration) || track.duration <= 0 || track.duration > 900) return null;
+	if (!track.src || !Number.isFinite(track.duration) || track.duration <= 0 || track.duration > MAX_WAVE_SECONDS) return null;
 	try {
 		return await withTimeout(signal, 15000, async (active) => {
 			const response = await request(track.src, active);
@@ -262,7 +266,7 @@ export function forgetFile(key) {
 
 /** Serial decode prevents a collection from decoding all tracks concurrently. */
 export function decodeFile(file, duration, signal, key = file) {
-	if (!file || file.size > MAX_INPUT || !Number.isFinite(duration) || duration <= 0 || duration > 900) return Promise.reject(new Error('Audio outside analysis limits'));
+	if (!file || file.size > MAX_INPUT || !Number.isFinite(duration) || duration <= 0 || duration > MAX_WAVE_SECONDS) return Promise.reject(new Error('Audio outside analysis limits'));
 	if (scratchCache?.key === key) return Promise.resolve(scratchCache.buffer);
 	if (pending.has(file)) return pending.get(file);
 	const job = queue.then(async () => {

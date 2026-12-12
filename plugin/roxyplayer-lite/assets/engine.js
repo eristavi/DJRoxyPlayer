@@ -3,12 +3,12 @@
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
 import {
-	N, DISC_PERIOD, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
+	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.4';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.4';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.4';
+} from './engine-media.js?ver=0.0.5';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.5';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.5';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -88,7 +88,7 @@ class Player {
 		this.transport = options.transport;
 		this.id = 'roxyplayer-deck-' + (++sequence) + '-' + Math.random().toString(36).slice(2,10);
 		this.lifetime = new AbortController();
-		this.tracks = (Array.isArray(config.tracks) ? config.tracks : []).slice(0,2000).map(normalizeTrack);
+		this.tracks = (Array.isArray(config.tracks) ? config.tracks : []).slice(0,MAX_TRACKS).map(normalizeTrack);
 		this.playlist = !!config.playlist;
 		this.name = clean(config.name);
 		this.cover = safeUrl(config.cover);
@@ -481,8 +481,8 @@ class Player {
 		this.readMetadata(track);
 		if(this.analysisTask) return this.analysisTask;
 		if(this.analysisComplete&&!forceScratch)return null;
-		if(track.peaks&&!forceScratch&&track.duration>360)return null;
-		if(track.duration>900||(track.file&&track.file.size>35*1024*1024)) return null;
+		if(track.peaks&&!forceScratch&&track.duration>MAX_SCRATCH_SECONDS)return null;
+		if(track.duration>MAX_WAVE_SECONDS||(track.file&&track.file.size>MAX_INPUT)) return null;
 		// Only the selected, visible recording is decoded. One fetch/decode job
 		// is admitted at a time across all embedded instances.
 		const controller=new AbortController();
@@ -539,7 +539,7 @@ class Player {
 		gesture.animation=this.vinyl.getAnimations?.().find(a=>a.animationName==='roxyplayer-spin');
 		if(gesture.animation) gesture.animationTime=Number(gesture.animation.currentTime)||0;
 		if(track.demo) return; // Silent illustrative recordings support native seek and jog only.
-		if(this.duration>360||(track.file&&track.file.size>35*1024*1024)) {
+		if(this.duration>MAX_SCRATCH_SECONDS||(track.file&&track.file.size>MAX_INPUT)) {
 			this.setMessage('Long track: silent vinyl seeking is available. Audible scratching needs a shorter track.'); return;
 		}
 		try {

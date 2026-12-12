@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.4
+Stable tag: 0.0.5
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,10 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.5 =
+* RP-04.1: responsive administration gutters, aligned native controls, full-width mobile playlist fields and compact track rows.
+* Shared administration style tokens, asset version and repeated runtime limits.
 
 = 0.0.4 =
 * Native Settings Design Studio and three live shared-engine previews.

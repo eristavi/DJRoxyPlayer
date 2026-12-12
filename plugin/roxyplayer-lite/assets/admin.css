@@ -1,0 +1,96 @@
+/* Shared administration geometry. WordPress owns the surrounding admin shell.
+ * Do not apply these dimensions to the shared player, native media modal,
+ * other plugins, or public pages. */
+.roxyplayer-admin {
+	--roxyplayer-admin-gutter:20px;
+	--roxyplayer-admin-control-height:34px;
+	--roxyplayer-admin-control-font:13px;
+	--roxyplayer-admin-input-font:14px;
+	--roxyplayer-admin-icon-size:16px;
+	box-sizing:border-box;
+	width:auto;
+	max-width:1220px;
+	min-width:0;
+	/* WordPress already gives #wpbody-content a leading gutter. */
+	margin-inline:0 var(--roxyplayer-admin-gutter);
+}
+.roxyplayer-admin :where(.roxyplayer-panel,.roxyplayer-studio-grid,.roxyplayer-studio-data,.roxyplayer-page-head,.roxyplayer-search,.roxyplayer-save-group,.roxyplayer-source-actions) {
+	box-sizing:border-box;
+	min-width:0;
+	max-width:100%;
+}
+.roxyplayer-admin.roxyplayer-root .button,
+.roxyplayer-admin.roxyplayer-settings .roxyplayer-studio-save .button {
+	box-sizing:border-box;
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	gap:6px;
+	height:auto;
+	min-width:0;
+	max-width:100%;
+	min-height:var(--roxyplayer-admin-control-height);
+	margin:0;
+	padding:6px 12px;
+	font-size:var(--roxyplayer-admin-control-font);
+	font-weight:400;
+	line-height:1.35;
+	text-align:center;
+	white-space:normal;
+}
+.roxyplayer-admin.roxyplayer-root .button .dashicons {
+	display:inline-grid;
+	place-items:center;
+	flex:0 0 var(--roxyplayer-admin-icon-size);
+	width:var(--roxyplayer-admin-icon-size);
+	height:var(--roxyplayer-admin-icon-size);
+	font-size:var(--roxyplayer-admin-icon-size);
+	line-height:1;
+	margin:0;
+	vertical-align:middle;
+}
+.roxyplayer-admin.roxyplayer-root .button .dashicons::before {
+	display:block;
+	line-height:1;
+}
+.roxyplayer-admin.roxyplayer-root :is(.roxyplayer-fields,.roxyplayer-search) :is(input:not([type=hidden]),textarea) {
+	box-sizing:border-box;
+	min-width:0;
+	max-width:100%;
+	font-family:inherit;
+	font-size:var(--roxyplayer-admin-input-font);
+	font-weight:400;
+	line-height:1.4;
+	padding:7px 10px;
+}
+.roxyplayer-admin.roxyplayer-root :is(.roxyplayer-fields,.roxyplayer-search) input:not([type=hidden]) {
+	height:auto;
+	min-height:var(--roxyplayer-admin-control-height);
+}
+.roxyplayer-admin.roxyplayer-root .roxyplayer-fields textarea {
+	min-height:80px;
+}
+.roxyplayer-admin.roxyplayer-root .roxyplayer-search {
+	align-items:stretch;
+}
+.roxyplayer-admin.roxyplayer-root .roxyplayer-search input {
+	flex:1 1 0;
+	width:100%;
+	margin:0;
+}
+.roxyplayer-admin.roxyplayer-root .roxyplayer-search .button {
+	flex:0 0 auto;
+}
+@media(min-width:1500px) {
+	.roxyplayer-admin { margin-inline:auto; }
+}
+@media(max-width:782px) {
+	.roxyplayer-admin {
+		--roxyplayer-admin-gutter:10px;
+		--roxyplayer-admin-control-height:40px;
+		--roxyplayer-admin-control-font:14px;
+		/* Avoid the iOS focus zoom associated with inputs below 16px. */
+		--roxyplayer-admin-input-font:16px;
+	}
+	.roxyplayer-admin.roxyplayer-root .roxyplayer-search input { max-width:none; }
+}

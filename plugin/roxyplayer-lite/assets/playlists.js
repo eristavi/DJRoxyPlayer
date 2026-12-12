@@ -238,6 +238,7 @@
 		tracks.forEach((track, index) => {
 			const row = element('tr');
 			row.dataset.roxyplayerIndex = String(index);
+			row.setAttribute('role', 'row');
 			const gripCell = element('td');
 			const grip = actionButton('drag', tr('Drag to reorder'), 'menu');
 			grip.classList.add('roxyplayer-drag');
@@ -275,6 +276,8 @@
 			down.disabled = index === tracks.length - 1;
 			buttons.append(up, down, actionButton('remove', tr('Remove track'), 'trash'));
 			controls.append(buttons);
+			duration.dataset.roxyplayerLabel = tr('Duration');
+			for (const item of [gripCell, number, content, duration, controls]) item.setAttribute('role', 'cell');
 			row.append(gripCell, number, content, duration, controls);
 			fragment.append(row);
 		});

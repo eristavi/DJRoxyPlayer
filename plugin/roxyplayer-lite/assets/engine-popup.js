@@ -2,8 +2,8 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp } from './engine-media.js?ver=0.0.4';
-import { $, icon } from './engine-view.js?ver=0.0.4';
+import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.5';
+import { $, icon } from './engine-view.js?ver=0.0.5';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -161,7 +161,7 @@ export class Sender {
 }
 
 function validState(state) {
-	if(!state||typeof state!=='object'||!Array.isArray(state.tracks)||state.tracks.length<1||state.tracks.length>2000||
+	if(!state||typeof state!=='object'||!Array.isArray(state.tracks)||state.tracks.length<1||state.tracks.length>MAX_TRACKS||
 		!Number.isInteger(state.index)||state.index<0||state.index>=state.tracks.length||
 		typeof state.key!=='string'||state.key.length>100||!Number.isFinite(state.time)||state.time<0||
 		typeof state.playing!=='boolean'||!Number.isFinite(state.volume)||state.volume<0||state.volume>1)return false;
@@ -180,7 +180,7 @@ export class Receiver {
 		load.innerHTML=icon('upload',14)+' Load audio';
 		load.addEventListener('click',()=>files.click(),{signal});
 		files.addEventListener('change',()=>{
-			const selected=Array.from(files.files).slice(0,2000);
+			const selected=Array.from(files.files).slice(0,MAX_TRACKS);
 			if(!selected.length)return;
 			this.pending=null;this.active=null;
 			this.player=this.mount({

@@ -83,9 +83,10 @@ final class Settings_Admin {
 				if ( $screen !== $hook ) {
 					return;
 				}
+				Admin_Menu::enqueue_common_assets( $plugin_file );
 				Engine::register();
 				wp_enqueue_style( Engine::STYLE );
-				wp_enqueue_style( 'roxyplayer-settings', plugins_url( 'assets/settings.css', $plugin_file ), array( Engine::STYLE ), Engine::VERSION );
+				wp_enqueue_style( 'roxyplayer-settings', plugins_url( 'assets/settings.css', $plugin_file ), array( Admin_Menu::STYLE, Engine::STYLE ), Engine::VERSION );
 				// The studio imports the very same shared engine ES module.
 				wp_enqueue_script_module( 'roxyplayer/settings', plugins_url( 'assets/settings.js', $plugin_file ), array(), Engine::VERSION, array( 'in_footer' => true ) );
 			}
