@@ -540,18 +540,24 @@ class Player {
 		}
 		try {
 			const ctx=audioContext();
-			ctx.resume().catch(()=>{});
 			gesture.voice=new ScratchVoice(ctx);
 			const cached=cachedScratch(track);
-			if(cached) { gesture.buffer=cached; this.setMessage(''); return; }
+			if(cached&&ctx.state==='running') { gesture.buffer=cached; this.setMessage(''); return; }
 			this.setMessage('Preparing scratch audio...');
+			// Resume in the trusted pointer event, but do not declare audible
+			// scratching ready until both the context and decoded PCM are ready.
+			// A blocked resume must leave the approved silent jog available.
+			let timer;
+			const ready=ctx.state==='running'?Promise.resolve():Promise.race([
+				ctx.resume(),
+				new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Audio context unavailable')),5000);}),
+			]).finally(()=>clearTimeout(timer));
 			this.visible=true;
-			const task=this.prepare(true);
-			Promise.resolve(task).then(()=>{
+			const task=cached?Promise.resolve():this.prepare(true);
+			Promise.all([ready,task]).then(()=>{
 				if(this.scratch!==gesture) return;
-				const buffer=cachedScratch(track);
-				if(this.scratch!==gesture) return;
-				if(!buffer||buffer.length*buffer.numberOfChannels*4>SCRATCH_MAX_BYTES) {
+				const buffer=cached||cachedScratch(track);
+				if(ctx.state!=='running'||!buffer||buffer.length*buffer.numberOfChannels*4>SCRATCH_MAX_BYTES) {
 					this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
 				}
 				gesture.buffer=buffer; this.setMessage('');

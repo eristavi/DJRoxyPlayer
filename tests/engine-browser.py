@@ -130,16 +130,26 @@ window.addEventListener('message', event => {
         window.__rpciMessages.push({type:event.data.type,id:event.data.id,state:event.data.state});
     }
 });
-if (window.AudioBufferSourceNode) {
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function(...args) {
-        if(this.buffer && this.buffer.length < 5000) {
-            const data = this.buffer.getChannelData(0);
-            let min = Infinity, max = -Infinity;
-            for(const x of data){min=Math.min(min,x);max=Math.max(max,x);}
-            window.__rpciGrains.push({min,max,samples:data.length});
-        }
-        return start.apply(this,args);
+// Observe the actual native source instance. Some engines implement start()
+// on a different prototype, and a fixed sample count depends on device rate.
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+if (AudioCtx) {
+    const audioProto = AudioCtx.prototype;
+    const createSource = audioProto.createBufferSource;
+    audioProto.createBufferSource = function(...args) {
+        const ctx = this, source = createSource.apply(this,args), start = source.start;
+        source.start = function(...args) {
+            const result = start.apply(this,args);
+            const buffer = this.buffer;
+            if(buffer && buffer.duration >= .009 && buffer.duration <= .056) {
+                const data = buffer.getChannelData(0);
+                let min = Infinity, max = -Infinity;
+                for(const x of data){min=Math.min(min,x);max=Math.max(max,x);}
+                window.__rpciGrains.push({min,max,samples:data.length,rate:buffer.sampleRate,state:ctx.state});
+            }
+            return result;
+        };
+        return source;
     };
 }
 """
@@ -241,11 +251,11 @@ with sync_playwright() as playwright:
     drag_vinyl_arc(single,0,90)
     assert audio(single).evaluate("el=>el.paused")
     wait_position(single,4.7)
-    assert page.evaluate("window.__rpciGrains.some(g=>g.max-g.min>.001)"),"No real scratch PCM grain generated"
+    assert page.evaluate("window.__rpciGrains.some(g=>g.state==='running'&&g.max-g.min>.001)"),("No running native scratch PCM source", page.evaluate("window.__rpciGrains"), page.evaluate("async asset=>(await import(asset+\'engine-media.js?ver=0.0.3\')).audioContext().state", ASSETS))
     grain_count=page.evaluate("window.__rpciGrains.length")
     drag_vinyl_arc(single,90,0)
     wait_position(single,4)
-    assert page.evaluate("count=>window.__rpciGrains.slice(count).some(g=>g.max-g.min>.001)",grain_count),"No real reverse scratch PCM grain generated"
+    assert page.evaluate("count=>window.__rpciGrains.slice(count).some(g=>g.state==='running'&&g.max-g.min>.001)",grain_count),("No running native reverse scratch PCM source", page.evaluate("window.__rpciGrains"))
     print(f"{BROWSER}: forward and reverse physical vinyl scratch and PCM verified.",flush=True)
     click_play(single)
     art.focus()
