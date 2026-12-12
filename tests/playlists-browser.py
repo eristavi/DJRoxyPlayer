@@ -46,7 +46,8 @@ def geometry(page, selector, prop):
 
 with sync_playwright() as playwright:
     browser = getattr(playwright, BROWSER).launch()
-    page = browser.new_page(viewport={"width": 1440, "height": 1050})
+    context = browser.new_context(viewport={"width": 1440, "height": 1050})
+    page = context.new_page()
     errors = []
     def on_page_error(error):
         errors.append(str(error))
@@ -185,6 +186,7 @@ with sync_playwright() as playwright:
     assert not errors, errors
     admin_probe = page.context.new_page()
     admin_probe.goto(BASE + "/wp-admin/plugins.php")
+    expect(admin_probe.locator("#the-list")).to_be_visible()
     assert admin_probe.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
     public_probe = browser.new_page()
     public_probe.goto(BASE)
