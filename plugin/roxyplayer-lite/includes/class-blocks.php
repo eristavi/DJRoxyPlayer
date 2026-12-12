@@ -189,7 +189,7 @@ final class Blocks {
 			'artStyle' => self::launcher_choice( $attributes['artStyle'] ?? null, $rules['artStyles'], $defaults['artStyle'] ),
 			'artSize'  => $art_size,
 			'position' => self::launcher_choice( $attributes['launcherPosition'] ?? null, $rules['positions'], $defaults['position'] ),
-			'imageUrl' => $source->image( self::id( $attributes['launcherArtworkId'] ?? 0 ), false ),
+			'imageUrl' => 'artwork' === ( $attributes['launcherType'] ?? '' ) && 'custom' === ( $attributes['artStyle'] ?? '' ) ? $source->image( self::id( $attributes['launcherArtworkId'] ?? 0 ), false ) : '',
 			'brandUrl' => plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' ),
 			'rules'    => $rules,
 		);

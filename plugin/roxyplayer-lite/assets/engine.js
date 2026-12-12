@@ -802,7 +802,7 @@ class Launcher {
 	}
 	get track() { return this.tracks[this.index]; }
 	sourceName() {
-		return this.playlist ? this.name : this.track?.title || this.track?.fallbackTitle || '';
+		return this.playlist ? this.name || this.settings.labels.playlist : this.track?.title || this.track?.fallbackTitle || this.settings.labels.track;
 	}
 	sourceArtwork() {
 		return this.playlist ? this.cover : this.track?.customArtwork || this.track?.embeddedArtwork || '';

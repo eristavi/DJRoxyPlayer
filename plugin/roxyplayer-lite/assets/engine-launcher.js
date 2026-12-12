@@ -57,13 +57,14 @@ export function createLauncherView(root, settings, source, open, signal) {
 	let face;
 	const nameOf = name => text(name,512) || settings.labels.track;
 	const setName = name => {
-		const label = settings.type === 'button' ? settings.text : settings.defaultsText || '';
+		const label = settings.type === 'button' ? settings.text : '';
 		button.setAttribute('aria-label',[label,nameOf(name),settings.labels.open].filter(Boolean).join(' — '));
 	};
 	if (settings.type === 'button') {
 		button.dataset.size = settings.size;
 		button.style.setProperty('--roxyplayer-launcher-bg',settings.color);
 		button.style.setProperty('--roxyplayer-launcher-ink',settings.ink);
+		button.style.setProperty('--roxyplayer-launcher-hover',settings.ink === '#000000' ? 'brightness(1.05)' : 'brightness(.91)');
 		button.style.setProperty('--roxyplayer-launcher-radius',settings.radius+'px');
 		const label = make('span','label');
 		label.textContent = settings.text;

@@ -24,7 +24,7 @@
 .roxyplayer-launcher .roxyplayer-launcher-button[data-size="large"] { font-size:19px;padding:19px 32px; }
 .roxyplayer-launcher .roxyplayer-launcher-button svg { flex:none; }
 .roxyplayer-launcher .roxyplayer-launcher-label { min-width:0;overflow-wrap:anywhere; }
-.roxyplayer-launcher .roxyplayer-launcher-button:hover:not(:disabled) { background:var(--roxyplayer-launcher-bg);color:var(--roxyplayer-launcher-ink);filter:brightness(.91); }
+.roxyplayer-launcher .roxyplayer-launcher-button:hover:not(:disabled) { background:var(--roxyplayer-launcher-bg);color:var(--roxyplayer-launcher-ink);filter:var(--roxyplayer-launcher-hover); }
 .roxyplayer-launcher .roxyplayer-launcher-button:active:not(:disabled) { transform:translateY(1px); }
 .roxyplayer-launcher .roxyplayer-launcher-art {
 	appearance:none;position:relative;display:block;width:min(var(--roxyplayer-launcher-art-size),100%);min-width:0;max-width:100%;

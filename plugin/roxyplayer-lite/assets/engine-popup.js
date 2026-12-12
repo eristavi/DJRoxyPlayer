@@ -236,7 +236,7 @@ export class Receiver {
 	beforePlay(player) {
 		if(this.pending?.player===player) {
 			const p=this.pending;
-			player.seek(this.latest(p));
+			if(!p.state.launchOnly||!p.manual)player.seek(this.latest(p));
 			p.manual=true;
 		}
 	}
