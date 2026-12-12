@@ -141,6 +141,23 @@ jobs:
         run: |
           python3 -m pip install "playwright==$PLAYWRIGHT_VERSION"
           python3 -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Start native Firefox audio output
+        if: matrix.browser == 'firefox'
+        run: |
+          set -euo pipefail
+          if ! command -v pulseaudio >/dev/null || ! command -v pactl >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          fi
+          if ! pactl info >/dev/null 2>&1; then
+            pulseaudio --start --exit-idle-time=-1
+          fi
+          pactl info >/dev/null
+          if ! pactl list short sinks | awk '{print $2}' | grep -Fxq roxyplayer_ci; then
+            pactl load-module module-null-sink sink_name=roxyplayer_ci rate=48000 channels=2
+          fi
+          pactl set-default-sink roxyplayer_ci
+          pactl get-default-sink | grep -Fx roxyplayer_ci
       - name: Real WordPress manager, design geometry and isolation
         env:
           WP_DB_HOST: 127.0.0.1:${{ job.services.database.ports[3306] }}

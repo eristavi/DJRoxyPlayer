@@ -156,6 +156,35 @@ if (AudioCtx) {
 
 with sync_playwright() as playwright:
     browser = getattr(playwright, BROWSER).launch()
+    if BROWSER == "firefox":
+        # Verify the runner has a working realtime output device before
+        # attributing a suspended context to player code. No API is mocked.
+        probe = browser.new_page()
+        probe.set_content("""<button id="probe">Start audio</button><script>
+            document.querySelector('#probe').addEventListener('click',async()=>{
+                try {
+                    const ctx = new AudioContext();
+                    window.rpciNativeAudio = ctx;
+                    const oscillator = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    gain.gain.value=.001;
+                    oscillator.connect(gain);gain.connect(ctx.destination);
+                    oscillator.start();
+                    await ctx.resume();
+                } catch(error) { window.rpciAudioError = String(error); }
+            });
+        </script>""")
+        probe.locator("#probe").click()
+        try:
+            probe.wait_for_function(
+                "()=>window.rpciNativeAudio?.state==='running'&&window.rpciNativeAudio.currentTime>.1",
+                timeout=15000)
+        except Exception as error:
+            diagnostic = probe.evaluate("()=>({state:window.rpciNativeAudio?.state,time:window.rpciNativeAudio?.currentTime,error:window.rpciAudioError})")
+            raise AssertionError(f"Native Firefox CI audio output not running: {diagnostic}") from error
+        finally:
+            probe.close()
+        print("Firefox native realtime audio output and advancing clock verified.",flush=True)
     context = browser.new_context(viewport={"width":1440,"height":1080})
     context.add_init_script(INIT)
     page = context.new_page()
