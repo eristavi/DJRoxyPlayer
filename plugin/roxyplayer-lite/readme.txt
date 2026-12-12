@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.11
+Stable tag: 0.0.12
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,11 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.12 =
+* RP-08.1: enable native additive multi-selection for playlist audio; keep Single Player, single-source Pop-out Player and artwork selection single-select.
+* Remove both local audio loading controls, hidden file inputs and local-source event handlers from Settings. Retain the three interactive demo previews and independent-window preview.
+* Make playlist name and description field borders, typography, spacing and focus styling consistent; use explicit text input types.
 
 = 0.0.11 =
 * RP-08: stricter playlist mutation IDs, POST/nonce/capability handling, schema and transactional table checks, consistent attachment permissions, and bounded request-local collection reuse.

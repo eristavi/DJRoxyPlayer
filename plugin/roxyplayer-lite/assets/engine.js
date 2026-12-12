@@ -6,10 +6,10 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.11';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.11';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.11';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.11';
+} from './engine-media.js?ver=0.0.12';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.12';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.12';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.12';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -864,7 +864,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.11';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.12';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
