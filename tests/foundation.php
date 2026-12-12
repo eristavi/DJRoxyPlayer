@@ -1,0 +1,162 @@
+<?php
+/**
+ * Real WordPress/WP-CLI integration assertions for RP-01.
+ *
+ * Executed only in the isolated CI database.
+ */
+
+use RoxyPlayer\Lifecycle;
+use RoxyPlayer\Playlist_Repository;
+use RoxyPlayer\Schema;
+use RoxyPlayer\Settings;
+
+function roxyplayer_ci_assert( bool $condition, string $message ): void {
+	if ( ! $condition ) {
+		WP_CLI::error( $message );
+	}
+}
+
+function roxyplayer_ci_table_exists( string $name ): bool {
+	global $wpdb;
+	return $name === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $name ) ) );
+}
+
+function roxyplayer_ci_preserved( bool $expected ): void {
+	global $wpdb;
+	foreach ( array( 'roxy_playlists', 'roxy_playlist_tracks' ) as $suffix ) {
+		roxyplayer_ci_assert( $expected === roxyplayer_ci_table_exists( $wpdb->prefix . $suffix ), 'Unexpected table preservation state: ' . $suffix );
+	}
+	roxyplayer_ci_assert( $expected === ( false !== get_option( 'roxyplayer_settings' ) ), 'Unexpected settings preservation state.' );
+	roxyplayer_ci_assert( $expected === ( false !== get_option( 'roxyplayer_schema_version' ) ), 'Unexpected schema version preservation state.' );
+	roxyplayer_ci_assert( $expected === ( false !== get_option( 'roxyplayer_delete_on_uninstall' ) ), 'Unexpected uninstall preference preservation state.' );
+}
+
+global $wpdb;
+$mode = $args[0] ?? '';
+
+switch ( $mode ) {
+	case 'seed':
+		roxyplayer_ci_assert( Schema::is_complete(), 'Schema missing or incomplete.' );
+		roxyplayer_ci_assert( Schema::VERSION === (int) get_option( Schema::OPTION ), 'Schema version missing.' );
+		roxyplayer_ci_assert( Settings::DEFAULTS === Settings::read(), 'Approved defaults differ.' );
+		roxyplayer_ci_assert( ! Settings::should_delete(), 'Uninstall must preserve data by default.' );
+		roxyplayer_ci_assert( false !== has_action( 'admin_menu' ), 'Admin hook missing.' );
+
+		$tables = Schema::tables();
+		roxyplayer_ci_assert( 'rpci_roxy_playlists' === $tables['playlists'], 'Custom table prefix ignored.' );
+
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_title'     => 'CI audio fixture',
+				'post_mime_type' => 'audio/mpeg',
+				'post_status'    => 'inherit',
+			),
+			false,
+			0,
+			true
+		);
+		roxyplayer_ci_assert( is_int( $attachment_id ) && $attachment_id > 0, 'Media fixture creation failed.' );
+		update_option( 'rpci_fixture_attachment', $attachment_id, false );
+
+		roxyplayer_ci_assert( 1 === $wpdb->insert( $tables['playlists'], array( 'name' => 'CI 100% playlist', 'description' => 'Foundation test', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00' ) ), 'Playlist fixture creation failed.' );
+		$playlist_id = (int) $wpdb->insert_id;
+		update_option( 'rpci_fixture_playlist', $playlist_id, false );
+
+		roxyplayer_ci_assert( 1 === $wpdb->insert( $tables['tracks'], array( 'playlist_id' => $playlist_id, 'sort_order' => 2, 'source_type' => 'media', 'attachment_id' => $attachment_id, 'duration_seconds' => 125.5 ) ), 'Media track insert failed.' );
+		roxyplayer_ci_assert( 1 === $wpdb->insert( $tables['tracks'], array( 'playlist_id' => $playlist_id, 'sort_order' => 1, 'source_type' => 'url', 'external_url' => 'https://example.test/audio.mp3' ) ), 'URL track insert failed.' );
+		$repo = new Playlist_Repository();
+
+		$find = $repo->find( $playlist_id );
+		roxyplayer_ci_assert( is_array( $find ) && 'CI 100% playlist' === $find['name'], 'Playlist read failed.' );
+		roxyplayer_ci_assert( null === $repo->find( 0 ), 'Invalid ID not rejected.' );
+		$list = $repo->list_page( 1, 25, '100%' );
+		roxyplayer_ci_assert( is_array( $list ) && 1 === count( $list ), 'Escaped search failed.' );
+		$tracks = $repo->tracks( $playlist_id );
+		roxyplayer_ci_assert( is_array( $tracks ) && 2 === count( $tracks ) && 'url' === $tracks[0]['source_type'], 'Track order/source read failed.' );
+		roxyplayer_ci_assert( null === $tracks[0]['duration_seconds'], 'Unknown duration lost.' );
+		roxyplayer_ci_assert( array( 'track_count' => 2, 'known_seconds' => 125.5, 'unknown_count' => 1 ) === $repo->summary( $playlist_id ), 'Derived duration/count incorrect.' );
+		update_option( Settings::OPTION, array_replace( Settings::DEFAULTS, array( 'theme' => 'light', 'showArtwork' => false ) ), false );
+
+		// A newer edition's schema must never be downgraded.
+		update_option( Schema::OPTION, Schema::VERSION + 1, false );
+		roxyplayer_ci_assert( is_wp_error( Schema::install() ), 'Newer schema was accepted for downgrade.' );
+		roxyplayer_ci_assert( Schema::VERSION + 1 === (int) get_option( Schema::OPTION ), 'Newer schema version overwritten.' );
+		delete_option( Schema::OPTION );
+		roxyplayer_ci_assert( true === Schema::install(), 'Existing schema could not be recognized.' );
+		roxyplayer_ci_assert( 'light' === Settings::read()['theme'], 'Existing settings overwritten.' );
+		roxyplayer_ci_assert( is_array( $repo->find( $playlist_id ) ), 'Existing playlist lost.' );
+
+		// Representative server-side foundation measurements; no player assets exist yet.
+		$start_queries = $wpdb->num_queries;
+		$start_time = hrtime( true );
+		for ( $i = 0; $i < 25; ++$i ) {
+			$repo->find( $playlist_id );
+			$repo->tracks( $playlist_id );
+			$repo->summary( $playlist_id );
+		}
+		WP_CLI::log( sprintf( 'Foundation fixture: 25 read cycles, %d queries, %.3f ms, peak PHP bytes %d.', $wpdb->num_queries - $start_queries, ( hrtime( true ) - $start_time ) / 1000000, memory_get_peak_usage( true ) ) );
+		roxyplayer_ci_assert( 75 === $wpdb->num_queries - $start_queries, 'Unexpected additional database queries for the fixed read workload.' );
+		break;
+
+	case 'verify':
+		roxyplayer_ci_assert( Schema::is_complete(), 'Reactivation schema missing.' );
+		$settings = Settings::read();
+		roxyplayer_ci_assert( 'light' === $settings['theme'] && false === $settings['showArtwork'], 'Persisted settings not retained.' );
+		$repo = new Playlist_Repository();
+		$id = (int) get_option( 'rpci_fixture_playlist' );
+		roxyplayer_ci_assert( is_array( $repo->find( $id ) ), 'Playlist did not survive reactivation.' );
+		roxyplayer_ci_assert( array( 'track_count' => 2, 'known_seconds' => 125.5, 'unknown_count' => 1 ) === $repo->summary( $id ), 'Track data lost.' );
+		break;
+
+	case 'preserved':
+	case 'removed':
+		roxyplayer_ci_preserved( 'preserved' === $mode );
+		roxyplayer_ci_assert( 'attachment' === get_post_type( (int) get_option( 'rpci_fixture_attachment' ) ), 'Original media reference removed.' );
+		if ( 'preserved' === $mode ) {
+			$table = $wpdb->prefix . 'roxy_playlists';
+			roxyplayer_ci_assert( 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ), 'Preserved table data lost.' );
+		}
+		break;
+
+	case 'network-seed':
+		roxyplayer_ci_assert( is_multisite(), 'Multisite fixture unavailable.' );
+		$origin = get_current_blog_id();
+		Lifecycle::activate( true );
+		roxyplayer_ci_assert( $origin === get_current_blog_id(), 'Network activation failed to restore context.' );
+		$ids = get_sites( array( 'fields' => 'ids', 'number' => 100 ) );
+		roxyplayer_ci_assert( 3 === count( $ids ), 'Expected three test sites, including site added after activation.' );
+		foreach ( $ids as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			try {
+				roxyplayer_ci_assert( Schema::is_complete(), 'Network site schema missing.' );
+				roxyplayer_ci_assert( Settings::DEFAULTS === Settings::read(), 'Network site default settings incorrect.' );
+				$tables = Schema::tables();
+				roxyplayer_ci_assert( 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $tables['playlists'] ) ), 'Cross-site data leakage.' );
+				roxyplayer_ci_assert( 1 === $wpdb->insert( $tables['playlists'], array( 'name' => 'Site ' . $site_id, 'description' => '', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00' ) ), 'Site fixture insert failed.' );
+				update_option( Settings::DELETE_OPTION, '/second/' === get_site()->path ? 1 : 0, false );
+			} finally {
+				restore_current_blog();
+			}
+		}
+		break;
+
+	case 'network-removed':
+		foreach ( get_sites( array( 'fields' => 'ids', 'number' => 100 ) ) as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			try {
+				$preserve = '/second/' !== get_site()->path;
+				roxyplayer_ci_preserved( $preserve );
+				if ( $preserve ) {
+					roxyplayer_ci_assert( 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $wpdb->prefix . 'roxy_playlists' ) ), 'Opted-out site data lost.' );
+				}
+			} finally {
+				restore_current_blog();
+			}
+		}
+		break;
+
+	default:
+		WP_CLI::error( 'Unknown foundation test mode.' );
+}
+
+WP_CLI::success( 'RP-01 ' . $mode );

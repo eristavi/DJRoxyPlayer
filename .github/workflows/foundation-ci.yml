@@ -1,0 +1,113 @@
+name: Foundation CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Design integrity and code quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - name: Immutable design and logo
+        run: python3 tools/check-design.py
+      - name: PHP syntax
+        run: find plugin tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Python and shell syntax
+        run: |
+          python3 -m py_compile tools/*.py
+          bash -n tools/run-integration.sh
+      - name: WordPress coding standards
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          composer lint
+
+  integration:
+    name: WP ${{ matrix.wp }} / PHP ${{ matrix.php }} / ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {wp: '6.9', php: '8.3', database: 'mysql-8.4', image: 'mysql:8.4'}
+          - {wp: '6.9', php: '8.4', database: 'mariadb-10.11', image: 'mariadb:10.11'}
+          - {wp: 'latest', php: '8.5', database: 'mysql-8.4', image: 'mysql:8.4'}
+          - {wp: 'latest', php: '8.3', database: 'mariadb-10.11', image: 'mariadb:10.11'}
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: roxyplayer_test
+          MYSQL_USER: roxyplayer_test
+          MYSQL_PASSWORD: ci_fixture_password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pci_root_password"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring
+          tools: wp-cli:2.12.0
+          coverage: none
+      - name: WordPress lifecycle and repository integration
+        env:
+          WP_VERSION: ${{ matrix.wp }}
+          WP_DB_HOST: 127.0.0.1:${{ job.services.database.ports[3306] }}
+        run: bash tools/run-integration.sh
+
+  package:
+    name: Build tested foundation ZIP
+    needs: [quality, integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/build-package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roxyplayer-lite-foundation
+          path: dist/*.zip
+          if-no-files-found: error
+
+  demo-preflight:
+    name: Read-only btcy.eu deployment preflight
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify native REST authentication without changing the website
+        env:
+          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_USER_PASSWORD: ${{ secrets.WP_USER_PASSWORD }}
+          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
+        run: python3 tools/demo-preflight.py

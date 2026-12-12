@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<ruleset name="RoxyPlayer Lite">
+    <description>WordPress standards for editable production PHP only.</description>
+    <file>plugin/roxyplayer-lite</file>
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+    <config name="minimum_supported_wp_version" value="6.9"/>
+    <rule ref="WordPress"/>
+    <rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+        <properties>
+            <property name="prefixes" type="array">
+                <element value="roxyplayer"/>
+                <element value="RoxyPlayer"/>
+            </property>
+        </properties>
+    </rule>
+    <rule ref="WordPress.WP.I18n">
+        <properties>
+            <property name="text_domain" type="array">
+                <element value="roxyplayer-lite"/>
+            </property>
+        </properties>
+    </rule>
+</ruleset>
