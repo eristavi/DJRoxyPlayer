@@ -20,9 +20,11 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.2"
-PREVIOUS = "0.0.1"
-PREVIOUS_SHA = "2f1dfe738340fa4d697dbe5ff2f2090ad51658bdaa5b5ce7a17d7ad5eece7e7b"
+TARGET = "0.0.3"
+PREVIOUS = "0.0.2"
+PREVIOUS_SHA = "7367b168a0484ca4686fab330df5231be6a480bcbf1784f9053440170832f8bd"
+ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js"]
+ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"
 LIMIT = 8 * 1024 * 1024
 
 
@@ -63,6 +65,7 @@ class Page(HTMLParser):
     def __init__(self, data):
         super().__init__(convert_charrefs=True)
         self.forms, self.links, self.rows, self.ids = [], [], [], {}
+        self.scripts = []
         self.form = self.row = None
         self.selects, self.select = {}, None
         self.meta = False
@@ -71,6 +74,8 @@ class Page(HTMLParser):
         a = dict(attrs)
         if a.get("id"):
             self.ids[a["id"]] = a
+        if tag == "script":
+            self.scripts.append(a)
         if tag == "form":
             self.form = {"attrs": a, "fields": {}, "inputs": []}
             self.forms.append(self.form)
@@ -190,8 +195,8 @@ def checked_zip(path, version, digest=None):
         assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest()
                   for n in names if n.startswith("roxyplayer-lite/assets/")}
     if version == TARGET:
-        require({"playlists.css", "playlists.js", "brand.svg"} <= set(assets),
-                "Expected manager assets missing from package.")
+        require({"playlists.css", "playlists.js", "brand.svg", *ENGINE_ASSETS} <= set(assets),
+                "Expected manager or engine assets missing from package.")
     print("Verified ZIP " + version + " SHA256 " + actual, flush=True)
     return raw, assets
 
@@ -351,6 +356,32 @@ class Client:
         print("PASS: target plugin " + ("active" if active else "inactive") + ".", flush=True)
         return after
 
+    def verify_engine(self, assets):
+        # The production receiver is read-only and contains no saved playlist.
+        visitor = Client()
+        receiver = visitor.request("/?roxyplayer_window=1", stage="Independent player receiver")
+        require(all(marker in receiver for marker in (
+            b"data-roxyplayer-window", b"data-roxyplayer-deck",
+            b"data-roxyplayer-files", b"data-roxyplayer-load",
+        )) and b"data-roxyplayer-config" not in receiver,
+                "Independent player shell missing or contains unexpected source data.")
+        page = Page(receiver)
+        modules = [script for script in page.scripts if script.get("type") == "module"]
+        require(len(modules) == 1 and len(page.scripts) == 1,
+                "Receiver contains unexpected scripts.")
+        module = url(modules[0].get("src", ""))
+        style = url(page.ids.get("roxyplayer-engine-css", {}).get("href", ""))
+        for file, address in (("engine.js", module), ("engine.css", style)):
+            parsed = urllib.parse.urlsplit(address)
+            require(parsed.path == ASSET_PATH + file
+                    and urllib.parse.parse_qs(parsed.query).get("ver") == [TARGET],
+                    "Unexpected independent-player asset reference.")
+        for file in ENGINE_ASSETS + ["brand.svg"]:
+            address = module if file == "engine.js" else style if file == "engine.css" else ORIGIN + ASSET_PATH + file + "?ver=" + TARGET
+            require(hashlib.sha256(visitor.request(address, stage="Shared engine asset verification")).hexdigest() == assets[file],
+                    "Deployed engine asset differs from the accepted ZIP.")
+        print("PASS: public independent receiver and exact shared engine/brand bytes.", flush=True)
+
     def verify(self, assets):
         installed = self.plugin_state()
         require(installed and installed["version"] == TARGET and installed["active"],
@@ -386,9 +417,12 @@ class Client:
         unrelated = self.request("/wp-admin/plugins.php", stage="Unrelated admin scope")
         require(not re.search(rb'<(?:link|script)\b[^>]+(?:roxyplayer-lite/|roxyplayer-playlists)', public, re.I)
                 and b'id="roxyplayer-playlists-css"' not in unrelated
-                and b'id="roxyplayer-playlists-js"' not in unrelated,
+                and b'id="roxyplayer-playlists-js"' not in unrelated
+                and b"roxyplayer-engine-css" not in unrelated
+                and b"/assets/engine.js" not in unrelated,
                 "Manager assets leaked outside their intended screen.")
         print("PASS: live overview, new playlist editor, nonce, exact CSS/JS, public health and asset isolation.", flush=True)
+        self.verify_engine(assets)
         print("Read-only verification: no demo playlists, media, settings or unrelated plugins modified.", flush=True)
 
     def rollback(self, before, previous_raw):
@@ -414,46 +448,26 @@ class Client:
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Direct demo plugin installation, without CI.")
     parser.add_argument("--target", type=Path, required=True)
-    parser.add_argument("--recovery", type=Path, required=True)
     args = parser.parse_args()
     require(os.environ.get("WP_WEBSITE", "").strip().rstrip("/") == ORIGIN,
             "WP_WEBSITE is not the authorized demo origin.")
-    new_raw, assets = checked_zip(args.target, TARGET)
-    previous_raw, _ = checked_zip(args.recovery, PREVIOUS, PREVIOUS_SHA)
-    Client().request("/", stage="Pre-deployment public health")
+    # Archive identity/scope checks are part of safe installation, not tests.
+    new_raw, _ = checked_zip(args.target, TARGET)
     client = Client()
     client.login()
     before = client.plugin_state()
     require(before is None or before["version"] in (PREVIOUS, TARGET),
             "Unknown installed version: deployment stopped before upload.")
-    inventory = client.inventory()
-    upload_form(Page(client.request("/wp-admin/plugin-install.php?tab=upload", stage="ZIP installer preflight")))
-    print("PASS: authenticated native installer preflight.", flush=True)
-    if before and before["version"] == TARGET and before["active"]:
-        client.verify(assets)
-        require(client.inventory() == inventory, "Unrelated plugin inventory changed.")
-        print("PASS: exact target already active; no upload performed.", flush=True)
-        return
-    try:
-        if before is None or before["version"] != TARGET:
-            current = client.install(TARGET, new_raw, before)
-        else:
-            current = before
-        client.set_active(current, True)
-        client.verify(assets)
-        require(client.inventory() == inventory, "Unrelated plugin inventory changed.")
-    except Exception as error:
-        # A failed request may have completed server-side. Re-observe before
-        # any recovery. Never retry a credential-bearing or upload POST blindly.
-        print("Deployment verification failed: " + (str(error) if isinstance(error, Stop) else type(error).__name__), flush=True)
-        try:
-            client.rollback(before, previous_raw)
-        except Exception:
-            raise Stop("Automatic recovery not confirmed; inspect target manually. No unrelated action attempted.") from None
-        raise Stop("Deployment did not pass; target recovery completed.") from None
-    print("DEPLOYMENT VERIFIED: RoxyPlayer Lite 0.0.2 active on https://btcy.eu.", flush=True)
+    if before is None or before["version"] != TARGET:
+        current = client.install(TARGET, new_raw, before)
+    else:
+        current = before
+    client.set_active(current, True)
+    # Native installer/version/activation response only. No REST preflight,
+    # live regression suite, asset probe, or automatic rollback.
+    print("DEMO UPDATE COMPLETE: RoxyPlayer Lite " + TARGET + " active on " + ORIGIN + ".", flush=True)
 
 
 if __name__ == "__main__":
@@ -462,5 +476,4 @@ if __name__ == "__main__":
     except Stop as error:
         raise SystemExit(str(error)) from None
     except Exception as error:
-        # Avoid dumping response bodies, session state, request URLs or secrets.
         raise SystemExit("Deployment stopped: " + type(error).__name__) from None

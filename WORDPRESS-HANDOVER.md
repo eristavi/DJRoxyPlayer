@@ -1,5 +1,7 @@
 # RoxyPlayer Lite — WordPress development handover
 
+**Owner policy — 12 December 2026:** [Direct demo deployment](CI-WORKFLOW.md) supersedes all earlier CI, automated regression, evidence and acceptance prerequisites for development merges and btcy.eu demo updates. Preserve approved design, security, native architecture and data; fix issues through manual demo testing. No automated test suites are to be triggered during development.
+
 **Approved design:** 12 December 2026  
 **Status:** All six architectural decisions approved; implementation not started  
 **Repository:** [eristavi/RoxyPlayer](https://github.com/eristavi/RoxyPlayer)  

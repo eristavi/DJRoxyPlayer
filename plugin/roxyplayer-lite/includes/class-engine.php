@@ -1,0 +1,128 @@
+<?php
+/**
+ * Shared player renderer and independent window.
+ *
+ * @package RoxyPlayer
+ */
+
+namespace RoxyPlayer;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * RP-03 public rendering contract. Gutenberg and Settings bind it in later batches.
+ */
+final class Engine {
+
+	public const VERSION = '0.0.3';
+	public const STYLE   = 'roxyplayer-engine';
+	public const MODULE  = 'roxyplayer/engine';
+
+	/**
+	 * Plugin file used for native asset URL resolution.
+	 *
+	 * @return string Plugin entry point.
+	 */
+	private static function plugin_file(): string {
+		return dirname( __DIR__ ) . '/roxyplayer-lite.php';
+	}
+
+	/**
+	 * Register owned assets without loading them on unrelated pages.
+	 *
+	 * @return void
+	 */
+	public static function register(): void {
+		wp_register_style( self::STYLE, plugins_url( 'assets/engine.css', self::plugin_file() ), array(), self::VERSION );
+		wp_register_script_module(
+			self::MODULE,
+			plugins_url( 'assets/engine.js', self::plugin_file() ),
+			array(),
+			self::VERSION,
+			array( 'in_footer' => true )
+		);
+	}
+
+	/**
+	 * Enqueue assets only when a caller renders the actual player.
+	 *
+	 * @return void
+	 */
+	public static function enqueue(): void {
+		self::register();
+		wp_enqueue_style( self::STYLE );
+		wp_enqueue_script_module( self::MODULE );
+	}
+
+	/**
+	 * Return the native, same-site receiver route.
+	 *
+	 * @return string Pop-out URL.
+	 */
+	public static function popup_url(): string {
+		return add_query_arg( 'roxyplayer_window', '1', home_url( '/' ) );
+	}
+
+	/**
+	 * Render one player, without introducing a shortcode, public playlist endpoint or new menu.
+	 *
+	 * @param array $collection Normalized Engine_Source collection.
+	 * @param array $appearance Effective appearance supplied by the caller.
+	 * @return string Owned markup, with inert JSON configuration.
+	 */
+	public static function render( array $collection, array $appearance = array() ): string {
+		self::enqueue();
+
+		$config = array(
+			'playlist'   => ! empty( $collection['playlist'] ),
+			'name'       => sanitize_text_field( $collection['name'] ?? '' ),
+			'tracks'     => array_values( $collection['tracks'] ?? array() ),
+			'appearance' => array_replace( Settings::read(), $appearance ),
+			'popupUrl'   => self::popup_url(),
+			'shuffle'    => ! empty( $collection['shuffle'] ),
+			'showName'   => $collection['showName'] ?? true,
+			'showCover'  => $collection['showCover'] ?? true,
+			'cover'      => $collection['cover'] ?? '',
+		);
+		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+
+		if ( false === $json ) {
+			return '<p>' . esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p>';
+		}
+
+		// JSON_HEX_* protects this inert data element, including closing script tags.
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The configuration is safely JSON encoded above.
+		return '<div class="roxyplayer-engine" data-roxyplayer-engine><div class="roxyplayer-player" data-roxyplayer-deck></div><script type="application/json" data-roxyplayer-config>' . $json . '</script></div>';
+	}
+
+	/**
+	 * Add an isolated, read-only native query route.
+	 *
+	 * @param array $vars Public query variables.
+	 * @return array Query variables.
+	 */
+	public static function query_vars( array $vars ): array {
+		$vars[] = 'roxyplayer_window';
+		return $vars;
+	}
+
+	/**
+	 * Serve only the receiver shell, not a public API exposing private playlists.
+	 *
+	 * @return void
+	 */
+	public static function maybe_popup(): void {
+		if ( '1' !== get_query_var( 'roxyplayer_window' ) ) {
+			return;
+		}
+
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=UTF-8' );
+		header( 'Referrer-Policy: no-referrer' );
+		send_frame_options_header();
+		self::register();
+		require dirname( __DIR__ ) . '/views/popout.php';
+		exit;
+	}
+}

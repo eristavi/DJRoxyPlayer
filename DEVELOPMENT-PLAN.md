@@ -1,7 +1,7 @@
 # RoxyPlayer Lite — Development plan
 
 **Date:** 12 December 2026  
-**Status:** RP-01 and RP-02 accepted; RP-02 v0.0.2 deployed to btcy.eu. RP-03 is next.  
+**Status:** RP-01 and RP-02 completed; RP-03 v0.0.3 implementation ready for direct demo installation under the owner's no-CI policy.  
 **Primary specification:** [WORDPRESS-HANDOVER.md](WORDPRESS-HANDOVER.md)  
 **Original engine:** [HANDOVER.md](HANDOVER.md)
 
@@ -21,26 +21,17 @@ The batch identifiers and boundaries below are a proposed engineering sequence, 
 
 ## Batch execution contract
 
-**Efficient CI:** Follow [CI-WORKFLOW.md](CI-WORKFLOW.md). Use draft PRs for the three-job development gate; mark ready for the complete acceptance matrix. After merge, verify the exact accepted tree and ZIP instead of repeating the full suite. Live deployment requires separate explicit authorization and verified promotion.
+**Owner policy — 12 December 2026:** [Direct demo deployment](CI-WORKFLOW.md) supersedes all earlier CI, automated regression, evidence and acceptance prerequisites for development merges and btcy.eu demo updates. Preserve approved design, security, native architecture and data; fix issues through manual demo testing. No automated test suites are to be triggered during development.
 
-**Continuous code quality and optimization:** Section 7 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) applies from RP-01 onward. Every batch must deliver clean, maintainable, measured and appropriately optimized production code, preserve the design and native/isolated integration, and resolve applicable quality and material performance regressions before merge or deployment. RP-01 establishes the review, lint/static-analysis and performance-measurement foundation; later batches add relevant measurements as features become available.
+1. Read the current specification and exact immutable design references. Implement only the approved batch using clean, scoped WordPress-native code.
+2. Commit and merge without running CI or waiting for test/acceptance gates.
+3. Build the installable versioned ZIP containing production plugin files only.
+4. Install/update only RoxyPlayer Lite directly on btcy.eu using the existing authenticated native installer; report its version and activation result. No test suite, REST preflight or automated rollback.
+5. Inspect the demo manually when requested and repair defects iteratively. Report limitations and do not claim unperformed tests passed.
 
-**Asset isolation:** Apply the mandatory CSS/JavaScript non-interference rules in section 6 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md). Generated and production assets must remain scoped, use unique names and native enqueue APIs, and pass applicable cross-plugin/theme coexistence checks before merge and deployment.
+The following historical verification matrix is reference material for manual review and any separately authorized release validation, not a prerequisite for a development merge or demo update.
 
-**Mandatory WordPress-native standard:** Follow [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) in every batch. Prefer official public core APIs and supported native inheritance, verify minimum-version compatibility, and preserve the design lock. Any conflict with an approved decision requires explicit prior owner approval.
-
-**Mandatory design lock:** Read [DESIGN-LOCK.md](DESIGN-LOCK.md) before every batch. Approved visual, behavioral and architectural decisions are frozen; reference integrity and design conformance are mandatory merge and deployment gates. Any deviation requires explicit prior owner approval.
-
-RP-01 must establish the WordPress-native API review checklist and coding-standard/compatibility CI foundation described in the native standard. RP-01 must implement the automated immutable-reference integrity gate. Every batch must include the applicable design-conformance evidence described in the lock, including visual and interaction regression checks for affected production UI. No merge or deployment with an unresolved design deviation.
-
-1. Read the current specification, exact reference and previous batch results. Create a focused working branch from current main. Preserve source reference hashes.
-2. Implement only that batch's scope; avoid unrelated refactors and changes to other projects. Add unit/integration and browser regressions for the changed behavior.
-3. Run required CI. Diagnose and fix failures; do not hide failures by removing meaningful coverage or weakening assertions. Check WordPress 6.9 minimum and then-current supported versions, PHP 8.3 minimum and supported newer versions; test MySQL and MariaDB target environments. No PHP 7.4 or 8.2 requirement. Browser automation should cover Chromium, Firefox and WebKit; verify real Safari/iOS, Android and Edge where available, reporting actual coverage.
-4. Merge after required checks pass and verify main's exact commit. Build a ZIP with one roxyplayer-lite plugin folder, correct version metadata, production files and notices; exclude design prototypes, tests and development tooling from runtime package unless required.
-5. For deployment-capable batches, deploy the built artifact from the tested merged revision to btcy.eu only after authentication, host and authorization preflight. Use repository secrets and a trusted workflow; validate previous package and rollback approach. Do not expose credentials or run untrusted PR code with deployment secrets. If authentication or CI fails, stop and report the blocker; do not claim a successful deployment.
-6. Verify installed plugin version, WordPress health and batch-specific functionality. Retain sanitized logs, relevant test evidence, commit/PR links, build artifact and deployment result. Update changelog/handover with actual changes, remaining limitations and next batch.
-
-## Minimum verification matrix
+## Reference verification matrix
 
 | Category | Required checks |
 | --- | --- |
@@ -58,10 +49,10 @@ RP-01 must establish the WordPress-native API review checklist and coding-standa
 
 Use locally generated or authorized test audio; no copyrighted media is bundled with the plugin without permission. The mockups' silent examples do not qualify as real playback test evidence.
 
-## Demo credential and release gates
+## Demo credentials and separate release requirements
 
-The authorized demo is https://btcy.eu. RP-01 verified REST authentication using WP_WEBSITE, WP_USERNAME, WP_USER_PASSWORD and WP_USER_EMAIL; RP-02 verified the native ZIP installer using the separate WP_ADMIN_PASSWORD secret. Never expose secret values. Verify both mechanisms before authorized installation. If credentials are unsuitable for the chosen supported mechanism, report the exact sanitized failure instead of retrying insecurely or altering authentication settings. Do not deploy other plugins.
+The authorized demo is https://btcy.eu. RP-01 verified REST authentication using WP_WEBSITE, WP_USERNAME, WP_USER_PASSWORD and WP_USER_EMAIL; RP-02 verified the native ZIP installer using the separate WP_ADMIN_PASSWORD secret. Never expose secret values. Use the native ZIP installer directly for the demo. No separate REST preflight or CI gate. If credentials are unsuitable for the chosen supported mechanism, report the exact sanitized failure instead of retrying insecurely or altering authentication settings. Do not deploy other plugins.
 
 The existing repository MIT license is preserved. The approved future plugin distribution target is GPL-2.0-or-later; verify correct notices and licensing for bundled code/assets before release. Do not replace the original license or remove its copyright notice in the consolidation.
 
-The RP-01 foundation and RP-02 Playlist Manager have been accepted. Version 0.0.2 is active on the demo. **RP-03 is the next implementation batch.**
+RP-03 contains the shared engine; its demo installation is authorized without CI. RP-04 Settings integration follows the demo update.

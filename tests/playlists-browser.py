@@ -1,7 +1,7 @@
 """Real WordPress browser integration, immutable reference geometry and isolation."""
 import os
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,12 +54,18 @@ with sync_playwright() as playwright:
         print(f"Browser error: {error}", flush=True)
 
     page.on("pageerror", on_page_error)
-    # Core dashboard AJAX must not race the initial plugin navigation.
-    page.goto(BASE + "/wp-login.php?" + urlencode({"redirect_to": ADMIN}))
-    page.locator("#user_login").fill("ci_admin")
-    page.locator("#user_pass").fill("ci_fixture_password")
-    page.locator("#wp-submit").click()
-    page.wait_for_url(ADMIN, wait_until="load")
+    # Authenticate against the actual isolated WordPress login endpoint.
+    # Core login UI timing is not a Playlist Manager feature under test.
+    page.goto(BASE + "/wp-login.php?" + urlencode({"redirect_to": ADMIN}), wait_until="domcontentloaded")
+    expect(page.locator("#loginform")).to_be_visible()
+    login = context.request.post(BASE + "/wp-login.php", form={
+        "log": "ci_admin", "pwd": "ci_fixture_password", "wp-submit": "Log In",
+        "redirect_to": ADMIN, "testcookie": "1",
+    }, max_redirects=0)
+    assert login.status in (302, 303), f"Native fixture login refused: HTTP {login.status}"
+    assert urljoin(BASE, login.headers.get("location", "")) == ADMIN, "Unexpected fixture login redirect"
+    assert any(cookie["name"].startswith("wordpress_logged_in_") for cookie in context.cookies()), "No authenticated WordPress session"
+    page.goto(ADMIN, wait_until="domcontentloaded")
     expect(page.locator(".roxyplayer-root")).to_be_visible()
     denied = page.request.post(BASE + '/wp-admin/admin-ajax.php', form={'action': 'roxyplayer_playlist_mutation', 'payload': '{}'})
     assert denied.status == 403, 'Missing nonce was accepted'

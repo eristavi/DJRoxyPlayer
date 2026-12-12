@@ -1,5 +1,7 @@
 # RoxyPlayer Lite — Design lock and change control
 
+**Owner policy — 12 December 2026:** [Direct demo deployment](CI-WORKFLOW.md) supersedes all earlier CI, automated regression, evidence and acceptance prerequisites for development merges and btcy.eu demo updates. Preserve approved design, security, native architecture and data; fix issues through manual demo testing. No automated test suites are to be triggered during development.
+
 **Mandatory for every implementation batch RP-01 through RP-09, subsequent maintenance, and any shared-core changes.**
 Approved design freeze: 12 December 2026. Owner: Revaz Eristavi.
 

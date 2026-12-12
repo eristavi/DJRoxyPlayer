@@ -21,6 +21,7 @@ copy_plugin
 wp_cmd plugin activate roxyplayer-lite
 test_mode seed
 wp_cmd eval-file "$root/tests/playlists.php"
+wp_cmd eval-file "$root/tests/engine-sources.php"
 wp_cmd plugin deactivate roxyplayer-lite
 wp_cmd plugin activate roxyplayer-lite
 test_mode verify

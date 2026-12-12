@@ -1,5 +1,7 @@
 # RoxyPlayer Lite — WordPress-native engineering standard
 
+**Owner policy — 12 December 2026:** [Direct demo deployment](CI-WORKFLOW.md) supersedes all earlier CI, automated regression, evidence and acceptance prerequisites for development merges and btcy.eu demo updates. Preserve approved design, security, native architecture and data; fix issues through manual demo testing. No automated test suites are to be triggered during development.
+
 **Mandatory for RP-01 through RP-09 and subsequent maintenance.**
 **Approved direction:** WordPress first; inherit native WordPress behavior wherever compatible with the approved design.
 **Companion requirements:** [DESIGN-LOCK.md](DESIGN-LOCK.md), [WORDPRESS-HANDOVER.md](WORDPRESS-HANDOVER.md), [DEVELOPMENT-PLAN.md](DEVELOPMENT-PLAN.md).

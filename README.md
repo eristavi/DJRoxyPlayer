@@ -31,7 +31,7 @@ The existing repository [LICENSE](LICENSE) is retained.
 
 ## WordPress plugin — approved design
 
-All six WordPress architectural decisions have been approved. The project is now ready for implementation planning; this repository still contains design references, not an installable WordPress plugin.
+All six WordPress architectural decisions have been approved. The repository contains the locked design references and the installable WordPress plugin in plugin/roxyplayer-lite.
 
 - [WordPress development handover](WORDPRESS-HANDOVER.md) — consolidated approved architecture, data contract, administration, blocks, lifecycle and demo deployment requirements.
 - [Development plan](DEVELOPMENT-PLAN.md) — proposed implementation batches and verification gates.
@@ -50,4 +50,4 @@ The original Baseline 01 also defines the approved global Settings Design Studio
 
 **Continuous code quality and optimization:** Clean, maintainable production code, native APIs, measurable performance and regression-free implementation are mandatory throughout every batch. See section 7 of the native standard for quality and performance acceptance gates.
 
-**Efficient CI:** See [CI-WORKFLOW.md](CI-WORKFLOW.md) for fast draft checks, full acceptance, exact-tree package promotion and separately authorized deployment. RP-02 v0.0.2 is active on btcy.eu; RP-03 is next.
+**Direct demo deployment:** Follow [CI-WORKFLOW.md](CI-WORKFLOW.md). No CI tests or automated acceptance gates during development. Merge, build and install on btcy.eu; manual demo review and repair as needed.

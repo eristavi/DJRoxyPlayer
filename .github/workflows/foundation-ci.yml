@@ -1,229 +1,23 @@
-name: Foundation CI
+name: Demo deployment only
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches: [main]
-
-# New changes supersede unfinished PR checks, never interrupt deployment.
-concurrency:
-  group: foundation-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-env:
-  PLAYWRIGHT_VERSION: '1.51.0'
-
+# No CI, lint, test matrix, acceptance proof or functional test gates.
+# Only a deliberate, owner-authorized merged commit triggers installation.
 jobs:
-  quality:
-    name: Design integrity and code quality
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          tools: composer:v2
-          coverage: none
-      - name: Immutable design and logo
-        run: python3 tools/check-design.py
-      - name: Scoped assets and JavaScript syntax
-        run: |
-          python3 tools/check-assets.py
-          find plugin -name '*.js' -print0 | xargs -0 -r -n1 node --check
-      - name: PHP syntax
-        run: find plugin tests -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Python and shell syntax
-        run: |
-          python3 -m py_compile tools/*.py
-          bash -n tools/run-integration.sh
-          bash -n tools/run-browser.sh
-          python3 -m unittest discover -s tests -p 'test_*.py'
-      - name: Locate Composer download cache
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-downloads-24.04-${{ runner.arch }}-${{ hashFiles('composer.json', 'composer.lock') }}
-      - name: WordPress coding standards
-        run: |
-          composer install --no-interaction --no-progress --prefer-dist
-          composer lint
-
-  integration:
-    name: WP ${{ matrix.wp }} / PHP ${{ matrix.php }} / ${{ matrix.database }}
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(github.event.pull_request.draft && '[{"wp":"6.9","php":"8.3","database":"mysql-8.4","image":"mysql:8.4"}]' || '[{"wp":"6.9","php":"8.3","database":"mysql-8.4","image":"mysql:8.4"},{"wp":"6.9","php":"8.4","database":"mariadb-10.11","image":"mariadb:10.11"},{"wp":"latest","php":"8.5","database":"mysql-8.4","image":"mysql:8.4"},{"wp":"latest","php":"8.3","database":"mariadb-10.11","image":"mariadb:10.11"}]') }}
-    services:
-      database:
-        image: ${{ matrix.image }}
-        env:
-          MYSQL_ROOT_PASSWORD: ci_root_password
-          MYSQL_DATABASE: roxyplayer_test
-          MYSQL_USER: roxyplayer_test
-          MYSQL_PASSWORD: ci_fixture_password
-        ports:
-          - 3306/tcp
-        options: >-
-          --health-cmd="mysqladmin ping -h localhost -uroot -pci_root_password"
-          --health-interval=10s --health-timeout=5s --health-retries=12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          extensions: mysqli, mbstring
-          tools: wp-cli:2.12.0
-          coverage: none
-      - name: WordPress lifecycle and repository integration
-        env:
-          WP_VERSION: ${{ matrix.wp }}
-          WP_DB_HOST: 127.0.0.1:${{ job.services.database.ports[3306] }}
-        run: bash tools/run-integration.sh
-
-  browser:
-    name: Native playlist browser / ${{ matrix.browser }}
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: ${{ fromJSON(github.event.pull_request.draft && '["chromium"]' || '["chromium","firefox","webkit"]') }}
-    services:
-      database:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: ci_root_password
-          MYSQL_DATABASE: roxyplayer_test
-          MYSQL_USER: roxyplayer_test
-          MYSQL_PASSWORD: ci_fixture_password
-        ports:
-          - 3306/tcp
-        options: >-
-          --health-cmd="mysqladmin ping -h localhost -uroot -pci_root_password"
-          --health-interval=10s --health-timeout=5s --health-retries=12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: mysqli, mbstring, gd
-          tools: wp-cli:2.12.0
-          coverage: none
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-24.04-${{ runner.arch }}-${{ env.PLAYWRIGHT_VERSION }}-${{ matrix.browser }}
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: playwright-pip-24.04-${{ runner.arch }}-${{ env.PLAYWRIGHT_VERSION }}
-      - name: Install browser test dependencies
-        run: |
-          python3 -m pip install "playwright==$PLAYWRIGHT_VERSION"
-          python3 -m playwright install --with-deps ${{ matrix.browser }}
-      - name: Real WordPress manager, design geometry and isolation
-        env:
-          WP_DB_HOST: 127.0.0.1:${{ job.services.database.ports[3306] }}
-          RP_CI_BROWSER: ${{ matrix.browser }}
-        run: bash tools/run-browser.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: playlist-${{ matrix.browser }}-screenshots
-          path: test-results/*.png
-          if-no-files-found: warn
-
-  package:
-    name: Build tested plugin ZIP
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
-    needs: [quality, integration, browser]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 tools/build-package.py
-      - name: Record acceptance source tree and package digest
-        run: python3 tools/ci-acceptance.py record
-      - uses: actions/upload-artifact@v4
-        with:
-          name: roxyplayer-lite-acceptance-${{ github.run_attempt }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
-
-  promotion:
-    name: Verify accepted merged tree and ZIP
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Find successful full acceptance of the merged PR
-        id: acceptance
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci-acceptance.py select
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ steps.acceptance.outputs.artifact_name }}
-          run-id: ${{ steps.acceptance.outputs.run_id }}
-          github-token: ${{ github.token }}
-          path: accepted-dist
-      - name: Check immutable references and exact accepted ZIP
-        run: |
-          python3 tools/check-design.py
-          python3 tools/build-package.py
-          python3 tools/ci-acceptance.py verify
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verified-merged-package
-          path: dist/*.zip
-          if-no-files-found: error
-          retention-days: 30
-
   demo-deploy:
-    name: Authorized RP-02 ZIP deployment to btcy.eu
-    # One explicit owner-authorized promotion only; PRs and ordinary pushes
-    # cannot receive the installer password or trigger a deployment.
+    name: Build and install RoxyPlayer Lite 0.0.3 on btcy.eu
     if: >-
-      github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
+      github.repository == 'eristavi/RoxyPlayer' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'RP-02: deploy approved v0.0.2 to btcy.eu')
-    needs: promotion
+      startsWith(github.event.head_commit.message, 'RP-03: deploy approved v0.0.3 to btcy.eu')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
     concurrency:
       group: roxyplayer-btcy-eu-deployment
       cancel-in-progress: false
@@ -231,34 +25,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - name: Build installable plugin ZIP
+        run: python3 tools/build-package.py
+      - uses: actions/upload-artifact@v4
         with:
-          name: verified-merged-package
-          path: verified-dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: roxyplayer-lite-foundation
-          run-id: 49017191636
-          github-token: ${{ github.token }}
-          path: recovery-dist
-      - name: Confirm exact tested build and verified prior package
-        run: |
-          set -euo pipefail
-          python3 tools/check-design.py
-          python3 tools/build-package.py
-          cmp dist/roxyplayer-lite-0.0.2.zip verified-dist/roxyplayer-lite-0.0.2.zip
-          echo '2f1dfe738340fa4d697dbe5ff2f2090ad51658bdaa5b5ce7a17d7ad5eece7e7b  recovery-dist/roxyplayer-lite-0.0.1.zip' | sha256sum --check
-      - name: Verify native REST authentication without changing the website
-        env:
-          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
-          WP_USERNAME: ${{ secrets.WP_USERNAME }}
-          WP_USER_PASSWORD: ${{ secrets.WP_USER_PASSWORD }}
-          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
-        run: python3 tools/demo-preflight.py
-      - name: Authenticate native installer, upload, activate and verify
+          name: roxyplayer-lite-demo
+          path: dist/roxyplayer-lite-0.0.3.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Install and activate on the demo website
         env:
           WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
           WP_USERNAME: ${{ secrets.WP_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
-        run: python3 tools/demo-deploy.py --target verified-dist/roxyplayer-lite-0.0.2.zip --recovery recovery-dist/roxyplayer-lite-0.0.1.zip
+        run: python3 tools/demo-deploy.py --target dist/roxyplayer-lite-0.0.3.zip

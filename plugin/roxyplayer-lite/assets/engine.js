@@ -1,0 +1,660 @@
+/**
+ * Shared RoxyPlayer Lite player. Baseline 01 control geometry, transport,
+ * waveform and vinyl behavior are preserved. No global mutable API.
+ */
+import {
+	N, DISC_PERIOD, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
+	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
+	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
+} from './engine-media.js?ver=0.0.3';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.3';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.3';
+
+const players = new Set();
+const mounted = new WeakMap();
+const scheme = matchMedia('(prefers-color-scheme: dark)');
+const cls = name => 'roxyplayer-' + name;
+const sel = name => '.' + cls(name);
+const clean = value => typeof value === 'string' ? value.slice(0,512) : '';
+const optional = value => typeof value === 'string' ? clean(value) : null;
+const knownDuration = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : NaN;
+let sequence = 0;
+let analysisQueue = Promise.resolve();
+let metadataQueue = Promise.resolve();
+
+function displayMetadata(track) {
+	track.metadataTitle = track.titleOverride ?? track.autoTitle;
+	track.metadataArtist = track.artistOverride ?? track.autoArtist;
+	track.title = track.titleOverride ?? (track.autoTitle || track.fallbackTitle || 'Audio recording');
+	track.artist = track.artistOverride ?? (track.autoArtist || '');
+}
+
+function normalizeTrack(raw) {
+	if (!raw || typeof raw !== 'object') raw = {};
+	const file = raw.file instanceof File ? raw.file : null;
+	const src = file ? '' : safeUrl(raw.src);
+	const track = {
+		file, src, url: file ? URL.createObjectURL(file) : src,
+		source: file ? 'local' : raw.source === 'media' ? 'media' : 'url',
+		titleOverride: optional(raw.titleOverride),
+		artistOverride: optional(raw.artistOverride),
+		autoTitle: clean(raw.autoTitle),
+		autoArtist: clean(raw.autoArtist),
+		fallbackTitle: clean(raw.fallbackTitle) || (file ? file.name.replace(/\.[^.]+$/,'') : src ? 'Audio recording' : 'Audio unavailable'),
+		customArtwork: safeUrl(raw.customArtwork),
+		embeddedArtwork: safeUrl(raw.embeddedArtwork),
+		embeddedUrl: '',
+		duration: knownDuration(raw.duration),
+		format: clean(raw.format).slice(0,12) || (file ? file.name.split('.').pop().toUpperCase().slice(0,12) : ''),
+		peaks: Array.isArray(raw.peaks) && raw.peaks.length === N && raw.peaks.every(v => Number.isFinite(v) && v >= 0 && v <= 1) ? raw.peaks.slice() : null,
+		metadataChecked: false, metadataPending: false,
+	};
+	displayMetadata(track);
+	return track;
+}
+
+/** Release only object URLs owned by this player, never HTTP media URLs. */
+function releaseTrack(track) {
+	if (track.file) URL.revokeObjectURL(track.url);
+	if (track.embeddedUrl) URL.revokeObjectURL(track.embeddedUrl);
+	forgetFile(track);
+}
+
+/** Return a bounded, structured-clone-safe transfer, with no object URLs. */
+function transferTrack(track) {
+	return {
+		file: track.file, src: track.src, source: track.source,
+		titleOverride: track.titleOverride, artistOverride: track.artistOverride,
+		autoTitle: track.autoTitle, autoArtist: track.autoArtist,
+		fallbackTitle: track.fallbackTitle, customArtwork: track.customArtwork,
+		embeddedArtwork: track.embeddedArtwork,
+		duration: Number.isFinite(track.duration) ? track.duration : null,
+		format: track.format, peaks: track.peaks,
+	};
+}
+
+export function localTrack(file) {
+	return { file, source: 'local', fallbackTitle: file.name.replace(/\.[^.]+$/,''), format: file.name.split('.').pop().toUpperCase() };
+}
+
+class Player {
+	constructor(root, config, options = {}) {
+		this.root = root;
+		this.el = $('[data-roxyplayer-deck]',root);
+		this.popup = !!options.popup;
+		this.transport = options.transport;
+		this.id = 'roxyplayer-deck-' + (++sequence) + '-' + Math.random().toString(36).slice(2,10);
+		this.lifetime = new AbortController();
+		this.tracks = (Array.isArray(config.tracks) ? config.tracks : []).slice(0,2000).map(normalizeTrack);
+		this.playlist = !!config.playlist;
+		this.name = clean(config.name);
+		this.cover = safeUrl(config.cover);
+		this.showName = config.showName !== false;
+		this.showCover = config.showCover !== false;
+		this.popupUrl = safeUrl(config.popupUrl);
+		this.appearance = appearance(config.appearance);
+		this.index = Number.isInteger(config.index) ? clamp(config.index,0,Math.max(0,this.tracks.length-1)) : 0;
+		this.loop = !!config.loop;
+		this.shuffle = !!config.shuffle;
+		this.playing = false;
+		this.disposed = false;
+		this.scratch = null;
+		this.coverCache = new Map();
+		this.coverBytes = 0;
+		this.key = sourceKey(this);
+		this.el.classList.toggle(cls('playlist'),this.playlist);
+		this.el.classList.toggle(cls('popup-player'),this.popup);
+		if (!this.tracks.length) {
+			this.el.replaceChildren();
+			const message = document.createElement('p');
+			message.className = cls('waiting');
+			message.setAttribute('role','status');
+			message.textContent = this.playlist ? 'Playlist unavailable or empty.' : 'Audio unavailable.';
+			this.el.append(message);
+			paintAppearance(root,this.el,this.appearance,scheme,this.popup);
+			return;
+		}
+		this.el.innerHTML = markup(this.id,this.playlist,this.popup);
+		this.audio = $('audio',this.el);
+		this.audio.volume = Number.isFinite(config.volume) ? clamp(config.volume,0,1) : .8;
+		this.audio.muted = !!config.muted;
+		this.wave = $(sel('wave-svg'),this.el);
+		this.vinyl = $(sel('art'),this.el);
+		this.seekInput = $(sel('seek'),this.el);
+		this.status = $(sel('status'),this.el);
+		this.message = $(sel('live-message'),this.el);
+		this.elapsed = $(sel('elapsed'),this.el);
+		this.total = $(sel('duration'),this.el);
+		this.playhead = $(sel('playhead'),this.el);
+		this.title = $(sel('track-title'),this.el);
+		this.artist = $(sel('track-artist'),this.el);
+		this.coverHolder = $(sel('art-cover'),this.el);
+		this.coverHolder.classList.add(cls('art-local'));
+		this.playButton = $('[data-roxyplayer-action="play"]',this.el);
+		this.volumeInput = $(sel('volume'),this.el);
+		this.volumeInput.value = this.audio.volume;
+		this.list = $(sel('track-list'),this.el);
+		this.visible = this.popup || !('IntersectionObserver' in window);
+		this.bind();
+		this.renderList();
+		this.setAppearance(this.appearance,false);
+		this.toggleButton('repeat',this.loop);
+		this.toggleButton('shuffle',this.shuffle);
+		this.updateVolume();
+		this.renderTrack();
+		if ('IntersectionObserver' in window) {
+			this.observer = new IntersectionObserver(entries => {
+				for (const entry of entries) {
+					if (entry.target === this.el) {
+						this.visible = entry.isIntersecting;
+						if (this.visible) this.prepare();
+					} else if (entry.isIntersecting) {
+						const track = this.tracks[Number(entry.target.dataset.roxyplayerIndex)];
+						if (track) this.readMetadata(track);
+					}
+				}
+			}, { rootMargin: '80px' });
+			this.observer.observe(this.el);
+			for (const row of this.rows || []) this.observer.observe(row);
+		}
+	}
+
+	get track() { return this.tracks[this.index]; }
+	get duration() { return this.track?.duration ?? NaN; }
+	get time() { return this.scratch ? this.scratch.position : this.audio?.currentTime || 0; }
+
+	on(target, name, fn, options = {}) {
+		target.addEventListener(name,fn,{...options,signal:this.lifetime.signal});
+	}
+
+	bind() {
+		this.on(this.el,'click',event => {
+			const button = event.target.closest('button[data-roxyplayer-action]');
+			if (!button || !this.el.contains(button) || button.disabled) return;
+			const action = button.dataset.roxyplayerAction;
+			if (action === 'track') {
+				const index = Number(button.dataset.roxyplayerIndex);
+				if (index === this.index) this.toggle();
+				else { this.select(index); this.play(); }
+			} else if (action === 'play') this.toggle();
+			else if (action === 'popout') this.transport?.open(this);
+			else if (action === 'back') this.seek(this.time-10,true);
+			else if (action === 'forward') this.seek(this.time+10,true);
+			else if (action === 'prev') this.move(-1);
+			else if (action === 'next') this.move(1);
+			else if (action === 'volume') {
+				if (this.audio.volume === 0) { this.audio.volume=.8; this.volumeInput.value=.8; this.audio.muted=false; }
+				else this.audio.muted=!this.audio.muted;
+				this.updateVolume();
+			} else if (action === 'repeat') {
+				this.loop=!this.loop; this.toggleButton('repeat',this.loop);
+			} else if (action === 'shuffle') {
+				this.shuffle=!this.shuffle; this.toggleButton('shuffle',this.shuffle);
+			}
+		});
+		this.on(this.seekInput,'input',()=>this.seek(this.duration*Number(this.seekInput.value)/1000,true));
+		this.on(this.volumeInput,'input',()=>{
+			this.audio.volume=Number(this.volumeInput.value);
+			this.audio.muted=false; this.updateVolume();
+		});
+		this.on(this.audio,'loadedmetadata',()=>{
+			if (this.disposed || !this.track?.url) return;
+			this.track.duration=knownDuration(this.audio.duration);
+			this.updateRow(this.index);
+			this.refreshTime();
+			this.prepare();
+		});
+		this.on(this.audio,'timeupdate',()=>this.refreshTime());
+		this.on(this.audio,'play',()=>{ this.playing=true; this.refreshPlay(); this.startFrame(); });
+		this.on(this.audio,'playing',()=>{ this.playing=true; this.refreshPlay(); this.transport?.playing?.(this); });
+		this.on(this.audio,'pause',()=>{ this.playing=false; this.stopFrame(); this.refreshPlay(); });
+		this.on(this.audio,'ended',()=>this.ended());
+		this.on(this.audio,'error',()=>{
+			this.playing=false; this.stopFrame(); this.refreshPlay();
+			if (this.track?.url) this.setMessage('This audio file cannot be played by your browser. Try MP3 or WAV.');
+			this.transport?.failed?.(this);
+		});
+		this.on(this.vinyl,'pointerdown',event=>this.beginScratch(event));
+		this.on(this.vinyl,'pointermove',event=>this.moveScratch(event));
+		for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+			this.on(this.vinyl,name,event=>{ if(this.scratch?.pointer===event.pointerId) this.finishScratch(true); });
+		}
+		this.on(this.vinyl,'keydown',event=>{
+			if(event.key===' ') { event.preventDefault(); this.toggle(); }
+			else if(['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Home','End'].includes(event.key)) {
+				event.preventDefault();
+				const step=event.shiftKey?5:.25;
+				this.seek(event.key==='Home'?0:event.key==='End'?this.duration:this.time+(['ArrowLeft','ArrowDown'].includes(event.key)?-step:step),true);
+			}
+		});
+		this.on(this.vinyl,'dragstart',event=>event.preventDefault());
+		this.on(scheme,'change',()=>{ if (this.appearance.theme==='auto') this.setAppearance(this.appearance,false); });
+	}
+
+	setAppearance(value, sync = true) {
+		this.appearance = appearance(value);
+		paintAppearance(this.root,this.el,this.appearance,scheme,this.popup);
+		if (this.track && this.wave) this.redraw();
+		if (sync) this.transport?.appearance?.(this);
+	}
+
+	setMessage(value) { if (this.message) this.message.textContent=value; }
+	toggleButton(name,on) {
+		const button=$('[data-roxyplayer-action="'+name+'"]',this.el);
+		if (button) { button.classList.toggle(cls('active'),on); button.setAttribute('aria-pressed',String(on)); }
+	}
+	updateVolume() {
+		const button=$('[data-roxyplayer-action="volume"]',this.el);
+		const muted=this.audio.muted||this.audio.volume===0;
+		button.innerHTML=icon(muted?'mute':'volume');
+		button.setAttribute('aria-label',muted?'Unmute':'Mute');
+		button.title=muted?'Unmute':'Mute';
+	}
+
+	renderList() {
+		if (!this.list) return;
+		const name=$(sel('collection-name'),this.el);
+		name.textContent=this.name || 'Playlist';
+		name.hidden=!this.showName;
+		$(sel('collection-count'),this.el).textContent=this.tracks.length+' '+(this.tracks.length===1?'track':'tracks');
+		// Header cover display is wired to the approved Playlist block in RP-06.
+		this.list.innerHTML=this.tracks.map(rowMarkup).join('');
+		this.rows=Array.from(this.list.children);
+		this.rows.forEach((_,i)=>this.updateRow(i));
+	}
+
+	updateRow(index) {
+		const row=this.rows?.[index], t=this.tracks[index];
+		if (!row || !t) return;
+		const selected=index===this.index, playing=selected&&this.playing;
+		row.classList.toggle(cls('selected'),selected);
+		row.classList.toggle(cls('is-playing'),playing);
+		if(selected) row.setAttribute('aria-current','true');
+		else row.removeAttribute('aria-current');
+		row.setAttribute('aria-label',(playing?'Pause ':'Play ')+t.title);
+		$(sel('track-no'),row).innerHTML=playing?icon('logo',15):String(index+1).padStart(2,'0');
+		$(sel('list-title'),row).textContent=t.title;
+		$(sel('list-artist'),row).textContent=t.artist;
+		$(sel('list-time'),row).textContent=fmt(t.duration);
+		$(sel('row-play'),row).innerHTML=icon(playing?'pause':'play',15);
+		paintCover($(sel('mini-cover'),row),t);
+	}
+
+	renderTrack() {
+		const t=this.track;
+		this.cancelAnalysis();
+		if(t.metadataChecked&&!t.embeddedUrl&&!t.embeddedArtwork)t.metadataChecked=false;
+		this.title.textContent=t.title;
+		this.artist.textContent=t.artist;
+		paintCover(this.coverHolder,t);
+		$(sel('format'),this.el).textContent=t.format;
+		this.status.textContent=t.url ? (t.peaks?'Audio':'Progress only') : 'Unavailable';
+		this.setMessage(t.url?'':'This audio source is unavailable.');
+		this.playButton.disabled=!t.url;
+		this.audio.pause();
+		if(t.url) this.audio.src=t.url;
+		else this.audio.removeAttribute('src');
+		this.audio.load();
+		this.redraw();
+		this.refreshPlay();
+		this.updateRow(this.index);
+		if (this.visible) this.readMetadata(t);
+	}
+
+	redraw() {
+		drawWave(this.wave,this.track,this.id,this.appearance.waveStyle);
+		this.progressClip=$(sel('progress-clip'),this.wave);
+		this.refreshTime();
+	}
+
+	refreshTime() {
+		if (!this.audio || this.disposed) return;
+		const dur=this.duration,pos=this.time,pct=Number.isFinite(dur)&&dur>0?clamp(pos/dur,0,1):0;
+		const elapsed=fmt(pos),total=fmt(dur),description=elapsed+' of '+total;
+		if(this.elapsed.textContent!==elapsed) this.elapsed.textContent=elapsed;
+		if(this.total.textContent!==total) this.total.textContent=total;
+		this.vinyl.setAttribute('aria-valuenow',String(Math.round(pct*100)));
+		if(this.vinyl.getAttribute('aria-valuetext')!==description) this.vinyl.setAttribute('aria-valuetext',description);
+		this.seekInput.value=Math.round(pct*1000);
+		this.seekInput.disabled=!Number.isFinite(dur)||!this.track.url;
+		if(this.seekInput.getAttribute('aria-valuetext')!==description) this.seekInput.setAttribute('aria-valuetext',description);
+		this.progressClip?.setAttribute('width',String(pct*720));
+		this.playhead.style.left=(pct*100)+'%';
+	}
+
+	refreshPlay() {
+		if (!this.audio || this.disposed) return;
+		const value=this.playing?'Pause':'Play';
+		this.el.classList.toggle(cls('is-playing'),this.playing);
+		if(this.playButton.getAttribute('aria-label')!==value) {
+			this.playButton.innerHTML=icon(this.playing?'pause':'play',22);
+			this.playButton.setAttribute('aria-label',value);
+			this.playButton.title=value;
+		}
+		this.updateRow(this.index);
+	}
+	startFrame() {
+		if(this.frame) return;
+		const tick=()=>{
+			this.frame=0;
+			if(!this.playing||this.disposed) return;
+			this.refreshTime();
+			this.frame=requestAnimationFrame(tick);
+		};
+		this.frame=requestAnimationFrame(tick);
+	}
+	stopFrame() {
+		if(this.frame) cancelAnimationFrame(this.frame);
+		this.frame=0;
+	}
+
+	seek(position,manual=false) {
+		if (!this.audio || !Number.isFinite(this.duration) || !Number.isFinite(position)) return;
+		if(this.scratch) this.finishScratch(false);
+		if(manual) this.transport?.manual?.(this);
+		try { this.audio.currentTime=clamp(position,0,this.duration); } catch {}
+		this.refreshTime();
+	}
+
+	async play({handover=false} = {}) {
+		if(this.disposed||!this.audio||!this.track?.url) return false;
+		if(this.scratch) this.finishScratch(false);
+		players.forEach(player=>{ if(player!==this) player.pause(); });
+		if(!handover) this.transport?.beforePlay?.(this);
+		try { audioContext().resume().catch(()=>{}); } catch {}
+		this.visible=true; this.prepare();
+		const track=this.track;
+		try {
+			await this.audio.play();
+			return this.track===track&&!this.disposed;
+		} catch(error) {
+			if(this.disposed||this.track!==track||error.name==='AbortError') return false;
+			this.playing=false; this.refreshPlay();
+			if(error.name==='NotAllowedError'&&this.transport?.blocked?.(this)) return false;
+			this.setMessage('Playback could not start. Try pressing Play again or choose another audio file.');
+			return false;
+		}
+	}
+
+	pause() {
+		if(this.scratch) this.finishScratch(false);
+		this.audio?.pause();
+		this.playing=false;
+		this.stopFrame();
+		this.refreshPlay();
+	}
+	toggle() { if(this.playing){this.transport?.manual?.(this);this.pause();}else this.play(); }
+
+	select(index) {
+		if(!Number.isInteger(index)||index<0||index>=this.tracks.length||index===this.index) return;
+		this.transport?.trackChanged?.(this);
+		const old=this.index;
+		this.pause();
+		this.index=index;
+		this.renderTrack();
+		this.updateRow(old);
+	}
+	move(direction) {
+		if(this.tracks.length<2) return;
+		const was=this.playing;
+		let index=(this.index+direction+this.tracks.length)%this.tracks.length;
+		if(this.shuffle&&direction>0) {
+			const pick=Math.floor(Math.random()*(this.tracks.length-1));
+			index=pick>=this.index?pick+1:pick;
+		}
+		this.select(index);
+		if(was) this.play();
+	}
+	ended() {
+		if(this.disposed) return;
+		this.playing=false; this.stopFrame();
+		if(this.loop) { this.seek(0); this.play(); }
+		else if(this.playlist&&this.shuffle&&this.tracks.length>1) { this.move(1); this.play(); }
+		else if(this.playlist&&this.index<this.tracks.length-1) { this.select(this.index+1); this.play(); }
+		else this.refreshPlay();
+	}
+
+	readMetadata(track) {
+		if(!track?.url||track.metadataChecked||track.metadataPending||this.disposed) return;
+		// Native metadata may already supply everything needed. Otherwise read
+		// bounded ID3 ranges for the selected or visible track, not all files.
+		if(track.customArtwork&&track.titleOverride!==null&&track.artistOverride!==null) {
+			track.metadataChecked=true; return;
+		}
+		track.metadataPending=true;
+		const signal=this.lifetime.signal;
+		const task=metadataQueue.then(async()=>{
+			if(signal.aborted) return;
+			const tags=track.file?await readMP3Metadata(track.file):await readRemoteMetadata(track.src,signal);
+			if(!signal.aborted) { track.metadataChecked=true; this.applyTags(track,tags); }
+		}).catch(()=>{}).finally(()=>{ track.metadataPending=false; });
+		metadataQueue=task;
+	}
+
+	applyTags(track,tags) {
+		if(this.disposed) return;
+		if(tags.metadataTitle) track.autoTitle=clean(tags.metadataTitle);
+		if(tags.metadataArtist) track.autoArtist=clean(tags.metadataArtist);
+		displayMetadata(track);
+		if(tags.coverBlob&&!track.embeddedUrl) {
+			// Limit retained embedded cover bytes across a long playlist.
+			const limit=16*1024*1024;
+			while(this.coverBytes+tags.coverBlob.size>limit) {
+				const victim=[...this.coverCache.keys()].find(item=>item!==this.track);
+				if(!victim) break;
+				const entry=this.coverCache.get(victim);
+				URL.revokeObjectURL(victim.embeddedUrl);
+				victim.embeddedUrl='';
+				this.coverBytes-=entry;
+				this.coverCache.delete(victim);
+				this.updateRow(this.tracks.indexOf(victim));
+			}
+			if(this.coverBytes+tags.coverBlob.size<=limit) {
+				track.embeddedUrl=URL.createObjectURL(tags.coverBlob);
+				this.coverCache.set(track,tags.coverBlob.size);
+				this.coverBytes+=tags.coverBlob.size;
+			}
+		}
+		if(this.track===track) {
+			this.title.textContent=track.title;
+			this.artist.textContent=track.artist;
+			paintCover(this.coverHolder,track);
+		}
+		this.updateRow(this.tracks.indexOf(track));
+	}
+
+	cancelAnalysis() {
+		this.analysisController?.abort();
+		if(this.analysisTrack)forgetFile(this.analysisTrack);
+		this.analysisController=null;
+		this.analysisTrack=null;
+		this.analysisComplete=false;
+		this.analysisTask=null;
+	}
+
+	prepare(forceScratch=false) {
+		const track=this.track;
+		if(this.disposed||!track?.url||!this.visible||!Number.isFinite(track.duration)||track.duration<=0) return null;
+		this.readMetadata(track);
+		if(this.analysisTask) return this.analysisTask;
+		if(this.analysisComplete&&!forceScratch)return null;
+		if(track.peaks&&!forceScratch&&track.duration>360)return null;
+		if(track.duration>900||(track.file&&track.file.size>35*1024*1024)) return null;
+		// Only the selected, visible recording is decoded. One fetch/decode job
+		// is admitted at a time across all embedded instances.
+		const controller=new AbortController();
+		this.analysisController=controller;
+		this.analysisTrack=track;
+		if(!track.peaks) this.status.textContent='Analyzing…';
+		const task=analysisQueue.then(async()=>{
+			const signal=controller.signal;
+			if(signal.aborted) return null;
+			const file=await analysisFile(track,signal);
+			if(signal.aborted||!file) return null;
+			// A range-ignorant host may still allow the bounded full analysis.
+			const tags=await readMP3Metadata(file);
+			if(signal.aborted) return null;
+			this.applyTags(track,tags);
+			const buffer=await decodeFile(file,track.duration,signal,track);
+			if(signal.aborted||this.track!==track) return null;
+			track.peaks=wavePeaks(buffer);
+			this.status.textContent='Audio';
+			this.redraw();
+			return scratchEligible(file,track.duration)&&buffer.length*buffer.numberOfChannels*4<=SCRATCH_MAX_BYTES ? buffer : null;
+		}).catch(()=>null).then(buffer=>{
+			if(!controller.signal.aborted&&!this.disposed&&this.track===track&&!track.peaks) {
+				this.status.textContent='Progress only';
+				this.setMessage('Waveform unavailable for this file. Playback is still supported.');
+			}
+			return buffer;
+		});
+		// Do not retain decoded PCM through a settled promise. Only the bounded
+		// single scratch cache owns a decoded buffer after this job finishes.
+		this.analysisTask=task.then(()=>true).finally(()=>{
+			if(this.analysisController===controller){this.analysisComplete=true;this.analysisTask=null;}
+		});
+		analysisQueue=this.analysisTask.then(()=>{},()=>{});
+		return this.analysisTask;
+	}
+
+	vinylAngle(event) {
+		const rect=this.vinyl.getBoundingClientRect(),x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;
+		return Math.hypot(x,y)<Math.min(rect.width,rect.height)*.09?null:Math.atan2(y,x);
+	}
+	beginScratch(event) {
+		if(this.scratch||event.button!==0||!this.track?.url||!Number.isFinite(this.duration)||this.duration<=0) return;
+		event.preventDefault();
+		this.transport?.manual?.(this);
+		this.transport?.beforeScratch?.(this);
+		const resume=this.playing,position=this.time,track=this.track;
+		this.pause();
+		players.forEach(player=>{if(player!==this)player.pause();});
+		const gesture={pointer:event.pointerId,resume,position,track,angle:this.vinylAngle(event),last:performance.now(),rotation:0,buffer:null,voice:null};
+		this.scratch=gesture; this.el.classList.add(cls('is-scratching'));
+		try { this.vinyl.setPointerCapture(event.pointerId); } catch {}
+		getComputedStyle(this.vinyl).animationPlayState;
+		gesture.animation=this.vinyl.getAnimations?.().find(a=>a.animationName==='roxyplayer-spin');
+		if(gesture.animation) gesture.animationTime=Number(gesture.animation.currentTime)||0;
+		if(this.duration>360||(track.file&&track.file.size>35*1024*1024)) {
+			this.setMessage('Long track: silent vinyl seeking is available. Audible scratching needs a shorter track.'); return;
+		}
+		try {
+			const ctx=audioContext();
+			gesture.voice=new ScratchVoice(ctx);
+			const cached=cachedScratch(track);
+			if(cached&&ctx.state==='running') { gesture.buffer=cached; this.setMessage(''); return; }
+			this.setMessage('Preparing scratch audio...');
+			// Resume in the trusted pointer event, but do not declare audible
+			// scratching ready until both the context and decoded PCM are ready.
+			// A blocked resume must leave the approved silent jog available.
+			let timer;
+			const ready=ctx.state==='running'?Promise.resolve():Promise.race([
+				ctx.resume(),
+				new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Audio context unavailable')),5000);}),
+			]).finally(()=>clearTimeout(timer));
+			this.visible=true;
+			const task=cached?Promise.resolve():this.prepare(true);
+			Promise.all([ready,task]).then(()=>{
+				if(this.scratch!==gesture) return;
+				const buffer=cached||cachedScratch(track);
+				if(ctx.state!=='running'||!buffer||buffer.length*buffer.numberOfChannels*4>SCRATCH_MAX_BYTES) {
+					this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
+				}
+				gesture.buffer=buffer; this.setMessage('');
+			}).catch(()=>{if(this.scratch===gesture)this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');});
+		} catch { this.setMessage('Scratch audio unavailable in this browser. Vinyl seeking still works.'); }
+	}
+	moveScratch(event) {
+		const g=this.scratch;
+		if(!g||g.pointer!==event.pointerId) return;
+		event.preventDefault();
+		const angle=this.vinylAngle(event),now=performance.now();
+		if(angle===null||g.angle===null) {g.angle=angle;g.last=now;return;}
+		let delta=angle-g.angle;
+		if(delta>Math.PI)delta-=2*Math.PI;
+		if(delta< -Math.PI)delta+=2*Math.PI;
+		if(Math.abs(delta)<.002)return;
+		const from=g.position,to=clamp(from+delta/(2*Math.PI)*DISC_PERIOD,0,this.duration),dt=(now-g.last)/1000;
+		g.angle=angle;g.last=now;g.position=to;g.rotation+=delta*180/Math.PI;
+		if(g.animation) {
+			const period=DISC_PERIOD*1000;
+			g.animationTime=((g.animationTime+delta/(2*Math.PI)*period)%period+period)%period;
+			g.animation.currentTime=g.animationTime;
+		} else this.vinyl.style.transform='rotate('+g.rotation+'deg)';
+		if(g.buffer&&g.voice)g.voice.play(g.buffer,from,to,dt,this.audio.muted?0:this.audio.volume);
+		this.refreshTime();
+	}
+	finishScratch(resume) {
+		const g=this.scratch;
+		if(!g)return;
+		this.scratch=null;g.voice?.stop();this.el.classList.remove(cls('is-scratching'));
+		if(this.vinyl.hasPointerCapture?.(g.pointer))try{this.vinyl.releasePointerCapture(g.pointer);}catch{}
+		if(this.track===g.track) {this.seek(g.position);if(resume&&g.resume)this.play();}
+	}
+
+	snapshot() {
+		return {
+			key:this.key, playlist:this.playlist,name:this.name,cover:this.cover,showName:this.showName,showCover:this.showCover,
+			tracks:this.tracks.map(transferTrack),index:this.index,time:this.time,playing:this.playing,
+			volume:this.audio.volume,muted:this.audio.muted,loop:this.loop,shuffle:this.shuffle,
+			appearance:this.appearance,
+		};
+	}
+	dispose() {
+		if(this.disposed)return;
+		this.transport?.trackChanged?.(this);
+		this.pause();
+		this.disposed=true;
+		this.lifetime.abort();
+		this.observer?.disconnect();
+		this.cancelAnalysis();
+		this.tracks.forEach(releaseTrack);
+		this.coverCache.clear();
+		if(this.audio) {this.audio.removeAttribute('src');this.audio.load();}
+		this.el.replaceChildren();
+		players.delete(this);
+		mounted.delete(this.root);
+		if(!players.size)releaseAnalysis();
+	}
+}
+
+let sender=null, receiver=null;
+
+export function mountPlayer(root,config,options={}) {
+	if(!root||!$('[data-roxyplayer-deck]',root))throw new Error('Missing RoxyPlayer deck');
+	mounted.get(root)?.dispose();
+	const transport=options.popup?options.transport:(sender||=new Sender(players));
+	const player=new Player(root,config,{...options,transport});
+	mounted.set(root,player);
+	players.add(player);
+	return player;
+}
+
+export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
+
+function bootstrap() {
+	const windowRoot=document.querySelector('[data-roxyplayer-window]');
+	if(windowRoot) {
+		if(!receiver)receiver=new Receiver(windowRoot,(config,transport)=>mountPlayer(windowRoot,config,{popup:true,transport}),localTrack);
+		return;
+	}
+	for(const root of document.querySelectorAll('[data-roxyplayer-engine]')) {
+		if(mounted.has(root))continue;
+		try {
+			const config=JSON.parse($('[data-roxyplayer-config]',root).textContent);
+			mountPlayer(root,config);
+		} catch {
+			const deck=$('[data-roxyplayer-deck]',root);
+			if(deck)deck.textContent='Audio unavailable.';
+		}
+	}
+}
+bootstrap();
+window.addEventListener('pagehide',event=>{
+	// A navigation never sends a pause command to the independent window.
+	if(event.persisted) {players.forEach(player=>player.pause());return;}
+	sender?.dispose();
+	receiver?.dispose();
+	for(const player of [...players])player.dispose();
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)bootstrap();});
