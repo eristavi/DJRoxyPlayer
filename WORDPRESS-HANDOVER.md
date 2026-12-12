@@ -201,6 +201,8 @@ Preserve the base pop-out's larger centered vinyl, fixed controls, scrollable pl
 
 ## 9. Shared playback engine and frontend integration
 
+**Asset isolation:** Apply the mandatory CSS/JavaScript non-interference rules in section 6 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md). Generated and production assets must remain scoped, use unique names and native enqueue APIs, and pass applicable cross-plugin/theme coexistence checks before merge and deployment.
+
 The approved [original HANDOVER.md](HANDOVER.md) is authoritative for baseline behavior, source map, transfer protocol, actual waveform and scratch limits, and regression checklist. Adapt the engine to WordPress data sources without discarding existing features:
 - Native audio transport, play/pause, seekable waveform, time, +/-10 seconds, volume/mute, repeat, previous/next, shuffle, active track, normal playlist advance.
 - Real waveform for eligible audio and a functional plain progress fallback. No fabricated waveform for real unsupported audio.

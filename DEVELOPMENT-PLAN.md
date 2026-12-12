@@ -21,6 +21,8 @@ The batch identifiers and boundaries below are a proposed engineering sequence, 
 
 ## Batch execution contract
 
+**Asset isolation:** Apply the mandatory CSS/JavaScript non-interference rules in section 6 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md). Generated and production assets must remain scoped, use unique names and native enqueue APIs, and pass applicable cross-plugin/theme coexistence checks before merge and deployment.
+
 **Mandatory WordPress-native standard:** Follow [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) in every batch. Prefer official public core APIs and supported native inheritance, verify minimum-version compatibility, and preserve the design lock. Any conflict with an approved decision requires explicit prior owner approval.
 
 **Mandatory design lock:** Read [DESIGN-LOCK.md](DESIGN-LOCK.md) before every batch. Approved visual, behavioral and architectural decisions are frozen; reference integrity and design conformance are mandatory merge and deployment gates. Any deviation requires explicit prior owner approval.

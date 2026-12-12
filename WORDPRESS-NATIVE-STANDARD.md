@@ -85,3 +85,45 @@ Each batch PR must record:
 Missing or failed applicable compliance checks, undocumented private API dependencies, unapproved design changes, or bypasses of native security block merge and deployment. Passing lint alone does not establish WordPress-native integration or official plugin directory approval. Preserve existing reference assets; do not lint/reformat immutable HTML mockups or the original logo.
 
 This document establishes implementation standards. It does not claim that CI tooling, a production plugin, WordPress directory approval or deployment already exists.
+
+## 6. JavaScript and CSS isolation — mandatory non-interference standard
+
+RoxyPlayer must coexist with WordPress core, the active theme, WP Internals and unrelated plugins without altering their behavior or styling. This requirement applies to generated, handwritten, bundled, minified, inline and dynamically produced CSS/JavaScript, in administration, Gutenberg, the public frontend and the standalone player. No absolute compatibility claim may be made for untested third-party code. Any reproducible RoxyPlayer-caused conflict is a release blocker.
+
+### 6.1 CSS containment
+
+- Use an identifiable plugin-owned root for each player, launcher, settings screen and playlist manager. Use unique roxyplayer- prefixed classes, data attributes, custom properties, keyframe names and other named CSS constructs. Scope every production styling rule to its intended owned root, including selectors inside media/supports queries and any reset, pseudo-element or accessibility rule.
+- The standalone HTML reference files may contain page-level selectors and generic names. They are immutable prototypes, not production stylesheets. Adapt their CSS into the scoped production implementation without changing approved visuals.
+- Never target global html, body, :root, generic button, input, audio, svg, a, .button, .active or universal selectors outside a plugin-owned root. Do not modify global box sizing, resets, fonts, selection, cursor, scrollbars, focus outlines or theme tokens. Apply local normalization only to plugin-owned elements; do not restyle nested unrelated plugin markup.
+- Set player custom properties on its own root, not the document root; resolve each instance independently. Respect native WordPress block wrapper/layout inheritance and the approved player-specific appearance precedence. Do not overwrite WordPress presets or global styles.
+- Prefix animation names and identifiers, use instance-unique IDs and SVG definition/reference IDs where repeated markup requires them. Do not use global SVG symbol IDs shared with unrelated code.
+- Prefer low, intentional specificity, explicit local styles and supported WordPress APIs. Avoid indiscriminate !important, global cascade changes and z-index escalation. Do not modify another plugin's stacking contexts, overflow, modal behavior or document scroll handling. Use native dialogs/components where suitable; if a plugin-owned overlay requires temporary state, restore only state owned by RoxyPlayer on close and cleanup.
+- Keep admin, editor controls, editor canvas, frontend and standalone popup styles appropriately separated. A standalone document may style its own document shell only if that shell is exclusively RoxyPlayer-owned. Never reuse standalone shell styling on shared WordPress pages.
+
+### 6.2 JavaScript containment
+
+- Use ES modules or private lexical/module scopes. No unqualified global exports or generic global names; if a documented integration genuinely requires a global, expose only a uniquely prefixed minimal interface with a clear justification. Do not monkey-patch browser prototypes, WordPress/jQuery/React APIs, other plugins, native audio methods, global fetch or event dispatch.
+- Mount only on verified RoxyPlayer-owned roots, with root-relative DOM queries and event delegation. Do not scan or mutate generic media elements, all buttons, all links or unrelated blocks. Use unique selectors, namespaced event names and per-instance state. Coordinate play/pause between RoxyPlayer instances only; never pause or manipulate another plugin's audio/video.
+- Do not overwrite window.onload, document handlers, existing listeners, shared global stores, or other plugins' data. Restrict preventDefault, stopPropagation, keyboard shortcuts, touch/pointer handling and drag behavior to RoxyPlayer's own applicable interaction. Respect Gutenberg/editor and site shortcuts outside the owned controls.
+- Initialize idempotently; avoid duplicate initialization, listeners and timers when blocks are re-rendered or removed. Dispose owned event listeners, observers, timers, audio resources, object URLs and pending async work on unmount or source change. Use scoped observers only when necessary. Do not remove listeners or cancel tasks owned by another component.
+- Keep the approved named-window pop-out behavior, using a collision-resistant RoxyPlayer-specific window identity scoped appropriately to site context. Validate sender, origin, source and protocol messages; never attach broad cross-window handlers that intercept unrelated messages. Maintain independent playback after opener closure.
+- Namespace WordPress script/style handles, REST namespaces, action/filter names, data keys and any browser storage keys. Do not clear shared storage, modify other registrations or deregister/enqueue replacement copies of core or third-party assets. Reuse WordPress-provided dependencies; no bundled duplicate React, jQuery or other core libraries.
+- If an optional integration with another plugin is ever approved, use its documented public API with feature detection and graceful absence handling; do not assume load order or reach into private implementation state.
+
+### 6.3 Native asset loading
+
+Register/enqueue through documented WordPress APIs and block.json with unique handles and accurate dependency/version declarations. Load admin assets only on RoxyPlayer screens, editor-specific assets only in the proper editor context, and frontend player assets only where the actual block/player is present (including rendered templates and patterns). Verify behavior under supported themes and WordPress's asset-loading modes; do not rely solely on a scan of current post content. Share the engine asset among multiple RoxyPlayer blocks without multiple downloads or repeated initialization. Do not inject unmanaged scripts/styles or require a global stylesheet or JS runtime on unrelated pages.
+
+Official references: [WordPress enqueuing scripts](https://developer.wordpress.org/plugins/javascript/enqueuing/), [wp_enqueue_style](https://developer.wordpress.org/reference/functions/wp_enqueue_style/), [block metadata and assets](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-metadata/), [JavaScript best practices](https://developer.wordpress.org/themes/advanced-topics/javascript-best-practices/), and [common plugin issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/).
+
+### 6.4 Mandatory CI and coexistence checks
+
+RP-01 must define isolation checks and asset-handle/naming conventions. From the first batch containing production CSS/JS, inspect authored and compiled output for unintended global selectors, identifier collisions and global modifications, and add relevant automated browser regression coverage. Do not lint or rewrite immutable source mockups as production code.
+
+- Compare a representative fixture page and admin screen with RoxyPlayer absent versus present: unrelated buttons, forms, links, media, dialogs, blocks, and plugin controls must retain their styling and interactions. Include a page without RoxyPlayer and assert no RoxyPlayer frontend assets load.
+- Exercise multiple instances of all supported player types; distinct settings, artwork, geometry and controls must not leak between instances. Check intended RoxyPlayer-only audio coordination, unique IDs, keyboard/pointer interactions and cleanup through editor re-render/removal.
+- Use classic and block themes with deliberately overlapping generic classes, CSS custom properties, selectors and representative third-party script/media behavior. Check frontend, editor and admin for unexpected console errors, duplicated core dependencies, asset-handle conflicts, style leakage and altered unrelated event behavior.
+- Test the final package with the demo site's existing plugins, including WP Internals when available, without changing, disabling or updating them. Record actual plugins/themes and browser coverage. Never claim universal third-party compatibility.
+- Include isolation results and scoped-asset evidence in each relevant batch's PR/design-conformance report; explain genuinely inapplicable checks. A failed applicable check or unresolved conflict prevents merge/deployment. Fix the plugin's own implementation, not the unrelated plugin/theme. Any necessary departure from the approved design requires prior owner approval.
+
+This is an implementation and verification requirement, not evidence that these automated checks are already installed or that a production plugin has been tested.

@@ -45,3 +45,5 @@ The original Baseline 01 also defines the approved global Settings Design Studio
 **Design frozen:** [DESIGN-LOCK.md](DESIGN-LOCK.md) is mandatory for all development batches. No approved design decision may be changed without explicit owner approval.
 
 **WordPress-native development:** [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) defines mandatory official WordPress API, inheritance, coding-standard and compatibility gates for every batch, without changing the approved design.
+
+**Asset isolation:** Production CSS and JavaScript must be scoped to RoxyPlayer, coexist with other plugins/themes, and pass the non-interference checks in section 6 of the native standard.
