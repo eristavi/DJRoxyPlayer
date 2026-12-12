@@ -75,6 +75,7 @@ final class Engine {
 
 		$config = array(
 			'playlist'   => ! empty( $collection['playlist'] ),
+			'playlistId' => (int) ( $collection['playlistId'] ?? 0 ),
 			'name'       => sanitize_text_field( $collection['name'] ?? '' ),
 			'tracks'     => array_values( $collection['tracks'] ?? array() ),
 			'appearance' => Settings::resolve( $appearance ),
