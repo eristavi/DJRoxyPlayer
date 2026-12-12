@@ -2,8 +2,9 @@
  * Settings-only Design Studio. All transports, waveforms, vinyl and popup
  * behavior use the existing shared player engine.
  */
-import { mountPlayer, localTrack, updateStudioAppearance } from './engine.js?ver=0.0.4';
-import { resolveAppearance } from './engine-view.js?ver=0.0.4';
+import { mountPlayer, localTrack, updateStudioAppearance } from './engine.js?ver=0.0.5';
+import { resolveAppearance } from './engine-view.js?ver=0.0.5';
+import { N, MAX_TRACKS } from './engine-media.js?ver=0.0.5';
 
 const studio = document.querySelector('[data-roxyplayer-studio]');
 
@@ -35,7 +36,7 @@ if (studio) {
 	}
 
 	function demoPeaks(seed) {
-		return Array.from({ length: 180 }, (_, i) => {
+		return Array.from({ length: N }, (_, i) => {
 			const envelope = .46 + .30 * Math.sin(i * .041 + seed) + .12 * Math.cos(i * .16 + seed);
 			const detail = .25 + .75 * Math.abs(Math.sin(i * 1.41 + seed) * Math.cos(i * .31 + seed * .5));
 			return Math.max(.07, Math.min(1, (.17 + Math.abs(envelope)) * detail));
@@ -129,7 +130,7 @@ if (studio) {
 	for (const slot of ['single', 'playlist']) {
 		const input = studio.querySelector('[data-roxyplayer-local-source="' + slot + '"]');
 		input.addEventListener('change', () => {
-			const selected = Array.from(input.files).slice(0, slot === 'single' ? 1 : 2000);
+			const selected = Array.from(input.files).slice(0, slot === 'single' ? 1 : MAX_TRACKS);
 			if (!selected.length) return;
 			sources[slot] = {
 				tracks: selected.map(localTrack), playlist: slot === 'playlist',

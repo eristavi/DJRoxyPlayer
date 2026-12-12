@@ -183,8 +183,8 @@ final class Playlist_Admin {
 		}
 
 		$tracks = array();
-		for ( $offset = 0; $offset < $summary['track_count']; $offset += 100 ) {
-			$batch = $repo->tracks( $id, 100, $offset );
+		for ( $offset = 0; $offset < $summary['track_count']; $offset += Playlist_Repository::TRACK_BATCH_SIZE ) {
+			$batch = $repo->tracks( $id, Playlist_Repository::TRACK_BATCH_SIZE, $offset );
 			if ( is_wp_error( $batch ) ) {
 				return $batch;
 			}
@@ -244,7 +244,7 @@ final class Playlist_Admin {
 		if ( $is_editor ) {
 			$result = self::editor( 'edit' === $mode ? $id : 0 );
 		} else {
-			$result = $repo->list_page( $page, 25, $search );
+			$result = $repo->list_page( $page, Playlist_Repository::PAGE_SIZE, $search );
 			if ( ! is_wp_error( $result ) ) {
 				$result = self::overview( $result );
 			}

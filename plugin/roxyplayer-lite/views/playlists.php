@@ -66,7 +66,7 @@ defined( 'ABSPATH' ) || exit;
 						<a href="<?php echo esc_url( add_query_arg( 'paged', $page - 1, add_query_arg( 's', $search, $base ) ) ); ?>"><?php esc_html_e( 'Previous', 'roxyplayer-lite' ); ?></a> &nbsp;
 					<?php endif; ?>
 					<?php /* translators: %d: page number. */ echo esc_html( sprintf( __( 'Page %d', 'roxyplayer-lite' ), $page ) ); ?>
-					<?php if ( 25 === count( $result ) ) : ?>
+					<?php if ( Playlist_Repository::PAGE_SIZE === count( $result ) ) : ?>
 						&nbsp; <a href="<?php echo esc_url( add_query_arg( 'paged', $page + 1, add_query_arg( 's', $search, $base ) ) ); ?>"><?php esc_html_e( 'Next', 'roxyplayer-lite' ); ?></a>
 					<?php endif; ?>
 				</div>
