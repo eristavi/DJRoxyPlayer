@@ -67,7 +67,7 @@ final class Engine {
 	 * Render one player, without introducing a shortcode, public playlist endpoint or new menu.
 	 *
 	 * @param array $collection Normalized Engine_Source collection.
-	 * @param array $appearance Effective appearance supplied by the caller.
+	 * @param array $appearance Sparse validated appearance overrides supplied by the caller.
 	 * @return string Owned markup, with inert JSON configuration.
 	 */
 	public static function render( array $collection, array $appearance = array() ): string {
@@ -77,7 +77,7 @@ final class Engine {
 			'playlist'   => ! empty( $collection['playlist'] ),
 			'name'       => sanitize_text_field( $collection['name'] ?? '' ),
 			'tracks'     => array_values( $collection['tracks'] ?? array() ),
-			'appearance' => array_replace( Settings::read(), $appearance ),
+			'appearance' => Settings::resolve( $appearance ),
 			'popupUrl'   => self::popup_url(),
 			'shuffle'    => ! empty( $collection['shuffle'] ),
 			'showName'   => $collection['showName'] ?? true,
