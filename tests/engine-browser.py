@@ -1,6 +1,5 @@
 """Real WordPress engine, generated audio, baseline geometry and pop-out regression."""
 import json
-import math
 import os
 import re
 from pathlib import Path
@@ -61,6 +60,51 @@ def seek(scope, seconds):
     }""", seconds)
     expect(slider).to_be_enabled()
     wait_position(scope,seconds)
+
+
+def vinyl_point(art, degrees):
+    # A rotated square's bounding box grows, but its inscribed vinyl does not.
+    # Measure the actual untransformed disc diameter. Use viewport coordinates
+    # rather than Playwright's transformed relative hover positions.
+    return art.evaluate("""(el,degrees)=>{
+        const rect=el.getBoundingClientRect();
+        const radius=Math.min(el.offsetWidth,el.offsetHeight)*.39;
+        const angle=degrees*Math.PI/180;
+        const x=rect.left+rect.width/2+radius*Math.cos(angle);
+        const y=rect.top+rect.height/2+radius*Math.sin(angle);
+        return {x,y,hit:el.contains(document.elementFromPoint(x,y)),
+            width:rect.width,diameter:el.offsetWidth};
+    }""",degrees)
+
+
+def vinyl_down(scope, angle=0):
+    art=scope.locator(PREFIX+"art")
+    art.scroll_into_view_if_needed()
+    point=vinyl_point(art,angle)
+    assert point["hit"], ("Vinyl pointer is outside the actual disc", point)
+    scope.page.mouse.move(point["x"],point["y"])
+    scope.page.mouse.down()
+    try:
+        expect(scope.locator(PREFIX+"player")).to_have_class(re.compile("roxyplayer-is-scratching"),timeout=5000)
+    except Exception:
+        scope.page.mouse.up()
+        raise
+    return art
+
+
+def drag_vinyl_arc(scope, first, last):
+    art=vinyl_down(scope,first)
+    try:
+        # Another player may own the one scratch cache. Wait for real samples.
+        expect(scope.locator(PREFIX+"live-message")).to_have_text("",timeout=25000)
+        direction=10 if first<last else -10
+        for degrees in range(first+direction,last+(1 if direction>0 else -1),direction):
+            point=vinyl_point(art,degrees)
+            scope.page.mouse.move(point["x"],point["y"])
+            scope.page.wait_for_timeout(12)
+    finally:
+        scope.page.mouse.up()
+    expect(scope.locator(PREFIX+"player")).not_to_have_class(re.compile("roxyplayer-is-scratching"))
 
 
 def click_play(scope):
@@ -194,35 +238,15 @@ with sync_playwright() as playwright:
     seek(single,4)
     art=single.locator(PREFIX+"art")
     art.scroll_into_view_if_needed()
-    rect=art.bounding_box()
-    cx,cy=rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2
-    radius=rect["width"]*.39
-    art.hover(position={"x":rect["width"]/2+radius,"y":rect["height"]/2})
-    page.mouse.down()
-    try:
-        expect(single.locator(PREFIX+"player")).to_have_class(re.compile("roxyplayer-is-scratching"),timeout=5000)
-        # A previous visible player may own the one scratch cache. Await preparation.
-        expect(single.locator(PREFIX+"live-message")).to_have_text("",timeout=25000)
-        for degrees in range(10,91,10):
-            angle=math.radians(degrees)
-            page.mouse.move(cx+radius*math.cos(angle),cy+radius*math.sin(angle))
-            page.wait_for_timeout(12)
-    finally:
-        page.mouse.up()
+    drag_vinyl_arc(single,0,90)
     assert audio(single).evaluate("el=>el.paused")
     wait_position(single,4.7)
     assert page.evaluate("window.__rpciGrains.some(g=>g.max-g.min>.001)"),"No real scratch PCM grain generated"
-    art.hover(position={"x":rect["width"]/2,"y":rect["height"]/2+radius})
-    page.mouse.down()
-    try:
-        expect(single.locator(PREFIX+"player")).to_have_class(re.compile("roxyplayer-is-scratching"),timeout=5000)
-        for degrees in range(80,-1,-10):
-            angle=math.radians(degrees)
-            page.mouse.move(cx+radius*math.cos(angle),cy+radius*math.sin(angle))
-            page.wait_for_timeout(12)
-    finally:
-        page.mouse.up()
+    grain_count=page.evaluate("window.__rpciGrains.length")
+    drag_vinyl_arc(single,90,0)
     wait_position(single,4)
+    assert page.evaluate("count=>window.__rpciGrains.slice(count).some(g=>g.max-g.min>.001)",grain_count),"No real reverse scratch PCM grain generated"
+    print(f"{BROWSER}: forward and reverse physical vinyl scratch and PCM verified.",flush=True)
     click_play(single)
     art.focus()
     art.press("ArrowRight")
@@ -249,14 +273,18 @@ with sync_playwright() as playwright:
     wait_audio(playlist,"ready")
     assert audio(playlist).evaluate("el=>el.duration")>360
     seek(playlist,20)
-    long_art=playlist.locator(PREFIX+"art")
-    long_art.scroll_into_view_if_needed()
-    long_rect=long_art.bounding_box()
-    long_art.hover(position={"x":long_rect["width"]*.85,"y":long_rect["height"]*.5})
-    page.mouse.down()
-    expect(playlist.locator(PREFIX+"live-message")).to_contain_text("silent vinyl seeking")
-    page.mouse.up()
+    before_long=audio(playlist).evaluate("el=>el.currentTime")
+    long_art=vinyl_down(playlist)
+    try:
+        expect(playlist.locator(PREFIX+"live-message")).to_contain_text("silent vinyl seeking")
+        for degrees in range(10,91,10):
+            point=vinyl_point(long_art,degrees)
+            page.mouse.move(point["x"],point["y"])
+    finally:
+        page.mouse.up()
     assert audio(playlist).evaluate("el=>el.paused")
+    wait_position(playlist,before_long+.7)
+    print(f"{BROWSER}: mixed-source playback, CORS fallback and long-track vinyl seek verified.",flush=True)
     button(playlist,"prev").click()
     button(playlist,"prev").click()
     expect(playlist.locator(PREFIX+"track-title")).to_have_text("Direct URL tone")
@@ -273,8 +301,10 @@ with sync_playwright() as playwright:
     }""",ASSETS)
     expect(single.locator(PREFIX+"art")).not_to_be_visible()
     expect(single.locator(PREFIX+"credit")).to_be_visible()
-    assert geometry(page,"[data-roxyplayer-engine] "+PREFIX+"player","backgroundColor")=="rgb(255, 255, 255)"
-    assert playlist.locator(PREFIX+"player").evaluate("el=>getComputedStyle(el).backgroundColor")=="rgb(23, 25, 29)"
+    # The approved color transition lasts 160ms. Assert the exact final
+    # computed colors, not an arbitrary intermediate animation frame.
+    expect(single.locator(PREFIX+"player")).to_have_css("background-color","rgb(255, 255, 255)")
+    expect(playlist.locator(PREFIX+"player")).to_have_css("background-color","rgb(23, 25, 29)")
     single.screenshot(path=str(OUT/f"{BROWSER}-engine-light.png"))
     page.evaluate("""async asset=>{
         const m=await import(asset+'engine.js?ver=0.0.3');
@@ -324,6 +354,7 @@ with sync_playwright() as playwright:
         assert not audio(single).evaluate("el=>el.paused"),"Source stopped before receiving playback"
         click_play(deck)
     wait_audio(single,"paused")
+    expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
     assert not audio(deck).evaluate("el=>el.paused")
     assert audio(deck).evaluate("el=>el.currentTime")>=2.8
     assert popup.evaluate("""()=>window.__rpciMessages.filter(m=>m.type==='transfer').every(m=>m.state.tracks.every(t=>!('url' in t)&&!('embeddedUrl' in t)))""")
@@ -358,7 +389,8 @@ with sync_playwright() as playwright:
             window.dispatchEvent(new MessageEvent('message',{origin,source,data:{channel:'roxyplayer-lite/v1',type:'appearance',id:last.id,appearance:{theme:'light'}}}));
         }
     }""")
-    assert deck.locator(PREFIX+"player").evaluate("el=>getComputedStyle(el).backgroundColor")=="rgb(23, 25, 29)"
+    assert deck.evaluate("el=>el.style.getPropertyValue('--roxyplayer-player-bg')")=="#17191d"
+    expect(deck.locator(PREFIX+"player")).to_have_css("background-color","rgb(23, 25, 29)")
     click_play(deck)
     before=audio(deck).evaluate("el=>el.currentTime")
     page.close()
