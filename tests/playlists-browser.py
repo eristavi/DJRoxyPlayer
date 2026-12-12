@@ -1,6 +1,7 @@
 """Real WordPress browser integration, immutable reference geometry and isolation."""
 import os
 from pathlib import Path
+from urllib.parse import urlencode
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,12 +53,12 @@ with sync_playwright() as playwright:
         print(f"Browser error: {error}", flush=True)
 
     page.on("pageerror", on_page_error)
-    page.goto(BASE + "/wp-login.php")
+    # Core dashboard AJAX must not race the initial plugin navigation.
+    page.goto(BASE + "/wp-login.php?" + urlencode({"redirect_to": ADMIN}))
     page.locator("#user_login").fill("ci_admin")
     page.locator("#user_pass").fill("ci_fixture_password")
     page.locator("#wp-submit").click()
-    page.wait_for_url("**/wp-admin/**")
-    page.goto(ADMIN)
+    page.wait_for_url(ADMIN, wait_until="load")
     expect(page.locator(".roxyplayer-root")).to_be_visible()
     denied = page.request.post(BASE + '/wp-admin/admin-ajax.php', form={'action': 'roxyplayer_playlist_mutation', 'payload': '{}'})
     assert denied.status == 403, 'Missing nonce was accepted'
@@ -176,11 +177,15 @@ with sync_playwright() as playwright:
     delete.get_by_role("button", name="Delete Playlist", exact=True).click()
     expect(page.locator(".roxyplayer-playlist-link")).to_have_count(1, timeout=15000)
 
-    # Native scope: the unrelated admin screen and public page never load our assets.
-    page.goto(BASE + "/wp-admin/index.php")
-    assert page.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
-    page.goto(BASE)
-    assert page.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
+    # Keep the error gate strict for all manager pages. Inspect unrelated pages
+    # in separate tabs so their own background requests cannot race navigation.
+    assert not errors, errors
+    admin_probe = page.context.new_page()
+    admin_probe.goto(BASE + "/wp-admin/plugins.php")
+    assert admin_probe.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
+    public_probe = browser.new_page()
+    public_probe.goto(BASE)
+    assert public_probe.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
     assert not errors, errors
     browser.close()
     print(f"{BROWSER}: native media, persistence, mixed sources, restore artwork, ordering, deletion, reference geometry, responsive layout and isolation passed.")

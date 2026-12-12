@@ -36,6 +36,8 @@ jobs:
         run: |
           python3 -m py_compile tools/*.py
           bash -n tools/run-integration.sh
+          bash -n tools/run-browser.sh
+          python3 -m unittest discover -s tests -p 'test_demo_deploy.py'
       - name: WordPress coding standards
         run: |
           composer install --no-interaction --no-progress --prefer-dist
@@ -162,3 +164,46 @@ jobs:
           WP_USER_PASSWORD: ${{ secrets.WP_USER_PASSWORD }}
           WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
         run: python3 tools/demo-preflight.py
+
+  demo-deploy:
+    name: Authorized RP-02 ZIP deployment to btcy.eu
+    # One explicit owner-authorized promotion only; PRs and ordinary pushes
+    # cannot receive the installer password or trigger a deployment.
+    if: github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RP-02: deploy approved v0.0.2 to btcy.eu')
+    needs: [package, demo-preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: roxyplayer-btcy-eu-deployment
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: roxyplayer-lite
+          path: verified-dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: roxyplayer-lite-foundation
+          run-id: 49017191636
+          github-token: ${{ github.token }}
+          path: recovery-dist
+      - name: Confirm exact tested build and verified prior package
+        run: |
+          set -euo pipefail
+          python3 tools/check-design.py
+          python3 tools/build-package.py
+          cmp dist/roxyplayer-lite-0.0.2.zip verified-dist/roxyplayer-lite-0.0.2.zip
+          echo '2f1dfe738340fa4d697dbe5ff2f2090ad51658bdaa5b5ce7a17d7ad5eece7e7b  recovery-dist/roxyplayer-lite-0.0.1.zip' | sha256sum --check
+      - name: Authenticate native installer, upload, activate and verify
+        env:
+          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
+        run: python3 tools/demo-deploy.py --target verified-dist/roxyplayer-lite-0.0.2.zip --recovery recovery-dist/roxyplayer-lite-0.0.1.zip
