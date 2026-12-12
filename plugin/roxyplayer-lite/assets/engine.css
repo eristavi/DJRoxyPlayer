@@ -159,7 +159,7 @@
 .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-track-kicker { font-size:9px }
 .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-track-list { max-height:212px }
 .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-control-bar { padding-inline:11px }
-.roxyplayer-engine.roxyplayer-popout-icon { color:var(--roxyplayer-wave-fill) }
+.roxyplayer-engine .roxyplayer-popout-icon { color:var(--roxyplayer-wave-fill) }
 @container roxyplayer-deck (max-width:510px) {
   .roxyplayer-engine .roxyplayer-format { display:none }
   .roxyplayer-engine .roxyplayer-control-bar { gap:4px }
