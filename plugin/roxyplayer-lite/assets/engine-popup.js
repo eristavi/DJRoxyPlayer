@@ -2,8 +2,7 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.7';
-import { $, icon } from './engine-view.js?ver=0.0.7';
+import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.8';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -171,24 +170,11 @@ function validState(state) {
 }
 
 export class Receiver {
-	constructor(root,mount,localTrack) {
-		this.root=root;this.mount=mount;this.localTrack=localTrack;
+	constructor(mount) {
+		this.mount=mount;
 		this.life=new AbortController();
 		const signal=this.life.signal;
 		window.addEventListener('message',event=>this.receive(event),{signal});
-		const load=$('[data-roxyplayer-load]',root),files=$('[data-roxyplayer-files]',root);
-		load.innerHTML=icon('upload',14)+' Load audio';
-		load.addEventListener('click',()=>files.click(),{signal});
-		files.addEventListener('change',()=>{
-			const selected=Array.from(files.files).slice(0,MAX_TRACKS);
-			if(!selected.length)return;
-			this.pending=null;this.active=null;
-			this.player=this.mount({
-				tracks:selected.map(localTrack),playlist:selected.length>1,name:'Local playlist',
-				appearance:this.player?.appearance,volume:this.player?.audio?.volume,
-			},this);
-			files.value='';
-		},{signal});
 	}
 	receive(event) {
 		const m=message(event);

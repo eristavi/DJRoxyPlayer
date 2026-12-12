@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.7
+Stable tag: 0.0.8
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,10 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.8 =
+* RP-06.1: fix shared track-title contrast and isolate heading typography from website themes.
+* Remove the independent pop-out window's local audio loader; retain website-to-window playback handoff and Settings preview audio selection.
 
 = 0.0.7 =
 * RP-06: native Playlist Player block, authenticated searchable playlist selector and live inherited collection summary.

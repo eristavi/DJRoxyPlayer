@@ -42,6 +42,12 @@
 .roxyplayer-engine .roxyplayer-track-info { flex:1;min-width:0 }
 .roxyplayer-engine .roxyplayer-track-kicker { font-size:10px;letter-spacing:1.35px;color:var(--roxyplayer-player-muted);font-weight:680;text-transform:uppercase;margin-bottom:4px }
 .roxyplayer-engine .roxyplayer-track-title { font-size:clamp(18px,2.4vw,25px);font-weight:680;letter-spacing:-.7px;line-height:1.2;text-overflow:ellipsis;overflow:hidden;white-space:nowrap }
+/* A theme's h3 rules must not replace the active player palette. Scope this
+ * color override to the owned track heading, including editor and receiver. */
+.roxyplayer-engine .roxyplayer-player .roxyplayer-track-info > .roxyplayer-track-title {
+  color:var(--roxyplayer-player-text) !important;
+  margin:0;padding:0;font-family:inherit;text-transform:none;
+}
 .roxyplayer-engine .roxyplayer-track-artist { font-size:12px;color:var(--roxyplayer-player-muted);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
 .roxyplayer-engine .roxyplayer-play-primary { width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:var(--roxyplayer-button-radius);background:var(--roxyplayer-accent);color:var(--roxyplayer-accent-ink);transition:transform .15s,filter .15s;flex-shrink:0 }
 .roxyplayer-engine .roxyplayer-play-primary:hover { filter:brightness(.91);transform:scale(1.035) }
@@ -100,7 +106,7 @@
 .roxyplayer-engine .roxyplayer-track-row.roxyplayer-selected .roxyplayer-mini-art { animation:roxyplayer-spin 2.8s linear infinite;animation-play-state:paused }
 .roxyplayer-engine .roxyplayer-track-row.roxyplayer-selected.roxyplayer-is-playing .roxyplayer-mini-art { animation-play-state:running }
 .roxyplayer-engine .roxyplayer-list-info { flex:1;min-width:0 }
-.roxyplayer-engine .roxyplayer-list-title { font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block }
+.roxyplayer-engine .roxyplayer-list-title { color:var(--roxyplayer-player-text);font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block }
 .roxyplayer-engine .roxyplayer-list-artist { color:var(--roxyplayer-player-muted);font-size:10px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px }
 .roxyplayer-engine .roxyplayer-list-time { color:var(--roxyplayer-player-muted);font-size:11px;font-variant-numeric:tabular-nums }
 .roxyplayer-engine .roxyplayer-track-row.roxyplayer-selected .roxyplayer-list-title { color:var(--roxyplayer-player-text) }
@@ -205,8 +211,6 @@
 .roxyplayer-engine .roxyplayer-popup-caption { display:flex;align-items:center;gap:7px;justify-content:space-between;color:var(--roxyplayer-player-muted);font-size:11px;padding:7px 10px 12px }
 .roxyplayer-engine .roxyplayer-popup-caption span { display:flex;align-items:center;gap:7px }
 .roxyplayer-engine .roxyplayer-popup-caption svg { color:var(--roxyplayer-wave-fill) }
-.roxyplayer-engine .roxyplayer-popup-caption .roxyplayer-icon-btn { width:auto;padding-inline:5px;font-size:11px;display:flex;gap:5px }
-.roxyplayer-engine .roxyplayer-popup-caption .roxyplayer-icon-btn svg { width:14px;height:14px }
 .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-player .roxyplayer-popout-icon { display:none }
 .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-track-title { white-space:normal;overflow-wrap:anywhere }
 .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-credit { margin-left:auto }
