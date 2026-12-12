@@ -1,5 +1,5 @@
 /**
- * Native Single and Playlist Player Gutenberg editors. WordPress supplies React, media,
+ * Native Single, Playlist and Pop-out Player Gutenberg editors. WordPress supplies React, media,
  * InspectorControls, toolbar, alignment and the authenticated REST client.
  * The player itself is the existing shared ES-module engine.
  */
@@ -117,7 +117,7 @@
 	}
 
 	/** Reusable property-by-property controls for the subsequent player blocks. */
-	function AppearancePanel({ attributes, setAttributes, globals, engine }) {
+	function AppearancePanel({ attributes, setAttributes, globals, engine, popup = false }) {
 		const raw = attributes.appearance || {};
 		const overrides = engine ? engine.appearanceOverrides(raw) : {};
 		const effective = engine ? engine.resolveAppearance(globals, overrides) : globals;
@@ -150,7 +150,7 @@
 			h(CheckboxControl, { label, checked: effective[key], onChange: value => set(key, value), __nextHasNoMarginBottom: true }),
 			inherit(key)
 		);
-		return h(PanelBody, { title: tr('Player appearance'), initialOpen: true },
+		return h(PanelBody, { title: popup ? tr('Pop-out player appearance') : tr('Player appearance'), initialOpen: true },
 			h('div', { className: 'roxyplayer-block-inherit-box' },
 				h(CheckboxControl, {
 					label: tr('Customize this player'), checked: !!customized, disabled: !engine,
@@ -183,7 +183,7 @@
 						}),
 						h('span', { className: 'roxyplayer-block-help' }, sprintf(tr('%d px'), effective.waveHeight))
 					),
-					choices('cornerRadius', tr('Corner style'), [
+					choices('cornerRadius', popup ? tr('Player corner style') : tr('Corner style'), [
 						{ label: tr('Sharp'), value: '4' }, { label: tr('Soft'), value: '18' }, { label: tr('Round'), value: '28' },
 					], true),
 					toggle('showArtwork', tr('Cover artwork')),
@@ -192,6 +192,140 @@
 						sprintf(_n('%d individual override.', '%d individual overrides.', count, 'roxyplayer-lite'), count)),
 					h(Button, { variant: 'secondary', onClick: resetAll }, tr('Reset to Global Settings'))
 				)
+		);
+	}
+
+
+	/** Native editor controls; changing source mode preserves both source references. */
+	function ChoiceButtons({ label, value, choices, onChange }) {
+		return h('div', { className: 'roxyplayer-block-choice-buttons', role: 'group', 'aria-label': label },
+			...choices.map(option => h(Button, {
+				key: option.value, variant: option.value === value ? 'primary' : 'secondary',
+				'aria-pressed': option.value === value, onClick: () => onChange(option.value),
+			}, option.label))
+		);
+	}
+	function SourceModeSwitch({ attributes, setAttributes }) {
+		return h(ChoiceButtons, {
+			label: tr('Audio source'), value: attributes.sourceMode === 'single' ? 'single' : 'playlist',
+			choices: [{ value: 'single', label: tr('Single track') }, { value: 'playlist', label: tr('Playlist') }],
+			onChange: value => setAttributes({ sourceMode: value }),
+		});
+	}
+
+	function LauncherPanel({ attributes, setAttributes, appearance }) {
+		const rules = config.launcherRules, defaults = rules.defaults;
+		const type = attributes.launcherType === 'artwork' ? 'artwork' : 'button';
+		const color = /^#[0-9a-f]{6}$/i.test(attributes.buttonColor || '') ? attributes.buttonColor : appearance.accent;
+		const select = (key, label, options, fallback, numeric = false) => h(SelectControl, {
+			label, value: String(attributes[key] ?? fallback), options,
+			onChange: value => setAttributes({ [key]: numeric ? Number(value) : value }),
+			__nextHasNoMarginBottom: true, __next40pxDefaultSize: true,
+		});
+		return h(PanelBody, { title: tr('Launcher appearance'), initialOpen: true },
+			h(ChoiceButtons, {
+				label: tr('Launcher type'), value: type,
+				choices: [{ value: 'button', label: tr('Button') }, { value: 'artwork', label: tr('Artwork') }],
+				onChange: value => setAttributes({ launcherType: value }),
+			}),
+			h('div', { className: 'roxyplayer-block-launcher-fields' },
+				type === 'button' ? h(Fragment, null,
+					h(TextControl, {
+						label: tr('Button text'), value: attributes.buttonText ?? defaults.text, maxLength: rules.textMax,
+						onChange: value => setAttributes({ buttonText: value }),
+						__nextHasNoMarginBottom: true, __next40pxDefaultSize: true,
+					}),
+					select('buttonSize', tr('Button size'), [
+						{ label: tr('Small'), value: 'small' }, { label: tr('Medium'), value: 'medium' }, { label: tr('Large'), value: 'large' },
+					], defaults.size),
+					select('buttonRadius', tr('Button corner style'), rules.radii.map((value,i) => ({
+						label: [tr('Sharp'),tr('Soft'),tr('Round')][i], value: String(value),
+					})), defaults.radius, true),
+					h('div', { className: 'roxyplayer-block-property' },
+						h('div', { className: 'roxyplayer-block-property-heading' },
+							h('span', null, tr('Button color')),
+							h(Button, { variant: 'link', disabled: !attributes.buttonColor, onClick: () => setAttributes({ buttonColor: undefined }) }, tr('Use player accent'))
+						),
+						h('label', { className: 'roxyplayer-block-color' },
+							h('input', { type: 'color', value: color.toLowerCase(), 'aria-label': tr('Button color'), onChange: event => setAttributes({ buttonColor: event.target.value }) }),
+							h('span', null, color.toUpperCase())
+						),
+						h('p', { className: 'roxyplayer-block-help' }, tr('Text color automatically adapts for contrast.'))
+					)
+				) : h(Fragment, null,
+					select('artStyle', tr('Artwork style'), [
+						{ label: tr('RoxyPlayer vinyl'), value: 'vinyl' },
+						{ label: tr('Original album artwork'), value: 'album' },
+						{ label: tr('Custom image'), value: 'custom' },
+					], defaults.artStyle),
+					attributes.artStyle === 'custom' && h('div', { className: 'roxyplayer-block-launcher-image-actions' },
+						h(MediaButton, {
+							type: 'image', value: id(attributes.launcherArtworkId), label: tr('Select launcher image'),
+							onSelect: media => { const next = id(media?.id); if (next) setAttributes({ launcherArtworkId: next }); },
+						}),
+						id(attributes.launcherArtworkId) ? h(Button, { variant: 'link', onClick: () => setAttributes({ launcherArtworkId: 0 }) }, tr('Restore source artwork')) :
+							h('span', { className: 'roxyplayer-block-help' }, tr('No custom image selected.'))
+					),
+					h(RangeControl, {
+						label: tr('Artwork size'), value: attributes.artSize ?? defaults.artSize, min: rules.artMin, max: rules.artMax,
+						step: rules.artStep, withInputField: false,
+						onChange: value => { if (Number.isInteger(value)) setAttributes({ artSize: value }); }, __nextHasNoMarginBottom: true,
+					}),
+					h('span', { className: 'roxyplayer-block-help' }, sprintf(tr('%d px'), attributes.artSize ?? defaults.artSize)),
+					h('p', { className: 'roxyplayer-block-help' }, tr('Track or playlist artwork is inherited automatically. A custom launcher image does not change the player’s artwork.'))
+				),
+				select('launcherPosition', tr('Alignment'), [
+					{ label: tr('Left'), value: 'left' }, { label: tr('Center'), value: 'center' }, { label: tr('Right'), value: 'right' },
+				], defaults.position)
+			)
+		);
+	}
+
+	/** Same launcher rendering in Gutenberg and the published page. */
+	function LauncherCanvas({ wrapper, attributes, engine, appearance, collection, previewArtwork = '', status, loading }) {
+		const root = useRef(null);
+		const [customImage, setCustomImage] = useState(null);
+		const [mountError, setMountError] = useState(false);
+		const imageId = attributes.launcherType === 'artwork' && attributes.artStyle === 'custom' ? id(attributes.launcherArtworkId) : 0;
+		useEffect(() => {
+			if (!imageId) return;
+			const controller = new AbortController();
+			let live = true;
+			wp.apiFetch({ path: '/wp/v2/media/' + imageId + '?context=view', signal: controller.signal })
+				.then(media => {
+					if (live) setCustomImage({ id: imageId, url: media.media_type === 'image' ? media.media_details?.sizes?.medium?.source_url || media.source_url || '' : '' });
+				}).catch(() => { if (live) setCustomImage({ id: imageId, url: '' }); });
+			return () => { live = false; controller.abort(); };
+		}, [imageId]);
+		const imageUrl = customImage?.id === imageId ? customImage.url : '';
+		const playerConfig = {
+			...collection, appearance, popupUrl: config.popupUrl,
+			launcher: {
+				type: attributes.launcherType, text: attributes.buttonText,
+				size: attributes.buttonSize, radius: attributes.buttonRadius, color: attributes.buttonColor,
+				artStyle: attributes.artStyle, artSize: attributes.artSize, position: attributes.launcherPosition,
+				imageUrl, brandUrl: config.brandUrl, rules: config.launcherRules,
+			},
+		};
+		const key = JSON.stringify(playerConfig);
+		useEffect(() => {
+			const node = root.current;
+			setMountError(false);
+			if (!engine || !node) return;
+			try { engine.mountLauncher(node,playerConfig,{editor:true,previewArtwork}); }
+			catch { engine.unmountLauncher(node); setMountError(true); }
+			return () => engine.unmountLauncher(node);
+		}, [engine,key,previewArtwork]);
+		return h('div', wrapper,
+			h('div', {
+				ref: root, className: 'roxyplayer-launcher roxyplayer-launcher-editor',
+				contentEditable: false, onPointerDown: isolatePointer, onMouseDown: isolatePointer,
+				onClick: isolatePointer, onKeyDown: isolateKeyboard,
+			}, h('div', { 'data-roxyplayer-launcher-view': '' })),
+			(!engine && loading) && h(Spinner),
+			h('p', { className: 'roxyplayer-block-caption', role: 'status' },
+				mountError ? tr('The launcher could not load. Reload the editor and try again.') : status),
+			imageId > 0 && customImage?.id === imageId && !imageUrl && h('p', { className: 'roxyplayer-block-caption' }, tr('Custom launcher image unavailable; source artwork is used.'))
 		);
 	}
 
