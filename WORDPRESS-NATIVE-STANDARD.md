@@ -127,3 +127,47 @@ RP-01 must define isolation checks and asset-handle/naming conventions. From the
 - Include isolation results and scoped-asset evidence in each relevant batch's PR/design-conformance report; explain genuinely inapplicable checks. A failed applicable check or unresolved conflict prevents merge/deployment. Fix the plugin's own implementation, not the unrelated plugin/theme. Any necessary departure from the approved design requires prior owner approval.
 
 This is an implementation and verification requirement, not evidence that these automated checks are already installed or that a production plugin has been tested.
+
+## 7. Clean code and continuous optimization — mandatory quality standard
+
+Maintain production-quality code from RP-01 onward. Every batch must leave the plugin maintainable, secure, efficient, and at least as reliable as before. Optimization is continuous, not deferred to RP-08 or release preparation. Preserve the design lock, WordPress-native integration, asset isolation, accessibility and existing functionality. Never remove an approved feature, weaken security or reduce test coverage merely to improve a metric.
+
+### 7.1 Maintainability and architecture
+
+- Follow the official WordPress coding standards and the supported minimum PHP/WordPress versions. Use consistent naming, formatting, namespaced classes and handles, descriptive functions and documented public contracts. Keep translation strings and user-facing errors consistent.
+- Organize code into cohesive modules with clear responsibilities: bootstrap/lifecycle, database and repositories, settings resolution, media/source resolution, admin, Gutenberg integration, and the shared player engine. Share business logic and validation across callers; do not duplicate implementations in individual blocks or screens. Prefer straightforward code and native APIs over unnecessary abstraction, frameworks or speculative features.
+- Keep functions focused, explicit inputs/outputs, predictable state ownership, limited side effects and understandable control flow. Use appropriate type declarations where compatible, precise validation and consistent error handling. Document non-obvious invariants, units, security boundaries and reasons for exceptions rather than narrating obvious code.
+- Remove dead code, unused dependencies/imports, stale compatibility branches, debug output, duplicate logic and obsolete production assets as part of the relevant batch. Do not accumulate temporary workarounds without a documented reason and follow-up. Preserve historical immutable reference assets and useful regression fixtures.
+- Separate editable production sources from generated/minified assets. Make builds reproducible with pinned development dependencies and checked-in build configuration where applicable; verify generated output matches its sources. Never hand-edit compiled bundles as a substitute for maintaining source. Keep build tools and development-only dependencies out of the installable runtime package.
+
+### 7.2 PHP, database and server efficiency
+
+- Use the existing WordPress request lifecycle, native services, prepared SQL and explicit site context. Avoid redundant option reads, repeated schema checks or migrations on ordinary frontend requests, unnecessary queries and writes, N+1 query patterns and unbounded result sets. Query only needed columns/rows, paginate large administration lists and use batched reads where appropriate.
+- Use indexes that match measured playlist lookup and ordering patterns. Inspect query plans on representative small and larger datasets when changing significant queries or indexes; do not add redundant indexes or assume a custom table is automatically faster. Keep CRUD atomic where supported and migrations safe, repeatable and non-destructive.
+- Use native WordPress caching when measurement justifies it; scope cache keys per site/context, invalidate on the relevant writes and avoid stale playlist/settings data. Do not make an external cache or persistent object cache a requirement. Avoid large unnecessary autoloaded options.
+- Validate and bound input sizes, remote requests, loops, timeouts, memory and work on every path. Do not perform full remote audio downloads or metadata processing on unrelated page requests. No telemetry, speculative prefetch of entire audio files, persistent background polling, unnecessary schedules or server-side proxying.
+- Preserve capability checks, nonce/CSRF protection, output escaping and all other security controls. Handle failed requests and data operations explicitly; never suppress errors to make benchmarks or CI appear successful.
+
+### 7.3 JavaScript, CSS and playback efficiency
+
+- Reuse the shared player engine and stylesheet across instances, rather than copying the engine per block. Respect the conditional native enqueue and isolation requirements in section 6. Keep runtime dependencies minimal; avoid duplicate WordPress packages, libraries, network requests and repeated initialization.
+- Prefer native browser primitives, root-local DOM updates and event-driven work. Avoid repeated whole-list rendering, layout thrashing, excessive allocations, unbounded observers, unnecessary animation loops and high-frequency global listeners. Batch DOM reads/writes where needed; throttle or coalesce expensive high-frequency work only where interaction and audio fidelity are preserved.
+- Keep animation, waveform and scratch work appropriate to active player state; do not continually redraw or decode inactive/unsupported media. Preserve the baseline's actual waveform and audible scratch behavior, playback timing and eligibility limits. Use bounded decode/cache work, cancellation for stale async operations, and prompt release of owned listeners, timers, audio buffers, contexts and object URLs when no longer needed. Never interrupt the independent pop-out's valid playback by cleaning up its opener.
+- Maintain instance-scoped, readable CSS, meaningful tokens and shared rules. Remove duplicate/unused production rules without changing computed appearance, responsive behavior or theme inheritance. Prefer simple selectors and efficient compositor-friendly animation when compatible with the approved visual design.
+- Build compact production CSS/JS where beneficial while retaining readable source and equivalent behavior. Avoid over-optimization, unnecessary polyfills and code complexity without evidence of benefit.
+
+### 7.4 Continuous measurement and acceptance
+
+RP-01 must establish the quality review checklist, applicable automated lint/static analysis and test commands, and a repeatable performance measurement approach. Establish baselines as the relevant production features become available. From the first batch affecting each subsystem, record the actual applicable measurements rather than waiting for the final hardening batch.
+
+Measure representative workloads under documented, repeatable conditions:
+- Plugin ZIP and production JS/CSS sizes (raw and compressed where applicable), asset/request counts, and proof that unrelated pages do not load player assets.
+- PHP/request time, database query count/time, relevant query plans, and memory use with representative playlist sizes; distinguish cold and warm cache runs and account for fixture/environment differences.
+- Editor/admin responsiveness, frontend initialization, multiple-player behavior, playback/seek responsiveness, long-playlist rendering, analysis limits, and memory/resource cleanup after repeated mounts and source changes.
+- Functional, security, accessibility, compatibility and visual regression results against the immutable design references.
+
+Compare with the last accepted batch for equivalent workloads. Record the browser/runtime, fixtures, conditions, measured results, and any material differences. Use repeated measurements where timing variability matters; do not present a single noisy observation as a reliable improvement. There are no invented universal performance budgets or benchmark results. Establish justified thresholds from real baselines, with reproducible regressions and agreed budgets becoming CI gates as measurement support matures.
+
+Each batch PR must document code review, applicable lint/static analysis and regression results, the measured performance impact of relevant changes, optimizations made, and justified non-applicable checks. Block merge and deployment for unresolved correctness, security, maintainability or material performance regressions attributable to the batch. Do not disguise regressions by weakening tests, increasing limits or changing fixtures without justification. Feature-related unavoidable trade-offs must be measured and documented; changes to approved behavior or scope require explicit prior owner approval.
+
+This is a binding engineering requirement, not evidence that production code, automated quality gates or performance baselines already exist. The immutable design files must not be rewritten or minified to satisfy production quality checks.

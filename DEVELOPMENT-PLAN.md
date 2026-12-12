@@ -21,6 +21,8 @@ The batch identifiers and boundaries below are a proposed engineering sequence, 
 
 ## Batch execution contract
 
+**Continuous code quality and optimization:** Section 7 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) applies from RP-01 onward. Every batch must deliver clean, maintainable, measured and appropriately optimized production code, preserve the design and native/isolated integration, and resolve applicable quality and material performance regressions before merge or deployment. RP-01 establishes the review, lint/static-analysis and performance-measurement foundation; later batches add relevant measurements as features become available.
+
 **Asset isolation:** Apply the mandatory CSS/JavaScript non-interference rules in section 6 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md). Generated and production assets must remain scoped, use unique names and native enqueue APIs, and pass applicable cross-plugin/theme coexistence checks before merge and deployment.
 
 **Mandatory WordPress-native standard:** Follow [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) in every batch. Prefer official public core APIs and supported native inheritance, verify minimum-version compatibility, and preserve the design lock. Any conflict with an approved decision requires explicit prior owner approval.

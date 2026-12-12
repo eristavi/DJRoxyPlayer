@@ -201,6 +201,8 @@ Preserve the base pop-out's larger centered vinyl, fixed controls, scrollable pl
 
 ## 9. Shared playback engine and frontend integration
 
+**Continuous code quality and optimization:** Section 7 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) applies from RP-01 onward. Every batch must deliver clean, maintainable, measured and appropriately optimized production code, preserve the design and native/isolated integration, and resolve applicable quality and material performance regressions before merge or deployment. RP-01 establishes the review, lint/static-analysis and performance-measurement foundation; later batches add relevant measurements as features become available.
+
 **Asset isolation:** Apply the mandatory CSS/JavaScript non-interference rules in section 6 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md). Generated and production assets must remain scoped, use unique names and native enqueue APIs, and pass applicable cross-plugin/theme coexistence checks before merge and deployment.
 
 The approved [original HANDOVER.md](HANDOVER.md) is authoritative for baseline behavior, source map, transfer protocol, actual waveform and scratch limits, and regression checklist. Adapt the engine to WordPress data sources without discarding existing features:

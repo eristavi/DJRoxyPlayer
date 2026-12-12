@@ -47,3 +47,5 @@ The original Baseline 01 also defines the approved global Settings Design Studio
 **WordPress-native development:** [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) defines mandatory official WordPress API, inheritance, coding-standard and compatibility gates for every batch, without changing the approved design.
 
 **Asset isolation:** Production CSS and JavaScript must be scoped to RoxyPlayer, coexist with other plugins/themes, and pass the non-interference checks in section 6 of the native standard.
+
+**Continuous code quality and optimization:** Clean, maintainable production code, native APIs, measurable performance and regression-free implementation are mandatory throughout every batch. See section 7 of the native standard for quality and performance acceptance gates.
