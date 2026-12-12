@@ -110,7 +110,7 @@ with sync_playwright() as playwright:
     expect(reference.locator("#playlist-editor-view")).to_be_visible()
     for actual, expected, prop in [
         (".roxyplayer-cover-preview", ".cover-preview", "height"),
-        (".roxyplayer-record", ".mini-record", "width"),
+        (".roxyplayer-record", "#playlist-editor-view .tracks-table .mini-record", "width"),
         (".roxyplayer-panel", ".panel", "borderTopLeftRadius"),
         (".roxyplayer-page-head h1", ".page-head h1", "fontSize"),
     ]:
@@ -119,7 +119,7 @@ with sync_playwright() as playwright:
     page.set_viewport_size({"width": 390, "height": 844})
     reference.set_viewport_size({"width": 390, "height": 844})
     assert geometry(page, ".roxyplayer-cover-preview", "height") == geometry(reference, ".cover-preview", "height")
-    assert geometry(page, ".roxyplayer-record", "width") == geometry(reference, ".mini-record", "width")
+    assert geometry(page, ".roxyplayer-record", "width") == geometry(reference, "#playlist-editor-view .tracks-table .mini-record", "width")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Mobile document overflows"
     page.screenshot(path=str(OUT / f"{BROWSER}-editor-mobile.png"), full_page=True)
     reference.screenshot(path=str(OUT / f"{BROWSER}-approved-editor-mobile.png"), full_page=True)

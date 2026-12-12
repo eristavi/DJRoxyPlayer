@@ -140,7 +140,7 @@
 			return tr('Online audio');
 		}
 	};
-	const title = (track) => track.title_override ?? (track.auto_title || track.media?.title || track.media?.filename || filename(track.external_url));
+	const title = (track) => track.title_override ?? (track.auto_title || track.media?.title || track.media?.filename || (track.source_type === 'media' ? tr('Missing audio') : filename(track.external_url)));
 	const artist = (track) => track.artist_override ?? (track.auto_artist || track.media?.artist || '');
 	const updateSummary = () => {
 		const known = tracks.reduce((sum, track) => sum + (track.duration_seconds ?? 0), 0);

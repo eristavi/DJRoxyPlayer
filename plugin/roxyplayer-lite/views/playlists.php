@@ -35,13 +35,13 @@ defined( 'ABSPATH' ) || exit;
 					<thead><tr><th scope="col"><?php esc_html_e( 'Playlist', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Tracks', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Duration', 'roxyplayer-lite' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'roxyplayer-lite' ); ?></th></tr></thead>
 					<tbody>
 					<?php foreach ( $result as $roxyplayer_playlist ) : ?>
-						<?php $roxyplayer_edit = add_query_arg( array(
-							'view' => 'edit',
-							'id'   => (int) $roxyplayer_playlist['id'],
-						), $base ); ?>
+						<?php $roxyplayer_edit = add_query_arg( 'id', (int) $roxyplayer_playlist['id'], add_query_arg( 'view', 'edit', $base ) ); ?>
 						<tr>
-							<td><div class="roxyplayer-namecell"><img class="roxyplayer-list-cover" src="<?php echo esc_url( $roxyplayer_playlist['cover'] ? $roxyplayer_playlist['cover'] : $brand ); ?>" alt="" width="52" height="52"><div class="roxyplayer-names"><a class="roxyplayer-playlist-link" href="<?php echo esc_url( $roxyplayer_edit ); ?>"><?php echo esc_html( $roxyplayer_playlist['name'] ); ?></a><?php if ( '' !== $roxyplayer_playlist['description'] ) :
-									?><div class="roxyplayer-description" title="<?php echo esc_attr( $roxyplayer_playlist['description'] ); ?>"><?php echo esc_html( $roxyplayer_playlist['description'] ); ?></div><?php endif; ?></div></div></td>
+							<td><div class="roxyplayer-namecell"><img class="roxyplayer-list-cover" src="<?php echo esc_url( $roxyplayer_playlist['cover'] ? $roxyplayer_playlist['cover'] : $brand ); ?>" alt="" width="52" height="52"><div class="roxyplayer-names"><a class="roxyplayer-playlist-link" href="<?php echo esc_url( $roxyplayer_edit ); ?>"><?php echo esc_html( $roxyplayer_playlist['name'] ); ?></a>
+									<?php if ( '' !== $roxyplayer_playlist['description'] ) : ?>
+										<div class="roxyplayer-description" title="<?php echo esc_attr( $roxyplayer_playlist['description'] ); ?>"><?php echo esc_html( $roxyplayer_playlist['description'] ); ?></div>
+									<?php endif; ?>
+								</div></div></td>
 							<td class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Tracks', 'roxyplayer-lite' ); ?>"><?php echo esc_html( $roxyplayer_playlist['summary']['track_count'] ); ?></td>
 							<td class="roxyplayer-num" data-roxyplayer-label="<?php esc_attr_e( 'Duration', 'roxyplayer-lite' ); ?>"><?php echo esc_html( Playlist_Admin::duration( $roxyplayer_playlist['summary'] ) ); ?></td>
 							<td><div class="roxyplayer-list-actions">
@@ -58,17 +58,13 @@ defined( 'ABSPATH' ) || exit;
 			<?php endif; ?>
 			<div class="roxyplayer-list-footer">
 				<div>
-					<?php if ( $page > 1 ) :
-						?><a href="<?php echo esc_url( add_query_arg( array(
-							's'     => $search,
-							'paged' => $page - 1,
-						), $base ) ); ?>"><?php esc_html_e( 'Previous', 'roxyplayer-lite' ); ?></a> &nbsp;<?php endif; ?>
+					<?php if ( $page > 1 ) : ?>
+						<a href="<?php echo esc_url( add_query_arg( 'paged', $page - 1, add_query_arg( 's', $search, $base ) ) ); ?>"><?php esc_html_e( 'Previous', 'roxyplayer-lite' ); ?></a> &nbsp;
+					<?php endif; ?>
 					<?php /* translators: %d: page number. */ echo esc_html( sprintf( __( 'Page %d', 'roxyplayer-lite' ), $page ) ); ?>
-					<?php if ( 25 === count( $result ) ) :
-						?>&nbsp; <a href="<?php echo esc_url( add_query_arg( array(
-							's'     => $search,
-							'paged' => $page + 1,
-						), $base ) ); ?>"><?php esc_html_e( 'Next', 'roxyplayer-lite' ); ?></a><?php endif; ?>
+					<?php if ( 25 === count( $result ) ) : ?>
+						&nbsp; <a href="<?php echo esc_url( add_query_arg( 'paged', $page + 1, add_query_arg( 's', $search, $base ) ) ); ?>"><?php esc_html_e( 'Next', 'roxyplayer-lite' ); ?></a>
+					<?php endif; ?>
 				</div>
 				<span><?php esc_html_e( 'Media Library files and online audio sources are not duplicated.', 'roxyplayer-lite' ); ?></span>
 			</div>

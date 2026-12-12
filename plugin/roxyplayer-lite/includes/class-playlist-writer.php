@@ -240,10 +240,14 @@ final class Playlist_Writer {
 				$row['playlist_id'] = $id;
 				if ( $track_id ) {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keep stable entry IDs and prevent cross-playlist updates.
-					$ok = $wpdb->update( $tables['tracks'], $row, array(
+					$ok = $wpdb->update(
+						$tables['tracks'],
+						$row,
+						array(
 							'id'          => $track_id,
 							'playlist_id' => $id,
-						) );
+						)
+					);
 					unset( $existing[ $track_id ] );
 				} else {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Owned child table.
@@ -256,10 +260,13 @@ final class Playlist_Writer {
 
 			foreach ( array_keys( $existing ) as $removed_id ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Delete only removed playlist references.
-				if ( false === $wpdb->delete( $tables['tracks'], array(
+				if ( false === $wpdb->delete(
+					$tables['tracks'],
+					array(
 						'id'          => $removed_id,
 						'playlist_id' => $id,
-					) ) ) {
+					)
+				) ) {
 					return self::failure();
 				}
 			}
