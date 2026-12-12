@@ -6,9 +6,9 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.5';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.5';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.5';
+} from './engine-media.js?ver=0.0.6';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.6';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.6';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -86,6 +86,7 @@ class Player {
 		this.studioPreview = !!options.studioPreview;
 		this.windowPreview = !!options.windowPreview;
 		this.transport = options.transport;
+		this.onMetadata = typeof options.onMetadata === 'function' ? options.onMetadata : null;
 		this.id = 'roxyplayer-deck-' + (++sequence) + '-' + Math.random().toString(36).slice(2,10);
 		this.lifetime = new AbortController();
 		this.tracks = (Array.isArray(config.tracks) ? config.tracks : []).slice(0,MAX_TRACKS).map(normalizeTrack);
@@ -137,7 +138,8 @@ class Player {
 		this.volumeInput = $(sel('volume'),this.el);
 		this.volumeInput.value = this.audio.volume;
 		this.list = $(sel('track-list'),this.el);
-		this.visible = this.popup || !('IntersectionObserver' in window);
+		const view = this.el.ownerDocument.defaultView || window;
+		this.visible = this.popup || !('IntersectionObserver' in view);
 		this.bind();
 		this.renderList();
 		this.setAppearance(this.appearance,false);
@@ -145,8 +147,8 @@ class Player {
 		this.toggleButton('shuffle',this.shuffle);
 		this.updateVolume();
 		this.renderTrack();
-		if ('IntersectionObserver' in window) {
-			this.observer = new IntersectionObserver(entries => {
+		if ('IntersectionObserver' in view) {
+			this.observer = new view.IntersectionObserver(entries => {
 				for (const entry of entries) {
 					if (entry.target === this.el) {
 						this.visible = entry.isIntersecting;
@@ -241,6 +243,39 @@ class Player {
 		if (sync) this.transport?.appearance?.(this);
 	}
 
+	/** Editor-only consumers may observe automatic metadata without persisting it. */
+	notifyMetadata() {
+		const t = this.track;
+		if (!t || !this.onMetadata || this.disposed) return;
+		this.onMetadata({
+			autoTitle: t.autoTitle, autoArtist: t.autoArtist, fallbackTitle: t.fallbackTitle,
+			artwork: t.embeddedUrl || t.embeddedArtwork || '',
+		});
+	}
+
+	/** Update a single preview in place, preserving native transport and time. */
+	setTrackOverrides(values = {}) {
+		const t = this.track;
+		if (!t || !this.audio || this.disposed) return;
+		const title = optional(values.titleOverride), artist = optional(values.artistOverride);
+		const artwork = safeUrl(values.customArtwork);
+		if (t.titleOverride === title && t.artistOverride === artist && t.customArtwork === artwork) return;
+		const skipped = t.customArtwork && t.titleOverride !== null && t.artistOverride !== null;
+		t.titleOverride = title;
+		t.artistOverride = artist;
+		t.customArtwork = artwork;
+		displayMetadata(t);
+		this.title.textContent = t.title;
+		this.artist.textContent = t.artist;
+		paintCover(this.coverHolder,t);
+		this.updateRow(this.index);
+		this.key = sourceKey(this);
+		if (skipped && !(artwork && title !== null && artist !== null)) {
+			t.metadataChecked = false;
+			if (this.visible) this.readMetadata(t);
+		}
+	}
+
 	setMessage(value) { if (this.message) this.message.textContent=value; }
 	toggleButton(name,on) {
 		const button=$('[data-roxyplayer-action="'+name+'"]',this.el);
@@ -301,6 +336,7 @@ class Player {
 		this.redraw();
 		this.refreshPlay();
 		this.updateRow(this.index);
+		this.notifyMetadata();
 		if (this.visible) this.readMetadata(t);
 	}
 
@@ -464,6 +500,7 @@ class Player {
 			paintCover(this.coverHolder,track);
 		}
 		this.updateRow(this.tracks.indexOf(track));
+		if (this.track === track) this.notifyMetadata();
 	}
 
 	cancelAnalysis() {
@@ -535,7 +572,7 @@ class Player {
 		const gesture={pointer:event.pointerId,resume,position,track,angle:this.vinylAngle(event),last:performance.now(),rotation:0,buffer:null,voice:null};
 		this.scratch=gesture; this.el.classList.add(cls('is-scratching'));
 		try { this.vinyl.setPointerCapture(event.pointerId); } catch {}
-		getComputedStyle(this.vinyl).animationPlayState;
+		(this.vinyl.ownerDocument.defaultView || window).getComputedStyle(this.vinyl).animationPlayState;
 		gesture.animation=this.vinyl.getAnimations?.().find(a=>a.animationName==='roxyplayer-spin');
 		if(gesture.animation) gesture.animationTime=Number(gesture.animation.currentTime)||0;
 		if(track.demo) return; // Silent illustrative recordings support native seek and jog only.
@@ -635,6 +672,8 @@ export function mountPlayer(root,config,options={}) {
 }
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
+
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.6';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
