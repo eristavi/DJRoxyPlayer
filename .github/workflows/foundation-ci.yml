@@ -169,7 +169,10 @@ jobs:
     name: Authorized RP-02 ZIP deployment to btcy.eu
     # One explicit owner-authorized promotion only; PRs and ordinary pushes
     # cannot receive the installer password or trigger a deployment.
-    if: github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RP-02: deploy approved v0.0.2 to btcy.eu')
+    if: >-
+      github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'RP-02: deploy approved v0.0.2 to btcy.eu')
     needs: [package, demo-preflight]
     runs-on: ubuntu-latest
     timeout-minutes: 10
