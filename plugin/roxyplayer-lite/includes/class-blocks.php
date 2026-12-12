@@ -59,6 +59,7 @@ final class Blocks {
 			'previewPath' => '/' . self::REST_NS . self::SINGLE_PATH,
 			'playlistPreviewPath' => '/' . self::REST_NS . self::PLAYLIST_PATH,
 			'playlistSearchPath' => '/' . self::REST_NS . self::SEARCH_PATH,
+			'playlistSearchMaxLength' => Playlist_Repository::MAX_SEARCH_LENGTH,
 			'manageUrl' => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=roxyplayer' ) : '',
 			'appearance' => Settings::resolve(),
 		);
@@ -187,9 +188,9 @@ final class Blocks {
 			return new \WP_Error( 'roxyplayer_preview_size', __( 'Preview request is too large.', 'roxyplayer-lite' ), array( 'status' => 413 ) );
 		}
 		$page = $request->get_param( 'page' );
-		$page = is_int( $page ) ? min( 1000000, max( 1, $page ) ) : 1;
+		$page = is_int( $page ) ? min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, $page ) ) : 1;
 		$search = $request->get_param( 'search' );
-		$search = is_string( $search ) ? mb_substr( sanitize_text_field( $search ), 0, 180 ) : '';
+		$search = is_string( $search ) ? mb_substr( sanitize_text_field( $search ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
 		$rows = ( new Playlist_Repository() )->list_page( $page, Playlist_Repository::PAGE_SIZE, $search );
 		if ( is_wp_error( $rows ) ) {
 			return new \WP_Error( 'roxyplayer_playlist_search', __( 'Could not load playlists.', 'roxyplayer-lite' ), array( 'status' => 500 ) );
@@ -199,7 +200,7 @@ final class Blocks {
 			$rows
 		);
 		return self::private_response(
-			array( 'items' => $items, 'page' => $page, 'hasMore' => $page < 1000000 && count( $items ) === Playlist_Repository::PAGE_SIZE )
+			array( 'items' => $items, 'page' => $page, 'hasMore' => $page < Playlist_Repository::MAX_PAGE_NUMBER && count( $items ) === Playlist_Repository::PAGE_SIZE )
 		);
 	}
 

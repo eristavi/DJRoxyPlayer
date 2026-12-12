@@ -18,6 +18,7 @@
 	let enginePromise;
 	let demoPromise;
 	let playlistDemoPromise;
+	const PLAYLIST_SEARCH_DEBOUNCE_MS = 250;
 
 	function loadEngine() {
 		if (!enginePromise) enginePromise = import(config.engineUrl).catch(error => { enginePromise = null; throw error; });
@@ -397,7 +398,7 @@
 		);
 		return h('div', { className: 'roxyplayer-block-playlist-picker', ref: containerRef },
 			h(TextControl, {
-				label: tr('Search playlists'), type: 'search', value: search, maxLength: 180, autoComplete: 'off',
+				label: tr('Search playlists'), type: 'search', value: search, maxLength: config.playlistSearchMaxLength, autoComplete: 'off',
 				placeholder: tr('Search existing playlists…'), onChange: value => { setSearch(value); setPage(1); },
 				__nextHasNoMarginBottom: true, __next40pxDefaultSize: true,
 			}),
@@ -499,7 +500,7 @@
 				}).catch(error => {
 					if (live && error?.name !== 'AbortError') setSearchResult({ key: searchKey, items: [], hasMore: false, error: tr('Could not load playlists. Return to this editor or try another search.') });
 				});
-			}, 250);
+			}, PLAYLIST_SEARCH_DEBOUNCE_MS);
 			return () => { live = false; clearTimeout(timer); controller.abort(); };
 		}, [searchKey]);
 

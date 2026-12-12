@@ -17,6 +17,8 @@ defined( 'ABSPATH' ) || exit;
 final class Playlist_Repository {
 
 	public const PAGE_SIZE = 25;
+	public const MAX_PAGE_NUMBER = 1000000;
+	public const MAX_SEARCH_LENGTH = 180;
 	public const TRACK_BATCH_SIZE = 100;
 	private const MAX_PAGE_SIZE = 100;
 
@@ -54,7 +56,7 @@ final class Playlist_Repository {
 
 		$tables   = Schema::tables();
 		$per_page = min( self::MAX_PAGE_SIZE, max( 1, $per_page ) );
-		$offset   = ( min( 1000000, max( 1, $page ) ) - 1 ) * $per_page;
+		$offset   = ( min( self::MAX_PAGE_NUMBER, max( 1, $page ) ) - 1 ) * $per_page;
 		$search   = sanitize_text_field( $search );
 
 		if ( '' === $search ) {

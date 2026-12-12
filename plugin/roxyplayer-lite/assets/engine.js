@@ -307,6 +307,7 @@ class Player {
 		if (this.showCover && this.cover) {
 			if (label.getAttribute('src') !== this.cover) {
 				label.onerror = () => { label.hidden = true; };
+				label.onload = () => { label.hidden = !this.showCover || !this.cover; };
 				label.src = this.cover;
 			}
 			if (label.complete && label.naturalWidth === 0) label.hidden = true;
