@@ -1,26 +1,31 @@
-# RP-04 — Settings and inheritance (work in progress)
+# RP-04 — Settings and inheritance (0.0.4)
 
-Started from deployed RP-03 v0.0.3 (main 2d4b7c72be7c2451c72a6d3e46da177d520acff1).
+Started from deployed RP-03 v0.0.3 (main 2d4b7c72be7c2451c72a6d3e46da177d520acff1; deployment run 49028413519).
 
 ## Scope
 
-Decision 04 is the Playlist Player design approval, not engineering batch RP-04. The approved development sequence remains RP-04 Settings, RP-05 Single Player and RP-06 Playlist Player. This first RP-04 commit implements the prerequisite shared appearance contract; it does not register or deploy the Playlist Player block or claim that the Settings screen is complete.
-
-- Seven approved properties, with typed sparse overrides and explicit false retained.
-- Precedence is per property: validated block override, persisted global value, approved default.
-- Invalid values inherit rather than resetting other valid properties. Unknown extension keys remain in the stored option read contract but are not emitted in public player appearance.
-- PHP renderer and JavaScript preview helpers share the approved validation choices. Accent case is normalized for PHP and CSS respectively; colors are unchanged.
-- No database migrations, global option writes, public endpoints, media changes or new UI in this commit.
-- No approved HTML, logo, handover or engine design changes. The seven immutable design asset blobs and two original handover/approval blobs matched DESIGN-LOCK.md on the starting main tree.
+- Implement the approved Baseline 01 Design Studio as the actual WordPress Settings screen, within the native admin shell and the existing RoxyPlayer brand and navigation.
+- Three interactive Single, Playlist and independent window previews share the existing RP-03 engine and scoped player CSS. The real receiver is reused; the in-page window preview does not alter admin document theme metadata.
+- All seven approved appearance properties, live preview controls, explicit native Save Settings, draft-only Reset and persisted values. Reset affects appearance only; the separate data deletion opt-in is not reset or enabled implicitly.
+- Native local file input loads authorized recordings for the previews without uploading or creating any attachment or saved playlist. Silent demo WAVs are generated in browser memory with short durations and explicitly illustrative waveforms. The demo transport uses native audio; real user-selected audio uses existing metadata, waveform and scratch processing. Demo-only samples skip analysis and use silent jog seeking. The shorter sample durations and metadata-label fallback reflect the shared production engine; no demo music is shipped.
+- Sparse typed per-property overrides, with explicit false retained. Precedence is validated block override, persisted global value, approved default; invalid values inherit rather than resetting other properties. Unknown stored extension keys survive settings saves and are excluded from public player configuration. PHP and JS validate the same appearance choices.
+- The explicit uninstall option is stored in the existing dedicated option; off by default. Existing lifecycle and schema code remain unchanged.
+- No new public endpoint, global script or CSS, table/schema change, source media changes, additional menu destination or Gutenberg block. RP-05/06 use the shared settings resolver when their native block integration is introduced.
 
 ## Native APIs
 
-Existing WordPress Options API (https://developer.wordpress.org/reference/functions/get_option/) and existing Engine renderer are reused. Sparse validation is plugin-specific domain logic. The actual Settings form will use the native Settings API (https://developer.wordpress.org/plugins/settings/).
+- https://developer.wordpress.org/reference/functions/register_setting/ (native sanitization and Settings API, since 2.7).
+- https://developer.wordpress.org/reference/functions/settings_fields/ (native nonce and option group).
+- https://developer.wordpress.org/reference/functions/settings_errors/ and https://developer.wordpress.org/reference/functions/add_settings_error/ (native notices).
+- https://developer.wordpress.org/reference/functions/get_option/ (existing persistent option read).
+- https://developer.wordpress.org/reference/hooks/admin_enqueue_scripts/ (screen-specific enqueue).
+- https://developer.wordpress.org/reference/functions/wp_enqueue_script_module/ (6.5 API; admin support and 6.9 args; direct module imports of shared engine).
+- Existing shared native audio and pop-out APIs. No additional libraries or custom authentication.
 
-## Remaining work
+## Design and verification
 
-Implement the exact approved Settings Design Studio with real shared live previews, native Save/Reset flow and the opt-in uninstall data control; wire typed form persistence; complete RP-04 before RP-05 and RP-06. Do not copy playlist data into block attributes. Later blocks use the shared appearance resolution and the native dynamic rendering contracts in WORDPRESS-HANDOVER.md.
+All seven immutable design asset blobs and two original approval/handover blobs matched DESIGN-LOCK.md at the start of the batch. Production code is separate. The original source mockups, branding, database architecture and engine controls are unchanged. The native admin shell and generated silent demo recordings replace prototype-only shell/sample simulation.
 
-## Verification and release
+Under CI-WORKFLOW.md, no CI, lint, browser suite, preflight or automated acceptance gate was triggered. Functional and visual conformance, Settings persistence/reload, local file playback and real browser popup behavior still require manual demo review. No cross-browser, accessibility certification or stable-release readiness is claimed. The owner-authorized direct deployment operation uses the existing native WordPress installer with target 0.0.4 and prior version 0.0.3, retaining the package artifact. Only its actual native installation and activation response can establish deployment.
 
-Under CI-WORKFLOW.md, no CI or automated test suite was triggered. This is a draft implementation commit only: no version bump, merge, package, demo update, or claim of UI/functional verification. Continue in the same branch, then follow the owner's direct demo deployment policy for the complete batch.
+Next engineering batch: RP-05 — Single Player Gutenberg block. Decision 04 Playlist Player is RP-06 and remains pending.
