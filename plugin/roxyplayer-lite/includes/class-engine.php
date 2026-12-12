@@ -74,15 +74,15 @@ final class Engine {
 		self::enqueue();
 
 		$config = array(
-			'playlist'    => ! empty( $collection['playlist'] ),
-			'name'        => sanitize_text_field( $collection['name'] ?? '' ),
-			'tracks'      => array_values( $collection['tracks'] ?? array() ),
-			'appearance'  => array_replace( Settings::read(), $appearance ),
-			'popupUrl'    => self::popup_url(),
-			'shuffle'     => ! empty( $collection['shuffle'] ),
-			'showName'    => $collection['showName'] ?? true,
-			'showCover'   => $collection['showCover'] ?? true,
-			'cover'       => $collection['cover'] ?? '',
+			'playlist'   => ! empty( $collection['playlist'] ),
+			'name'       => sanitize_text_field( $collection['name'] ?? '' ),
+			'tracks'     => array_values( $collection['tracks'] ?? array() ),
+			'appearance' => array_replace( Settings::read(), $appearance ),
+			'popupUrl'   => self::popup_url(),
+			'shuffle'    => ! empty( $collection['shuffle'] ),
+			'showName'   => $collection['showName'] ?? true,
+			'showCover'  => $collection['showCover'] ?? true,
+			'cover'      => $collection['cover'] ?? '',
 		);
 		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 

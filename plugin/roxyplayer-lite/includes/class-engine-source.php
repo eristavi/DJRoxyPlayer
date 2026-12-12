@@ -33,7 +33,8 @@ final class Engine_Source {
 			return null;
 		}
 
-		$key = ( $preview ? 'preview-' : 'public-' ) . $id;
+		$preview = $preview && current_user_can( 'manage_options' );
+		$key     = ( $preview ? 'preview-' : 'public-' ) . $id;
 		if ( array_key_exists( $key, $this->attachments ) ) {
 			return $this->attachments[ $key ];
 		}
@@ -42,7 +43,7 @@ final class Engine_Source {
 		$parent = $post && $post->post_parent ? get_post( $post->post_parent ) : null;
 		$valid  = $post && 'attachment' === $post->post_type && 'trash' !== $post->post_status;
 
-		if ( $valid && $preview && current_user_can( 'manage_options' ) ) {
+		if ( $valid && $preview ) {
 			$valid = current_user_can( 'read_post', $id ) && ( ! $parent || current_user_can( 'read_post', $parent->ID ) );
 		} elseif ( $valid ) {
 			// Do not put protected attachment URLs or metadata into public cached HTML.
