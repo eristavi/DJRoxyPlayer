@@ -24,9 +24,9 @@
 .roxyplayer-settings .roxyplayer-studio-section-title { display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px }
 .roxyplayer-settings .roxyplayer-studio-section-title h2 { display:flex;align-items:center;gap:10px;font-size:15px;line-height:1.4;font-weight:700;letter-spacing:-.2px;margin:0;color:var(--roxyplayer-studio-ink) }
 .roxyplayer-settings .roxyplayer-studio-section-title h2 span { font-size:11px;color:#8b8e96;font-weight:650;font-variant-numeric:tabular-nums }
-.roxyplayer-settings .roxyplayer-studio-load { display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #dddfe3;border-radius:8px;padding:7px 10px;line-height:1.5;font-family:inherit;font-size:11px;font-weight:650;color:#40424a;cursor:pointer;white-space:nowrap;transition:.15s }
-.roxyplayer-settings .roxyplayer-studio-load:hover { border-color:#9a9da5;background:#fafafa }
-.roxyplayer-settings .roxyplayer-studio-load svg { width:13px;height:13px;flex:none }
+.roxyplayer-settings .roxyplayer-studio-open-window { display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #dddfe3;border-radius:8px;padding:7px 10px;line-height:1.5;font-family:inherit;font-size:11px;font-weight:650;color:#40424a;cursor:pointer;white-space:nowrap;transition:.15s }
+.roxyplayer-settings .roxyplayer-studio-open-window:hover { border-color:#9a9da5;background:#fafafa }
+.roxyplayer-settings .roxyplayer-studio-open-window svg { width:13px;height:13px;flex:none }
 .roxyplayer-settings .roxyplayer-studio-stage { background:#e8e9ec;border:1px solid #dfe1e5;border-radius:var(--roxyplayer-studio-radius);padding:24px;display:grid;place-items:center;gap:14px }
 .roxyplayer-settings .roxyplayer-studio-mode { display:flex;align-items:center;gap:3px;border:1px solid #d8dade;border-radius:9px;background:#dfe1e5;padding:3px }
 .roxyplayer-settings .roxyplayer-studio-mode button { background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 12px;color:#62656d;line-height:1.5;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer }
@@ -95,7 +95,7 @@
 .roxyplayer-settings .roxyplayer-studio-save { display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px }
 .roxyplayer-settings .roxyplayer-studio-save span { color:var(--roxyplayer-studio-sub);font-size:12px }
 .roxyplayer-settings .roxyplayer-studio-foot { padding:15px 0 20px;border-top:1px solid var(--roxyplayer-studio-line);font-size:11px;color:#777a82;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap }
-.roxyplayer-settings .roxyplayer-studio-load:focus-visible,.roxyplayer-settings .roxyplayer-studio-mode button:focus-visible,.roxyplayer-settings .roxyplayer-studio-reset:focus-visible,.roxyplayer-settings .roxyplayer-studio-swatch:focus-visible,.roxyplayer-settings .roxyplayer-studio-range:focus-visible,.roxyplayer-settings .roxyplayer-studio-switch:focus-visible { outline:2px solid #977019;outline-offset:3px }
+.roxyplayer-settings .roxyplayer-studio-open-window:focus-visible,.roxyplayer-settings .roxyplayer-studio-mode button:focus-visible,.roxyplayer-settings .roxyplayer-studio-reset:focus-visible,.roxyplayer-settings .roxyplayer-studio-swatch:focus-visible,.roxyplayer-settings .roxyplayer-studio-range:focus-visible,.roxyplayer-settings .roxyplayer-studio-switch:focus-visible { outline:2px solid #977019;outline-offset:3px }
 @media(max-width:1120px) {
 	.roxyplayer-settings .roxyplayer-studio-grid { grid-template-columns:minmax(0,1fr) 278px;gap:20px }
 	.roxyplayer-settings .roxyplayer-studio-intro { margin-top:30px }
@@ -119,14 +119,14 @@
 	.roxyplayer-settings .roxyplayer-studio-data { padding:15px }
 }
 @media(prefers-reduced-motion:reduce) {
-	.roxyplayer-settings .roxyplayer-studio-load,.roxyplayer-settings .roxyplayer-studio-switch,.roxyplayer-settings .roxyplayer-studio-switch::after { transition:none }
+	.roxyplayer-settings .roxyplayer-studio-open-window,.roxyplayer-settings .roxyplayer-studio-switch,.roxyplayer-settings .roxyplayer-studio-switch::after { transition:none }
 }
 
 /* Native admin gutters and small-screen control rhythm are shared in admin.css. */
 @media(max-width:782px) {
 	.roxyplayer-settings .roxyplayer-studio-intro { margin-block:20px 18px; }
 	.roxyplayer-settings .roxyplayer-studio-example { margin-bottom:18px; }
-	.roxyplayer-settings .roxyplayer-studio-load { min-height:36px; }
+	.roxyplayer-settings .roxyplayer-studio-open-window { min-height:36px; }
 	.roxyplayer-settings .roxyplayer-studio-section-title { gap:8px; }
 	.roxyplayer-settings .roxyplayer-studio-mode button { min-height:34px; }
 	.roxyplayer-settings .roxyplayer-studio-data label { align-items:flex-start; }

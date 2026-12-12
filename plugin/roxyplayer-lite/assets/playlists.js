@@ -322,14 +322,20 @@
 			title: kind === 'audio' ? tr('Add audio to playlist') : tr('Select artwork'),
 			library: { type: kind },
 			button: { text: kind === 'audio' ? tr('Add to Playlist') : tr('Select artwork') },
-			multiple: kind === 'audio',
+			// Native additive selection keeps previous audio choices on ordinary clicks/taps.
+			// Images remain single-select (cover and per-track artwork).
+			multiple: kind === 'audio' ? 'add' : false,
 		});
 		const frame = mediaFrame;
 		// The core Library state defaults to Upload Files for a new user.
 		// Set our frame's content locally without persisting a global user setting.
 		frame.state('library').set({ content: 'browse', contentUserSetting: false });
 		frame.on('open', () => frame.content.mode('browse'));
-		frame.on('select', () => callback(frame.state().get('selection').toJSON()));
+		frame.on('select', () => {
+			const selected = frame.state().get('selection').toJSON();
+			if (kind === 'audio') callback(selected);
+			else if (selected.length === 1) callback(selected);
+		});
 		if (restore) {
 			frame.on('open', () => {
 				const toolbar = frame.toolbar.get();
@@ -350,7 +356,8 @@
 		let added = 0;
 		for (const attachment of selected) {
 			if (tracks.length >= config.limit) break;
-			if (known.has(Number(attachment.id)) || attachment.type !== 'audio') continue;
+			const attachmentId = Number(attachment?.id);
+			if (!Number.isSafeInteger(attachmentId) || attachmentId < 1 || known.has(attachmentId) || attachment.type !== 'audio') continue;
 			const meta = attachment.meta || {};
 			// WordPress's native audio media response exposes length_formatted
 			// as fileLength. Do not treat false/null as a measured duration.
@@ -361,7 +368,7 @@
 				: (typeof supplied === 'number' || (typeof supplied === 'string' && supplied.trim() !== '') ? Number(supplied) : NaN);
 			const cover = [attachment.thumb?.src, attachment.image?.src].find((src) => src && src !== attachment.icon) || '';
 			const media = {
-				id: Number(attachment.id),
+				id: attachmentId,
 				title: meta.title || '',
 				artist: meta.artist || '',
 				filename: attachment.filename || '',
