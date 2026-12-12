@@ -111,8 +111,9 @@ export function paintCover(el,t) {
 		return;
 	}
 	if (!img) {
-		img = document.createElement('img');
+		img = el.ownerDocument.createElement('img');
 		img.className = 'roxyplayer-cover-image';
+		if(el.classList.contains('roxyplayer-mini-cover'))img.loading='lazy';
 		img.alt = '';
 		img.draggable = false;
 		img.decoding = 'async';
@@ -175,7 +176,9 @@ export function paintAppearance(root, deck, a, media, popup) {
 	const effective = a.theme === 'auto' ? (media.matches ? 'dark' : 'light') : a.theme;
 	for (const [k,v] of Object.entries(palettes[effective])) root.style.setProperty('--roxyplayer-'+k,v);
 	root.style.setProperty('--roxyplayer-accent',a.accent);
-	root.style.setProperty('--roxyplayer-accent-ink',(luminance(rgb(a.accent))+.05)/.05>=4.5?'#000000':'#ffffff');
+	const ink=luminance(rgb(a.accent))>=Math.sqrt(.0525)-.05?'#000000':'#ffffff';
+	root.style.setProperty('--roxyplayer-accent-ink',ink);
+	root.style.setProperty('--roxyplayer-accent-hover',ink==='#000000'?'brightness(1.05)':'brightness(.91)');
 	root.style.setProperty('--roxyplayer-wave-fill',adaptWave(a.accent,effective==='light'));
 	root.style.setProperty('--roxyplayer-wave-height',a.waveHeight+'px');
 	root.style.setProperty('--roxyplayer-radius',a.cornerRadius+'px');
@@ -184,8 +187,8 @@ export function paintAppearance(root, deck, a, media, popup) {
 	deck.classList.toggle('roxyplayer-show-brand',a.showBranding);
 	if (popup) {
 		root.style.colorScheme=effective;
-		const theme = document.querySelector('meta[name="theme-color"]');
-		const scheme = document.querySelector('meta[name="color-scheme"]');
+		const theme = root.ownerDocument.querySelector('meta[name="theme-color"]');
+		const scheme = root.ownerDocument.querySelector('meta[name="color-scheme"]');
 		if (theme) theme.content=palettes[effective]['player-bg'];
 		if (scheme) scheme.content=effective;
 	}

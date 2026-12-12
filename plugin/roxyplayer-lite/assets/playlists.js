@@ -101,6 +101,21 @@
 	let urlResult = null;
 	let probeController = null;
 	const coverController = new AbortController();
+	const coverBudget = 16 * 1024 * 1024;
+	const ownedCovers = new Map();
+	let coverBytes = 0;
+	let coverObserver = null;
+	let metadataModule;
+	const loadMetadata = () => metadataModule ||= import(config.metadataUrl).catch(error => { metadataModule = null; throw error; });
+	const allocateCover = blob => {
+		if (!blob || coverBytes + blob.size > coverBudget) return '';
+		const url = URL.createObjectURL(blob);
+		ownedCovers.set(url,blob.size);coverBytes += blob.size;return url;
+	};
+	const releaseCover = url => {
+		if (!ownedCovers.has(url)) return;
+		coverBytes -= ownedCovers.get(url);ownedCovers.delete(url);URL.revokeObjectURL(url);
+	};
 	let dragIndex = null;
 
 	// Dispose our own frame and its native modal container, not the global
@@ -129,13 +144,15 @@
 		event.returnValue = '';
 	};
 	window.addEventListener('beforeunload', protectDraft);
-	window.addEventListener('pagehide', () => {
+	window.addEventListener('pagehide', event => {
+		if(event.persisted)return;
 		probeController?.abort();
 		coverController.abort();
-		for (const track of tracks) if (track.embeddedCover) URL.revokeObjectURL(track.embeddedCover);
+		for (const url of [...ownedCovers.keys()]) releaseCover(url);
+		coverObserver?.disconnect();
 		releaseMediaFrame();
 		window.removeEventListener('beforeunload', protectDraft);
-	}, { once: true });
+	});
 
 	const time = (seconds) => {
 		const total = Math.round(Number(seconds) || 0);
@@ -282,6 +299,7 @@
 			fragment.append(row);
 		});
 		list.replaceChildren(fragment);
+		if(coverObserver){coverObserver.disconnect();Array.from(list.children).forEach(row=>coverObserver.observe(row));}
 		updateSummary();
 	};
 	const move = (from, to, focusAction) => {
@@ -366,7 +384,9 @@
 	// Use a detached native audio element. Metadata-only requests are not full
 	// downloads controlled by our script; abort promptly on timeout or close.
 	const validUrl = (value) => {
-		const url = new URL(value.trim());
+		const trimmed=value.trim();
+		if(trimmed.length>4096||/[\x00-\x20\\]/.test(trimmed))throw new Error(tr('Enter a direct HTTP(S) audio URL.'));
+		const url = new URL(trimmed);
 		if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(tr('Enter a direct HTTP(S) audio URL.'));
 		return url.href;
 	};
@@ -395,78 +415,27 @@
 		audio.src = url;
 	});
 
-	// Strictly bounded ID3 prefix inspection. Never read a full response when
-	// the origin ignores Range; metadata is optional when CORS is restricted.
-	const readPrefix = async (url, signal) => {
-		const limit = 262144;
-		const response = await fetch(url, { headers: { Range: 'bytes=0-' + (limit - 1) }, signal, credentials: 'omit', redirect: 'error' });
-		if (response.status !== 206 || !response.body) {
-			await response.body?.cancel();
-			return null;
-		}
-		const reader = response.body.getReader();
-		const chunks = [];
-		let size = 0;
+	// Reuse the production parser and its network/size/timeout guards.
+	const readTags = async (url,signal) => {
 		try {
-			while (size < limit) {
-				const { value, done } = await reader.read();
-				if (done) break;
-				const part = value.subarray(0, limit - size);
-				chunks.push(part);
-				size += part.length;
-			}
-		} finally { await reader.cancel().catch(() => {}); }
-		const bytes = new Uint8Array(size);
-		let offset = 0;
-		for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-		return bytes;
+			const module=await loadMetadata();
+			if(signal.aborted||!module.canProbeUrl(url))return {};
+			const tags=await module.readRemoteMetadata(url,signal);
+			if(signal.aborted)return {};
+			return { title:tags.metadataTitle,artist:tags.metadataArtist,cover:allocateCover(tags.coverBlob) };
+		} catch { return {}; }
 	};
-	const id3Text = (bytes) => {
-		if (bytes.length < 2) return '';
+	const safeDuration = async (url,signal) => {
 		try {
-			return new TextDecoder(['windows-1252', 'utf-16', 'utf-16be', 'utf-8'][bytes[0]] || 'utf-8')
-				.decode(bytes.subarray(1)).replace(/\0/g, '').trim().slice(0, 512);
-		} catch { return ''; }
+			const module=await loadMetadata();
+			return !signal.aborted&&module.canProbeUrl(url)?await probeDuration(url,signal):null;
+		} catch {return null;}
 	};
-	const readId3 = (bytes) => {
-		const result = {};
-		if (!bytes || bytes.length < 10 || String.fromCharCode(...bytes.subarray(0, 3)) !== 'ID3') return result;
-		const version = bytes[3];
-		if (![3, 4].includes(version) || (bytes[5] & 0xC0)) return result;
-		const sync = (offset) => (bytes[offset] << 21) | (bytes[offset + 1] << 14) | (bytes[offset + 2] << 7) | bytes[offset + 3];
-		const end = Math.min(bytes.length, 10 + sync(6));
-		const view = new DataView(bytes.buffer);
-		for (let offset = 10; offset + 10 <= end;) {
-			const id = String.fromCharCode(...bytes.subarray(offset, offset + 4));
-			const length = version === 4 ? sync(offset + 4) : view.getUint32(offset + 4);
-			if (!/^[A-Z0-9]{4}$/.test(id) || length <= 0 || offset + 10 + length > end) break;
-			const frame = bytes.subarray(offset + 10, offset + 10 + length);
-			if (bytes[offset + 9] === 0) {
-				if (id === 'TIT2') result.title = id3Text(frame);
-				if (id === 'TPE1') result.artist = id3Text(frame);
-				// APIC: accept bounded JPEG/PNG only; no SVG or external pointers.
-				if (id === 'APIC' && !result.cover && frame[0] <= 3) {
-					const mimeEnd = frame.indexOf(0, 1);
-					if (mimeEnd > 0 && mimeEnd + 2 < frame.length) {
-						const mime = new TextDecoder().decode(frame.subarray(1, mimeEnd));
-						const wide = frame[0] === 1 || frame[0] === 2;
-						let start = mimeEnd + 2;
-						while (start < frame.length && (wide ? frame[start] !== 0 || frame[start + 1] !== 0 : frame[start] !== 0)) start += wide ? 2 : 1;
-						start += wide ? 2 : 1;
-						if (['image/jpeg', 'image/png'].includes(mime) && start < frame.length) {
-							result.cover = URL.createObjectURL(new Blob([frame.subarray(start)], { type: mime }));
-						}
-					}
-				}
-			}
-			offset += 10 + length;
-		}
-		return result;
-	};
+
 	const discardProbe = () => {
 		probeController?.abort();
 		probeController = null;
-		if (urlResult?.cover) URL.revokeObjectURL(urlResult.cover);
+		if (urlResult?.cover) releaseCover(urlResult.cover);
 		urlResult = null;
 	};
 	const testUrl = async () => {
@@ -479,12 +448,12 @@
 		const timeout = setTimeout(() => controller.abort(), 9000);
 		urlStatus.textContent = tr('Checking audio metadata…');
 		const [duration, tags] = await Promise.all([
-			probeDuration(url, controller.signal),
-			readPrefix(url, controller.signal).then(readId3).catch(() => ({})),
+			safeDuration(url, controller.signal),
+			readTags(url, controller.signal),
 		]);
 		clearTimeout(timeout);
 		if (probeController !== controller) {
-			if (tags.cover) URL.revokeObjectURL(tags.cover);
+			if (tags.cover) releaseCover(tags.cover);
 			return;
 		}
 		urlResult = { url, duration, ...tags };
@@ -533,7 +502,7 @@
 			unverified: tested ? tested.duration === null : !same || old.unverified,
 			embeddedCover: tested?.cover || (same ? old.embeddedCover : ''),
 		};
-		if (old?.embeddedCover && old.embeddedCover !== track.embeddedCover) URL.revokeObjectURL(old.embeddedCover);
+		if (old?.embeddedCover && old.embeddedCover !== track.embeddedCover) releaseCover(old.embeddedCover);
 		if (tested) delete tested.cover;
 		if (editingUrl === null) tracks.push(track);
 		else tracks[editingUrl] = track;
@@ -564,7 +533,7 @@
 			case 'up': move(index, index - 1, 'up'); break;
 			case 'down': move(index, index + 1, 'down'); break;
 			case 'remove':
-				if (track.embeddedCover) URL.revokeObjectURL(track.embeddedCover);
+				if (track.embeddedCover) releaseCover(track.embeddedCover);
 				tracks.splice(index, 1); setDirty(); renderTracks();
 				break;
 		}
@@ -637,10 +606,11 @@
 	// Re-opened URL entries keep persisted text and duration. Read their embedded
 	// label only when visible, with at most two concurrent bounded requests.
 	const coverQueue = [];
+	const attemptedCovers = new WeakSet();
 	let coverReads = 0;
 	const nextCover = () => {
 		if (coverController.signal.aborted) return;
-		while (coverReads < 2 && coverQueue.length) {
+		while (coverReads < 2 && coverQueue.length && coverBytes < coverBudget) {
 			const track = coverQueue.shift();
 			if (!tracks.includes(track) || track.art || track.embeddedCover) continue;
 			coverReads++;
@@ -648,9 +618,9 @@
 			const abort = () => controller.abort();
 			coverController.signal.addEventListener('abort', abort, { once: true });
 			const timer = setTimeout(abort, 5000);
-			readPrefix(track.external_url, controller.signal).then(readId3).then((tags) => {
+			readTags(track.external_url, controller.signal).then((tags) => {
 				if (!tags.cover) return;
-				if (coverController.signal.aborted || !tracks.includes(track) || track.art || track.embeddedCover) { URL.revokeObjectURL(tags.cover); return; }
+				if (coverController.signal.aborted || !tracks.includes(track) || track.art || track.embeddedCover) { releaseCover(tags.cover); return; }
 				track.embeddedCover = tags.cover;
 				const index = tracks.indexOf(track);
 				find('.roxyplayer-artwork', list.children[index])?.replaceWith(artwork(track));
@@ -658,15 +628,16 @@
 		}
 	};
 	if ('IntersectionObserver' in window) {
-		const observer = new IntersectionObserver((entries) => {
+		coverObserver = new IntersectionObserver((entries) => {
 			for (const entry of entries) if (entry.isIntersecting) {
-				observer.unobserve(entry.target);
+				coverObserver.unobserve(entry.target);
 				const track = tracks[Number(entry.target.dataset.roxyplayerIndex)];
-				if (track?.source_type === 'url' && !track.art) coverQueue.push(track);
+				if (track?.source_type === 'url' && !track.art && !track.embeddedCover && !attemptedCovers.has(track)) {
+					attemptedCovers.add(track);coverQueue.push(track);
+				}
 			}
 			nextCover();
 		});
-		Array.from(list.children).forEach((row) => observer.observe(row));
-		window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+		Array.from(list.children).forEach((row) => coverObserver.observe(row));
 	}
 })();

@@ -161,10 +161,15 @@ class Player {
 				for (const entry of entries) {
 					if (entry.target === this.el) {
 						this.visible = entry.isIntersecting;
-						if (this.visible) this.prepare();
+						if (this.visible) {
+							this.audio.preload='metadata';
+							if(this.audio.readyState===0&&this.audio.paused&&this.audio.networkState!==2&&this.track?.url)this.audio.load();
+							this.prepare();
+						}
 					} else if (entry.isIntersecting) {
 						const track = this.tracks[Number(entry.target.dataset.roxyplayerIndex)];
 						if (track) this.readMetadata(track);
+						this.observer?.unobserve(entry.target);
 					}
 				}
 			}, { rootMargin: '80px' });
@@ -234,7 +239,7 @@ class Player {
 			this.on(this.vinyl,name,event=>{ if(this.scratch?.pointer===event.pointerId) this.finishScratch(true); });
 		}
 		this.on(this.vinyl,'keydown',event=>{
-			if(event.key===' ') { event.preventDefault(); this.toggle(); }
+			if(event.key===' '||event.key==='Enter') { event.preventDefault(); this.toggle(); }
 			else if(['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Home','End'].includes(event.key)) {
 				event.preventDefault();
 				const step=event.shiftKey?5:.25;
@@ -379,7 +384,6 @@ class Player {
 	renderTrack() {
 		const t=this.track;
 		this.cancelAnalysis();
-		if(t.metadataChecked&&!t.embeddedUrl&&!t.embeddedArtwork)t.metadataChecked=false;
 		this.title.textContent=t.title;
 		this.artist.textContent=t.artist;
 		this.updateWindowCaption();
@@ -389,6 +393,7 @@ class Player {
 		this.setMessage(t.url?'':'This audio source is unavailable.');
 		this.playButton.disabled=!t.url;
 		this.audio.pause();
+		this.audio.preload=this.visible||this.popup?'metadata':'none';
 		if(t.url) this.audio.src=t.url;
 		else this.audio.removeAttribute('src');
 		this.audio.load();
@@ -411,9 +416,12 @@ class Player {
 		const elapsed=fmt(pos),total=fmt(dur),description=elapsed+' of '+total;
 		if(this.elapsed.textContent!==elapsed) this.elapsed.textContent=elapsed;
 		if(this.total.textContent!==total) this.total.textContent=total;
-		this.vinyl.setAttribute('aria-valuenow',String(Math.round(pct*100)));
+		const percent=String(Math.round(pct*100));
+		if(this.vinyl.getAttribute('aria-valuenow')!==percent)this.vinyl.setAttribute('aria-valuenow',percent);
+		this.vinyl.setAttribute('aria-disabled',String(!Number.isFinite(dur)||!this.track.url));
 		if(this.vinyl.getAttribute('aria-valuetext')!==description) this.vinyl.setAttribute('aria-valuetext',description);
-		this.seekInput.value=Math.round(pct*1000);
+		const seekValue=String(Math.round(pct*1000));
+		if(this.seekInput.value!==seekValue)this.seekInput.value=seekValue;
 		this.seekInput.disabled=!Number.isFinite(dur)||!this.track.url;
 		if(this.seekInput.getAttribute('aria-valuetext')!==description) this.seekInput.setAttribute('aria-valuetext',description);
 		this.progressClip?.setAttribute('width',String(pct*720));
@@ -555,6 +563,7 @@ class Player {
 				const entry=this.coverCache.get(victim);
 				URL.revokeObjectURL(victim.embeddedUrl);
 				victim.embeddedUrl='';
+				victim.metadataChecked=false;
 				this.coverBytes-=entry;
 				this.coverCache.delete(victim);
 				this.updateRow(this.tracks.indexOf(victim));
@@ -616,7 +625,7 @@ class Player {
 		}).catch(()=>null).then(buffer=>{
 			if(!controller.signal.aborted&&!this.disposed&&this.track===track&&!track.peaks) {
 				this.status.textContent='Progress only';
-				this.setMessage('Waveform unavailable for this file. Playback is still supported.');
+				if(!this.message?.textContent)this.setMessage('Waveform unavailable for this file. Playback is still supported.');
 			}
 			return buffer;
 		});
@@ -898,7 +907,11 @@ function bootstrap() {
 bootstrap();
 window.addEventListener('pagehide',event=>{
 	// A navigation never sends a pause command to the independent window.
-	if(event.persisted) {players.forEach(player=>player.pause());return;}
+	if(event.persisted) {
+		sender?.cancel(false);
+		players.forEach(player=>player.pause());
+		return;
+	}
 	sender?.dispose();
 	receiver?.dispose();
 	for(const player of [...players])player.dispose();

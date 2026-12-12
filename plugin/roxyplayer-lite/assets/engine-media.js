@@ -127,8 +127,11 @@ export function safeUrl(value) {
 }
 
 /** Refuse obvious private-network literals for cross-origin optional probes. */
-function probeAllowed(value) {
-	const url = new URL(value);
+export function canProbeUrl(value) {
+	const normalized=safeUrl(value);
+	if(!normalized)return false;
+	const url = new URL(normalized);
+	if(location.protocol==='https:'&&url.protocol!=='https:')return false;
 	if (url.origin === location.origin) return true;
 	const host = url.hostname.toLowerCase().replace(/\.$/, '');
 	if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return false;
@@ -166,7 +169,7 @@ async function boundedBody(response, limit) {
 }
 
 async function request(url, signal, range = null) {
-	if (!safeUrl(url) || !probeAllowed(url)) throw new Error('Optional audio probe refused');
+	if (!canProbeUrl(url)) throw new Error('Optional audio probe refused');
 	const same = new URL(url).origin === location.origin;
 	return fetch(url, {
 		signal, mode: 'cors', credentials: same ? 'same-origin' : 'omit',
