@@ -24,7 +24,7 @@ final class Admin_Menu {
 		$playlists = __( 'Playlists', 'roxyplayer-lite' );
 		$settings  = __( 'Settings', 'roxyplayer-lite' );
 
-		add_menu_page(
+		$hook = add_menu_page(
 			$playlists,
 			'RoxyPlayer',
 			'manage_options',
@@ -33,17 +33,19 @@ final class Admin_Menu {
 			plugins_url( 'assets/brand.svg', $plugin_file )
 		);
 
+		Playlist_Admin::assets( $hook, $plugin_file );
+
 		add_submenu_page( 'roxyplayer', $playlists, $playlists, 'manage_options', 'roxyplayer', array( self::class, 'playlists' ) );
 		add_submenu_page( 'roxyplayer', $settings, $settings, 'manage_options', 'roxyplayer-settings', array( self::class, 'settings' ) );
 	}
 
 	/**
-	 * Development-only landing screen; actual manager is RP-02.
+	 * Render the approved Playlist Manager.
 	 *
 	 * @return void
 	 */
 	public static function playlists(): void {
-		self::foundation_screen( __( 'Playlists', 'roxyplayer-lite' ) );
+		Playlist_Admin::render();
 	}
 
 	/**
@@ -68,7 +70,7 @@ final class Admin_Menu {
 
 		echo '<div class="wrap"><h1>' . esc_html( $title ) . '</h1>';
 		wp_admin_notice(
-			esc_html__( 'Development foundation (0.0.1). This screen is not yet implemented.', 'roxyplayer-lite' ),
+			esc_html__( 'Development build. The approved Settings Design Studio is not yet implemented.', 'roxyplayer-lite' ),
 			array( 'type' => 'info' )
 		);
 		echo '</div>';
