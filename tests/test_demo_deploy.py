@@ -1,9 +1,11 @@
 """Offline contracts for the one-batch native demo installer."""
+import hashlib
 import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "demo_deploy", Path(__file__).resolve().parents[1] / "tools" / "demo-deploy.py")
@@ -51,6 +53,34 @@ class InstallerContract(unittest.TestCase):
                 archive.writestr(deploy.PLUGIN, "<?php\n * Version: 0.0.1\n")
             with self.assertRaises(deploy.Stop):
                 deploy.checked_zip(p, "0.0.1", "0" * 64)
+
+
+    def test_receiver_verifies_all_assets_without_mutation(self):
+        names = deploy.ENGINE_ASSETS + ["brand.svg"]
+        raw = {name: name.encode() for name in names}
+        digests = {name: hashlib.sha256(data).hexdigest() for name, data in raw.items()}
+        shell = (f'<html><head><link id="roxyplayer-engine-css" href="{deploy.ASSET_PATH}engine.css?ver={deploy.TARGET}"></head>'
+                 f'<body data-roxyplayer-window><div data-roxyplayer-deck></div><button data-roxyplayer-load></button><input data-roxyplayer-files>'
+                 f'<script type="module" src="{deploy.ASSET_PATH}engine.js?ver={deploy.TARGET}"></script></body></html>').encode()
+        requested = []
+
+        def response(client, target, data=None, **kwargs):
+            self.assertIsNone(data)
+            requested.append(target)
+            if target == "/?roxyplayer_window=1":
+                return shell
+            return raw[target.split("/")[-1].split("?")[0]]
+
+        with patch.object(deploy.Client, "request", response):
+            deploy.Client().verify_engine(digests)
+            self.assertEqual(len(requested), len(names) + 1)
+            raw["engine-media.js"] = b"wrong bytes"
+            with self.assertRaises(deploy.Stop):
+                deploy.Client().verify_engine(digests)
+            raw["engine-media.js"] = b"engine-media.js"
+            shell += b'<script src="/unrelated.js"></script>'
+            with self.assertRaises(deploy.Stop):
+                deploy.Client().verify_engine(digests)
 
 
 if __name__ == "__main__":

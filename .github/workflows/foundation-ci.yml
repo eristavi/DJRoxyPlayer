@@ -211,13 +211,13 @@ jobs:
           retention-days: 30
 
   demo-deploy:
-    name: Authorized RP-02 ZIP deployment to btcy.eu
+    name: Authorized RP-03 ZIP deployment to btcy.eu
     # One explicit owner-authorized promotion only; PRs and ordinary pushes
     # cannot receive the installer password or trigger a deployment.
     if: >-
       github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'RP-02: deploy approved v0.0.2 to btcy.eu')
+      startsWith(github.event.head_commit.message, 'RP-03: deploy approved v0.0.3 to btcy.eu')
     needs: promotion
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -237,8 +237,8 @@ jobs:
           path: verified-dist
       - uses: actions/download-artifact@v4
         with:
-          name: roxyplayer-lite-foundation
-          run-id: 49017191636
+          name: roxyplayer-lite
+          run-id: 49021135082
           github-token: ${{ github.token }}
           path: recovery-dist
       - name: Confirm exact tested build and verified prior package
@@ -246,8 +246,8 @@ jobs:
           set -euo pipefail
           python3 tools/check-design.py
           python3 tools/build-package.py
-          cmp dist/roxyplayer-lite-0.0.2.zip verified-dist/roxyplayer-lite-0.0.2.zip
-          echo '2f1dfe738340fa4d697dbe5ff2f2090ad51658bdaa5b5ce7a17d7ad5eece7e7b  recovery-dist/roxyplayer-lite-0.0.1.zip' | sha256sum --check
+          cmp dist/roxyplayer-lite-0.0.3.zip verified-dist/roxyplayer-lite-0.0.3.zip
+          echo '7367b168a0484ca4686fab330df5231be6a480bcbf1784f9053440170832f8bd  recovery-dist/roxyplayer-lite-0.0.2.zip' | sha256sum --check
       - name: Verify native REST authentication without changing the website
         env:
           WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
@@ -261,4 +261,4 @@ jobs:
           WP_USERNAME: ${{ secrets.WP_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
-        run: python3 tools/demo-deploy.py --target verified-dist/roxyplayer-lite-0.0.2.zip --recovery recovery-dist/roxyplayer-lite-0.0.1.zip
+        run: python3 tools/demo-deploy.py --target verified-dist/roxyplayer-lite-0.0.3.zip --recovery recovery-dist/roxyplayer-lite-0.0.2.zip
