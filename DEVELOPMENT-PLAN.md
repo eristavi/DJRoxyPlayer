@@ -21,9 +21,11 @@ The batch identifiers and boundaries below are a proposed engineering sequence, 
 
 ## Batch execution contract
 
+**Mandatory WordPress-native standard:** Follow [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) in every batch. Prefer official public core APIs and supported native inheritance, verify minimum-version compatibility, and preserve the design lock. Any conflict with an approved decision requires explicit prior owner approval.
+
 **Mandatory design lock:** Read [DESIGN-LOCK.md](DESIGN-LOCK.md) before every batch. Approved visual, behavioral and architectural decisions are frozen; reference integrity and design conformance are mandatory merge and deployment gates. Any deviation requires explicit prior owner approval.
 
-RP-01 must implement the automated immutable-reference integrity gate. Every batch must include the applicable design-conformance evidence described in the lock, including visual and interaction regression checks for affected production UI. No merge or deployment with an unresolved design deviation.
+RP-01 must establish the WordPress-native API review checklist and coding-standard/compatibility CI foundation described in the native standard. RP-01 must implement the automated immutable-reference integrity gate. Every batch must include the applicable design-conformance evidence described in the lock, including visual and interaction regression checks for affected production UI. No merge or deployment with an unresolved design deviation.
 
 1. Read the current specification, exact reference and previous batch results. Create a focused working branch from current main. Preserve source reference hashes.
 2. Implement only that batch's scope; avoid unrelated refactors and changes to other projects. Add unit/integration and browser regressions for the changed behavior.

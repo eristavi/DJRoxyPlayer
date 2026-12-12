@@ -23,6 +23,8 @@ The approved architecture and scope are specified in [WORDPRESS-HANDOVER.md](WOR
 
 ## What is locked
 
+The companion [WordPress-native engineering standard](WORDPRESS-NATIVE-STANDARD.md) is mandatory throughout development. Native integration and inheritance must not alter approved player-specific defaults, workflow, appearance or architecture; any incompatibility follows the change-control process below.
+
 - Visual identity, official logo, layout, proportions, spacing, typography, colors, theme behavior, controls, icons, vinyl and artwork presentation, responsive layout and states defined by the approved mockups.
 - Player interaction, waveform, scratch, audio transport, playlist navigation and independent pop-out behavior defined by the original baseline and approved integration.
 - WordPress admin navigation, Playlists overview/editor, native Media Library workflow, direct URL sourcing, inline metadata/artwork editing, centralized playlist management, approved Design Studio as Settings.

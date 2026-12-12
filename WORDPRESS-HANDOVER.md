@@ -8,6 +8,8 @@
 
 ## 1. Authority and scope
 
+**Mandatory WordPress-native standard:** Follow [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) in every batch. Prefer official public core APIs and supported native inheritance, verify minimum-version compatibility, and preserve the design lock. Any conflict with an approved decision requires explicit prior owner approval.
+
 **Mandatory design lock:** Read [DESIGN-LOCK.md](DESIGN-LOCK.md) before every batch. Approved visual, behavioral and architectural decisions are frozen; reference integrity and design conformance are mandatory merge and deployment gates. Any deviation requires explicit prior owner approval.
 
 This is the consolidated WordPress integration specification derived from the approved design discussion, the original player technical handover and the final interactive HTML references. The original [HANDOVER.md](HANDOVER.md) and [roxy-player-base.html](roxy-player-base.html) remain immutable Baseline 01 references. [GUTENBERG-DESIGN.md](GUTENBERG-DESIGN.md) records the approved Gutenberg designs. This handover adds the WordPress integration, not a replacement player design.
