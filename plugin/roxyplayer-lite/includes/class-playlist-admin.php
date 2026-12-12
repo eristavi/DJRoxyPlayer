@@ -55,6 +55,9 @@ final class Playlist_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'roxyplayer-lite' ) ), 403 );
 		}
+		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+			wp_send_json_error( array( 'message' => __( 'A POST request is required.', 'roxyplayer-lite' ) ), 405 );
+		}
 		check_ajax_referer( 'roxyplayer_playlist_mutation', 'nonce' );
 
 		if ( Schema::VERSION !== (int) get_option( Schema::OPTION, 0 ) ) {
@@ -72,7 +75,10 @@ final class Playlist_Admin {
 			wp_send_json_error( array( 'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ) ), 400 );
 		}
 
-		$id     = absint( $data['id'] ?? 0 );
+		$id     = Playlist_Writer::id( $data['id'] ?? 0 );
+		if ( null === $id || ( 'save' !== ( $data['operation'] ?? '' ) && 0 === $id ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid playlist ID.', 'roxyplayer-lite' ) ), 400 );
+		}
 		$writer = new Playlist_Writer();
 		$result = match ( $data['operation'] ?? '' ) {
 			'save'      => $writer->save( $id, $data ),
@@ -97,15 +103,16 @@ final class Playlist_Admin {
 		if ( ! $id ) {
 			return null;
 		}
-		$post = get_post( $id );
-		if ( ! $post || 'attachment' !== $post->post_type || 'trash' === $post->post_status || ! current_user_can( 'read_post', $id ) ) {
+		$post = Engine_Source::readable_attachment( $id, true );
+		if ( ! $post ) {
 			return null;
 		}
 
 		$metadata = wp_get_attachment_metadata( $id );
 		$metadata = is_array( $metadata ) ? $metadata : array();
 		$url      = wp_get_attachment_url( $id );
-		$cover    = wp_attachment_is_image( $id ) ? wp_get_attachment_image_url( $id, 'thumbnail' ) : wp_get_attachment_image_url( get_post_thumbnail_id( $id ), 'thumbnail' );
+		$cover_id = wp_attachment_is_image( $id ) ? $id : (int) get_post_thumbnail_id( $id );
+		$cover    = ( new Engine_Source() )->image( $cover_id, true, 'thumbnail' );
 
 		return array(
 			'id'       => $id,
@@ -222,11 +229,15 @@ final class Playlist_Admin {
 
 		// Read-only navigation parameters. Mutations use a separate nonce-protected handler.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
-		$mode   = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
-		$id     = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
-		$page   = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-		$saved  = 'edit' === $mode && $id && isset( $_GET['saved'] ) && 1 === absint( $_GET['saved'] );
+		$mode   = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
+		$id     = Playlist_Writer::id( $_GET['id'] ?? 0 ) ?? 0;
+		if ( 'edit' === $mode && ! $id ) {
+			wp_admin_notice( esc_html__( 'Invalid playlist ID.', 'roxyplayer-lite' ), array( 'type' => 'error' ) );
+			return;
+		}
+		$search = isset( $_GET['s'] ) && is_string( $_GET['s'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_GET['s'] ) ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
+		$page   = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $_GET['paged'] ?? 1 ) ?? 1 ) );
+		$saved  = 'edit' === $mode && $id && isset( $_GET['saved'] ) && 1 === Playlist_Writer::id( $_GET['saved'] );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$is_editor = in_array( $mode, array( 'create', 'edit' ), true );
@@ -239,6 +250,7 @@ final class Playlist_Admin {
 			'brand' => $brand,
 			'nonce' => wp_create_nonce( 'roxyplayer_playlist_mutation' ),
 			'limit' => Playlist_Writer::MAX_TRACKS,
+			'metadataUrl' => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-media.js', dirname( __DIR__ ) . '/roxyplayer-lite.php' ) ),
 		);
 
 		if ( $is_editor ) {

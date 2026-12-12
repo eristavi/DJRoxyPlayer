@@ -19,6 +19,20 @@ defined( 'ABSPATH' ) || exit;
 final class Playlist_Writer {
 
 	public const MAX_TRACKS = 2000;
+	// Block attributes and structured-clone transport use JavaScript safe integers.
+	public const MAX_ID = 9007199254740991;
+
+	/** Reject coerced, negative and overflowing IDs; zero is the absent sentinel. */
+	public static function id( mixed $value ): ?int {
+		if ( is_int( $value ) ) {
+			return $value >= 0 && $value <= self::MAX_ID ? $value : null;
+		}
+		if ( ! is_string( $value ) || ! preg_match( '/^(?:0|[1-9][0-9]*)$/D', $value ) ) {
+			return null;
+		}
+		$id = (int) $value;
+		return (string) $id === $value && $id <= self::MAX_ID ? $id : null;
+	}
 
 	/**
 	 * Normalize a direct audio URL without requesting its contents.
@@ -30,8 +44,15 @@ final class Playlist_Writer {
 		if ( ! is_string( $value ) || strlen( $value ) > 4096 ) {
 			return self::invalid();
 		}
-		$url   = esc_url_raw( trim( $value ), array( 'https', 'http' ) );
+		$value = trim( $value );
+		if ( ! preg_match( '~^https?://~i', $value ) || preg_match( '/[\x00-\x20\x7f\\\\]/', $value ) ) {
+			return self::invalid();
+		}
+		$url   = esc_url_raw( $value, array( 'https', 'http' ) );
 		$parts = wp_parse_url( $url );
+		if ( strlen( $url ) > 4096 ) {
+			return self::invalid();
+		}
 		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! in_array( $parts['scheme'] ?? '', array( 'http', 'https' ), true ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
 			return self::invalid();
 		}
@@ -48,10 +69,9 @@ final class Playlist_Writer {
 	 * @return bool Whether the reference is usable.
 	 */
 	private static function attachment( int $id, string $kind ): bool {
-		$post = get_post( $id );
+		$post = Engine_Source::readable_attachment( $id, true );
 
-		return $post && 'attachment' === $post->post_type && 'trash' !== $post->post_status &&
-			str_starts_with( (string) $post->post_mime_type, $kind . '/' ) && current_user_can( 'read_post', $id );
+		return $post && str_starts_with( (string) $post->post_mime_type, $kind . '/' );
 	}
 
 	/**
@@ -62,7 +82,10 @@ final class Playlist_Writer {
 	 * @return int|null|WP_Error Validated ID or error.
 	 */
 	private static function image( mixed $value, int $old ): int|null|WP_Error {
-		$id = absint( $value );
+		$id = self::id( $value ?? 0 );
+		if ( null === $id ) {
+			return self::invalid();
+		}
 		if ( ! $id ) {
 			return null;
 		}
@@ -99,7 +122,10 @@ final class Playlist_Writer {
 	 */
 	private static function normalize_track( array $track, array $old, int $order ): array|WP_Error {
 		$kind = $track['source_type'] ?? '';
-		$id   = absint( $track['attachment_id'] ?? 0 );
+		$id   = self::id( $track['attachment_id'] ?? 0 );
+		if ( null === $id ) {
+			return self::invalid();
+		}
 		$url  = null;
 		if ( 'media' === $kind ) {
 			if ( ! $id || ( (int) ( $old['attachment_id'] ?? 0 ) !== $id && ! self::attachment( $id, 'audio' ) ) ) {
@@ -158,6 +184,10 @@ final class Playlist_Writer {
 	public function save( int $id, array $input ): int|WP_Error {
 		global $wpdb;
 
+		if ( $id < 0 || ! Schema::transactional() ) {
+			return self::storage_error();
+		}
+
 		$name        = self::clean( $input['name'] ?? '', 720 );
 		$description = self::clean( $input['description'] ?? '', 16000, true );
 		$tracks      = $input['tracks'] ?? null;
@@ -204,7 +234,10 @@ final class Playlist_Writer {
 				if ( ! is_array( $track ) ) {
 					return self::invalid();
 				}
-				$track_id = absint( $track['id'] ?? 0 );
+				$track_id = self::id( $track['id'] ?? 0 );
+				if ( null === $track_id ) {
+					return self::invalid();
+				}
 				if ( $track_id && ( ! isset( $existing[ $track_id ] ) || isset( $normalized[ 'existing-' . $track_id ] ) ) ) {
 					return self::invalid();
 				}
@@ -291,6 +324,10 @@ final class Playlist_Writer {
 	public function duplicate( int $id ): int|WP_Error {
 		global $wpdb;
 
+		if ( $id < 1 || ! Schema::transactional() ) {
+			return self::storage_error();
+		}
+
 		$tables = Schema::tables();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic copy of owned records.
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
@@ -336,6 +373,10 @@ final class Playlist_Writer {
 	public function delete( int $id ): true|WP_Error {
 		global $wpdb;
 
+		if ( $id < 1 || ! Schema::transactional() ) {
+			return self::storage_error();
+		}
+
 		$tables = Schema::tables();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic deletion of owned data.
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
@@ -374,6 +415,10 @@ final class Playlist_Writer {
 	 */
 	private static function invalid(): WP_Error {
 		return new WP_Error( 'roxyplayer_invalid_playlist', __( 'Check the playlist name, track information, media references and audio URLs.', 'roxyplayer-lite' ) );
+	}
+
+	private static function storage_error(): WP_Error {
+		return new WP_Error( 'roxyplayer_storage_unavailable', __( 'RoxyPlayer requires its supported schema and transactional tables before saving changes.', 'roxyplayer-lite' ) );
 	}
 
 	/**

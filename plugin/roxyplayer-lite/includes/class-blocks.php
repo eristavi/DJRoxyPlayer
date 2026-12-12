@@ -74,7 +74,7 @@ final class Blocks {
 	}
 
 	private static function id( mixed $value ): int {
-		return is_int( $value ) && $value > 0 ? $value : 0;
+		return is_int( $value ) ? ( Playlist_Writer::id( $value ) ?? 0 ) : 0;
 	}
 
 	/** Translate only the owned single-track attributes to the shared source contract. */
@@ -225,9 +225,12 @@ final class Blocks {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		$post_id = self::id( $request->get_param( 'postId' ) );
+		$post_id = Playlist_Writer::id( $request->get_param( 'postId' ) ?? 0 );
+		if ( null === $post_id ) {
+			return false;
+		}
 		if ( $post_id ) {
-			return current_user_can( 'edit_post', $post_id ) || current_user_can( 'edit_theme_options' );
+			return current_user_can( 'edit_post', $post_id );
 		}
 		return current_user_can( 'edit_posts' ) || current_user_can( 'edit_pages' ) || current_user_can( 'edit_theme_options' );
 	}

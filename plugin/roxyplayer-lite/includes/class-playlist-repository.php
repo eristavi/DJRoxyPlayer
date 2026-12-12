@@ -31,6 +31,10 @@ final class Playlist_Repository {
 	public function find( int $playlist_id ): array|null|WP_Error {
 		global $wpdb;
 
+		if ( ! Schema::available() ) {
+			return $this->error();
+		}
+
 		if ( $playlist_id < 1 ) {
 			return null;
 		}
@@ -54,10 +58,14 @@ final class Playlist_Repository {
 	public function list_page( int $page = 1, int $per_page = self::PAGE_SIZE, string $search = '' ): array|WP_Error {
 		global $wpdb;
 
+		if ( ! Schema::available() ) {
+			return $this->error();
+		}
+
 		$tables   = Schema::tables();
 		$per_page = min( self::MAX_PAGE_SIZE, max( 1, $per_page ) );
 		$offset   = ( min( self::MAX_PAGE_NUMBER, max( 1, $page ) ) - 1 ) * $per_page;
-		$search   = sanitize_text_field( $search );
+		$search   = mb_substr( sanitize_text_field( $search ), 0, self::MAX_SEARCH_LENGTH );
 
 		if ( '' === $search ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded plugin-owned data read.
@@ -82,6 +90,10 @@ final class Playlist_Repository {
 	public function tracks( int $playlist_id, int $limit = self::TRACK_BATCH_SIZE, int $offset = 0 ): array|WP_Error {
 		global $wpdb;
 
+		if ( ! Schema::available() ) {
+			return $this->error();
+		}
+
 		if ( $playlist_id < 1 ) {
 			return array();
 		}
@@ -104,6 +116,10 @@ final class Playlist_Repository {
 	 */
 	public function summary( int $playlist_id ): array|WP_Error {
 		global $wpdb;
+
+		if ( ! Schema::available() ) {
+			return $this->error();
+		}
 
 		$tables = Schema::tables();
 

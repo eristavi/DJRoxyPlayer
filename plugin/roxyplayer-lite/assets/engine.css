@@ -7,7 +7,7 @@
 .roxyplayer-engine button, .roxyplayer-engine input { font:inherit; margin:0; letter-spacing:normal; text-transform:none; }
 .roxyplayer-engine button { cursor:pointer; padding:0; color:inherit; box-shadow:none; min-width:0; max-width:none; }
 .roxyplayer-engine button:disabled { opacity:.45;cursor:default; }
-.roxyplayer-engine button:focus-visible, .roxyplayer-engine input:focus-visible { outline:2px solid #977019;outline-offset:3px; }
+.roxyplayer-engine button:focus-visible, .roxyplayer-engine input:focus-visible { outline:2px solid var(--roxyplayer-wave-fill);outline-offset:3px; }
 .roxyplayer-engine svg { display:block;flex-shrink:0; }
 .roxyplayer-engine button svg { pointer-events:none; }
 .roxyplayer-engine h3, .roxyplayer-engine p { margin:0; }
@@ -50,7 +50,7 @@
 }
 .roxyplayer-engine .roxyplayer-track-artist { font-size:12px;color:var(--roxyplayer-player-muted);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
 .roxyplayer-engine .roxyplayer-play-primary { width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:var(--roxyplayer-button-radius);background:var(--roxyplayer-accent);color:var(--roxyplayer-accent-ink);transition:transform .15s,filter .15s;flex-shrink:0 }
-.roxyplayer-engine .roxyplayer-play-primary:hover { filter:brightness(.91);transform:scale(1.035) }
+.roxyplayer-engine .roxyplayer-play-primary:hover { background:var(--roxyplayer-accent);color:var(--roxyplayer-accent-ink);filter:var(--roxyplayer-accent-hover,none);transform:scale(1.035) }
 .roxyplayer-engine .roxyplayer-play-primary:active { transform:scale(.94) }
 .roxyplayer-engine .roxyplayer-play-primary svg { width:22px;height:22px;fill:currentColor;stroke-width:1.5 }
 .roxyplayer-engine .roxyplayer-wave-wrap { margin:21px 0 2px;position:relative;height:var(--roxyplayer-wave-height);border-radius:4px;isolation:isolate }
@@ -316,4 +316,15 @@
 .roxyplayer-engine .roxyplayer-popup-caption img { object-fit:contain; }
 @media (prefers-reduced-motion: reduce) {
   .roxyplayer-engine, .roxyplayer-engine * { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
+}
+
+/* Scoped compatibility and keyboard affordances, without redesigning the deck. */
+.roxyplayer-engine .roxyplayer-track-artist,
+.roxyplayer-engine .roxyplayer-track-kicker { color:var(--roxyplayer-player-muted); }
+.roxyplayer-engine .roxyplayer-player button:focus-visible { outline-offset:-2px;box-shadow:0 0 0 1px var(--roxyplayer-player-bg); }
+.roxyplayer-engine .roxyplayer-cover-image { max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:inherit; }
+.roxyplayer-engine .roxyplayer-track-info { min-width:0; }
+@media (forced-colors:active) {
+  .roxyplayer-engine button:focus-visible,.roxyplayer-engine input:focus-visible,.roxyplayer-engine .roxyplayer-art:focus-visible { outline:2px solid Highlight; }
+  .roxyplayer-engine .roxyplayer-play-primary { border:1px solid ButtonText; }
 }

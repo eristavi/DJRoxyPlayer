@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.10
+Stable tag: 0.0.11
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,12 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.11 =
+* RP-08: stricter playlist mutation IDs, POST/nonce/capability handling, schema and transactional table checks, consistent attachment permissions, and bounded request-local collection reuse.
+* Hardened independent-window source identity, one-use transfer challenges and acknowledgment, site-specific named windows, and disposal of obsolete transport references.
+* Shared bounded browser metadata parser across manager/player, artwork memory limits, lazy cover and off-screen audio loading, focus/contrast and keyboard improvements.
+* Multisite uninstall respects each site's existing explicit deletion preference across the installation. No schema migration or change to default data retention.
 
 = 0.0.10 =
 * RP-07: native launcher-only Pop-out Player block, reusing the Single and Playlist source editors.
