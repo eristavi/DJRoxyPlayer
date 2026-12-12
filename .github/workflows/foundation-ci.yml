@@ -186,6 +186,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Find successful full acceptance of the merged PR
         id: acceptance
         env:
