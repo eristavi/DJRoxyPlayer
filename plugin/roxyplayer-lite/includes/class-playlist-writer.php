@@ -102,7 +102,7 @@ final class Playlist_Writer {
 		$id   = absint( $track['attachment_id'] ?? 0 );
 		$url  = null;
 		if ( 'media' === $kind ) {
-			if ( ! $id || ( $id !== (int) ( $old['attachment_id'] ?? 0 ) && ! self::attachment( $id, 'audio' ) ) ) {
+			if ( ! $id || ( (int) ( $old['attachment_id'] ?? 0 ) !== $id && ! self::attachment( $id, 'audio' ) ) ) {
 				return self::invalid();
 			}
 		} elseif ( 'url' === $kind ) {
@@ -240,7 +240,10 @@ final class Playlist_Writer {
 				$row['playlist_id'] = $id;
 				if ( $track_id ) {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keep stable entry IDs and prevent cross-playlist updates.
-					$ok = $wpdb->update( $tables['tracks'], $row, array( 'id' => $track_id, 'playlist_id' => $id ) );
+					$ok = $wpdb->update( $tables['tracks'], $row, array(
+							'id'          => $track_id,
+							'playlist_id' => $id,
+						) );
 					unset( $existing[ $track_id ] );
 				} else {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Owned child table.
@@ -253,7 +256,10 @@ final class Playlist_Writer {
 
 			foreach ( array_keys( $existing ) as $removed_id ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Delete only removed playlist references.
-				if ( false === $wpdb->delete( $tables['tracks'], array( 'id' => $removed_id, 'playlist_id' => $id ) ) ) {
+				if ( false === $wpdb->delete( $tables['tracks'], array(
+						'id'          => $removed_id,
+						'playlist_id' => $id,
+					) ) ) {
 					return self::failure();
 				}
 			}
@@ -291,7 +297,7 @@ final class Playlist_Writer {
 				return self::failure();
 			}
 			/* translators: %s: original playlist name. */
-			$source['name'] = mb_substr( sprintf( __( '%s (copy)', 'roxyplayer-lite' ), mb_substr( $source['name'], 0, 160 ) ), 0, 180 );
+			$source['name']       = mb_substr( sprintf( __( '%s (copy)', 'roxyplayer-lite' ), mb_substr( $source['name'], 0, 160 ) ), 0, 180 );
 			$source['created_at'] = current_time( 'mysql', true );
 			$source['updated_at'] = $source['created_at'];
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Duplicate parent reference.

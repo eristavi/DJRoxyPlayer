@@ -92,6 +92,7 @@
 		attachment_id: Number(track.attachment_id || 0),
 		artwork_attachment_id: Number(track.artwork_attachment_id || 0),
 		duration_seconds: track.duration_seconds === null ? null : Number(track.duration_seconds),
+		unverified: track.source_type === 'url' && track.duration_seconds === null,
 	}));
 	let dirty = false;
 	let busy = false;

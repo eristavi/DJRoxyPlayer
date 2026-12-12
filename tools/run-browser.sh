@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Real WordPress, actual native media selection and browser fixtures.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+wp_root="$(mktemp -d)"
+fixtures="$(mktemp -d)"
+server_pid=""
+cleanup() {
+  if [ -n "$server_pid" ]; then kill "$server_pid" 2>/dev/null || true; fi
+  rm -rf "$wp_root" "$fixtures"
+}
+trap cleanup EXIT
+wp_cmd() { wp --path="$wp_root" "$@"; }
+
+wp_cmd core download --version=6.9 --quiet
+wp_cmd config create --dbname=roxyplayer_test --dbuser=roxyplayer_test \
+  --dbpass=ci_fixture_password --dbhost="$WP_DB_HOST" --dbprefix=rpci_ --skip-check
+wp_cmd core install --url=http://127.0.0.1:8080 --title="RoxyPlayer CI" \
+  --admin_user=ci_admin --admin_password=ci_fixture_password --admin_email=ci@example.test --skip-email
+cp -R "$root/plugin/roxyplayer-lite" "$wp_root/wp-content/plugins/"
+wp_cmd plugin activate roxyplayer-lite
+python3 - "$fixtures" <<'PY'
+import sys
+import struct
+import wave
+import zlib
+from pathlib import Path
+out = Path(sys.argv[1])
+with wave.open(str(out / "ci-audio.wav"), "wb") as w:
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(8000)
+    w.writeframes(b"\0\0" * 16000)
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+for filename, color in [("ci-cover.png", (246,203,73)), ("ci-artwork.png", (51,85,153))]:
+    raw = (b"\0" + bytes(color) * 64) * 64
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B",64,64,8,2,0,0,0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+    (out / filename).write_bytes(png)
+PY
+export RP_CI_AUDIO_ID="$(wp_cmd media import "$fixtures/ci-audio.wav" --title='CI Audio' --porcelain)"
+export RP_CI_COVER_ID="$(wp_cmd media import "$fixtures/ci-cover.png" --title='CI Cover' --porcelain)"
+export RP_CI_ART_ID="$(wp_cmd media import "$fixtures/ci-artwork.png" --title='CI Track Artwork' --porcelain)"
+export RP_CI_AUDIO_URL="$(wp_cmd eval "echo wp_get_attachment_url( (int) getenv('RP_CI_AUDIO_ID') );")"
+wp_cmd server --host=127.0.0.1 --port=8080 > "$fixtures/server.log" 2>&1 &
+server_pid="$!"
+for i in $(seq 1 30); do
+  if curl --silent --fail http://127.0.0.1:8080/wp-login.php >/dev/null; then break; fi
+  sleep 1
+done
+mkdir -p "$root/test-results"
+if ! python3 "$root/tests/playlists-browser.py"; then
+  tail -n 70 "$fixtures/server.log"
+  exit 1
+fi

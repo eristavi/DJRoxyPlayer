@@ -1,0 +1,165 @@
+"""Real WordPress browser integration, immutable reference geometry and isolation."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "test-results"
+BASE = "http://127.0.0.1:8080"
+ADMIN = BASE + "/wp-admin/admin.php?page=roxyplayer"
+BROWSER = os.environ.get("RP_CI_BROWSER", "chromium")
+AUDIO = os.environ["RP_CI_AUDIO_ID"]
+COVER = os.environ["RP_CI_COVER_ID"]
+ART = os.environ["RP_CI_ART_ID"]
+AUDIO_URL = os.environ["RP_CI_AUDIO_URL"]
+
+
+def click_action(page, action, scope=None):
+    (scope or page).locator(f'[data-roxyplayer-action="{action}"]').first.click()
+
+
+def choose_media(page, attachment_id):
+    modal = page.locator(".media-modal")
+    expect(modal).to_be_visible(timeout=15000)
+    item = modal.locator(f'.attachment[data-id="{attachment_id}"]').first
+    expect(item).to_be_visible(timeout=15000)
+    item.click()
+    button = modal.locator(".media-button-select").first
+    expect(button).to_be_enabled()
+    button.click()
+    expect(modal).not_to_be_visible()
+
+
+def geometry(page, selector, prop):
+    return page.locator(selector).first.evaluate("(el, property) => getComputedStyle(el)[property]", prop)
+
+
+with sync_playwright() as playwright:
+    browser = getattr(playwright, BROWSER).launch()
+    page = browser.new_page(viewport={"width": 1440, "height": 1050})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(BASE + "/wp-login.php")
+    page.locator("#user_login").fill("ci_admin")
+    page.locator("#user_pass").fill("ci_fixture_password")
+    page.locator("#wp-submit").click()
+    page.wait_for_url("**/wp-admin/**")
+    page.goto(ADMIN)
+    expect(page.locator(".roxyplayer-root")).to_be_visible()
+    expect(page.get_by_text("No playlists yet", exact=True)).to_be_visible()
+    page.screenshot(path=str(OUT / f"{BROWSER}-overview-empty.png"), full_page=True)
+
+    page.get_by_role("link", name="Add Playlist", exact=True).first.click()
+    expect(page.locator('[data-roxyplayer-editor]')).to_be_visible()
+    page.locator('input[name="name"]').fill("CI Native Playlist")
+    page.locator('textarea[name="description"]').fill("Approved workflow test")
+    click_action(page, "cover")
+    choose_media(page, COVER)
+    expect(page.locator("[data-roxyplayer-cover] img")).to_be_visible()
+    click_action(page, "media")
+    choose_media(page, AUDIO)
+    rows = page.locator("[data-roxyplayer-tracks] tr")
+    expect(rows).to_have_count(1)
+    expect(rows.first.locator(".roxyplayer-source")).to_contain_text("Media Library")
+
+    title = rows.first.locator('[data-roxyplayer-field="title_override"]')
+    title.fill("Edited native title")
+    title.press("Enter")
+    title.fill("Cancelled edit")
+    title.press("Escape")
+    expect(title).to_have_value("Edited native title")
+    artist = rows.first.locator('[data-roxyplayer-field="artist_override"]')
+    artist.fill("Edited artist")
+    artist.press("Enter")
+    click_action(page, "artwork", rows.first)
+    choose_media(page, ART)
+    expect(rows.first.locator(".roxyplayer-record-label img")).to_be_visible()
+
+    click_action(page, "url")
+    url_dialog = page.locator("[data-roxyplayer-url-dialog]")
+    expect(url_dialog).to_be_visible()
+    url_dialog.locator('input[name="url"]').fill(AUDIO_URL)
+    url_dialog.locator('input[name="title"]').fill("Online track")
+    click_action(page, "test-url", url_dialog)
+    expect(url_dialog.locator("[data-roxyplayer-url-status]")).to_contain_text("Audio", timeout=15000)
+    page.screenshot(path=str(OUT / f"{BROWSER}-url-dialog.png"))
+    url_dialog.get_by_role("button", name="Add Track").click()
+    expect(rows).to_have_count(2, timeout=15000)
+    click_action(page, "up", rows.nth(1))
+    expect(rows.first.locator('[data-roxyplayer-field="title_override"]')).to_have_value("Online track")
+
+    # Verify a real element outside our root is unaffected by our stylesheet.
+    page.evaluate("""() => {
+        const node = document.createElement('button');
+        node.id = 'rpci-unrelated';
+        node.className = 'button roxyplayer-inline-field';
+        node.textContent = 'Other plugin control';
+        document.querySelector('#wpbody-content').append(node);
+    }""")
+    unrelated = page.locator("#rpci-unrelated")
+    before = unrelated.evaluate("(el) => [getComputedStyle(el).padding, getComputedStyle(el).backgroundColor, getComputedStyle(el).borderRadius]")
+    page.evaluate("""() => { document.querySelector('#roxyplayer-playlists-css').disabled = true; }""")
+    after = unrelated.evaluate("(el) => [getComputedStyle(el).padding, getComputedStyle(el).backgroundColor, getComputedStyle(el).borderRadius]")
+    assert before == after, "CSS leaked outside owned root"
+    page.evaluate("""() => { document.querySelector('#roxyplayer-playlists-css').disabled = false; document.querySelector('#rpci-unrelated').remove(); }""")
+    page.screenshot(path=str(OUT / f"{BROWSER}-editor.png"), full_page=True)
+
+    # Reference geometry compares the exact source mockup, not a reconstruction.
+    reference = browser.new_page(viewport={"width": 1440, "height": 1050})
+    reference.goto((ROOT / "roxy-playlist-editor.html").as_uri())
+    expect(reference.locator("#playlist-editor-view")).to_be_visible()
+    for actual, expected, prop in [
+        (".roxyplayer-cover-preview", ".cover-preview", "height"),
+        (".roxyplayer-record", ".mini-record", "width"),
+        (".roxyplayer-panel", ".panel", "borderTopLeftRadius"),
+        (".roxyplayer-page-head h1", ".page-head h1", "fontSize"),
+    ]:
+        assert geometry(page, actual, prop) == geometry(reference, expected, prop), (actual, prop)
+    reference.screenshot(path=str(OUT / f"{BROWSER}-approved-editor.png"), full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    reference.set_viewport_size({"width": 390, "height": 844})
+    assert geometry(page, ".roxyplayer-cover-preview", "height") == geometry(reference, ".cover-preview", "height")
+    assert geometry(page, ".roxyplayer-record", "width") == geometry(reference, ".mini-record", "width")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Mobile document overflows"
+    page.screenshot(path=str(OUT / f"{BROWSER}-editor-mobile.png"), full_page=True)
+    reference.screenshot(path=str(OUT / f"{BROWSER}-approved-editor-mobile.png"), full_page=True)
+    reference.close()
+    page.set_viewport_size({"width": 1440, "height": 1050})
+
+    page.get_by_role("button", name="Save Playlist", exact=True).first.click()
+    expect(page.locator("[data-roxyplayer-notice]")).to_contain_text("Playlist saved", timeout=15000)
+    expect(rows).to_have_count(2)
+    expect(rows.nth(1).locator('[data-roxyplayer-field="title_override"]')).to_have_value("Edited native title")
+    expect(rows.nth(1).locator('[data-roxyplayer-field="artist_override"]')).to_have_value("Edited artist")
+    expect(rows.nth(1).locator(".roxyplayer-record-label img")).to_be_visible()
+    click_action(page, "artwork", rows.nth(1))
+    restore = page.locator(".media-modal").get_by_role("button", name="Restore original artwork")
+    expect(restore).to_be_visible(timeout=10000)
+    restore.click()
+    expect(page.locator(".media-modal")).not_to_be_visible()
+    expect(rows.nth(1).locator(".roxyplayer-record-label img")).to_have_count(0)
+    page.get_by_role("button", name="Save Playlist", exact=True).first.click()
+    expect(page.locator("[data-roxyplayer-notice]")).to_contain_text("Playlist saved", timeout=15000)
+
+    page.goto(ADMIN)
+    expect(page.locator(".roxyplayer-playlist-link")).to_have_text("CI Native Playlist")
+    page.screenshot(path=str(OUT / f"{BROWSER}-overview.png"), full_page=True)
+    click_action(page, "duplicate")
+    expect(page.locator(".roxyplayer-playlist-link")).to_have_count(2, timeout=15000)
+    click_action(page, "delete")
+    delete = page.locator("[data-roxyplayer-delete]")
+    expect(delete).to_be_visible()
+    delete.get_by_role("button", name="Cancel").click()
+    expect(page.locator(".roxyplayer-playlist-link")).to_have_count(2)
+    click_action(page, "delete")
+    delete.get_by_role("button", name="Delete Playlist", exact=True).click()
+    expect(page.locator(".roxyplayer-playlist-link")).to_have_count(1, timeout=15000)
+
+    # Native scope: the unrelated admin screen and public page never load our assets.
+    page.goto(BASE + "/wp-admin/index.php")
+    assert page.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
+    page.goto(BASE)
+    assert page.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
+    assert not errors, errors
+    browser.close()
+    print(f"{BROWSER}: native media, persistence, mixed sources, restore artwork, ordering, deletion, reference geometry, responsive layout and isolation passed.")

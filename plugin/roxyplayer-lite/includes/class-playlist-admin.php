@@ -133,7 +133,7 @@ final class Playlist_Admin {
 		$tables = Schema::tables();
 		$ids    = array_map( 'intval', array_column( $rows, 'id' ) );
 		$slots  = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Only generated %d placeholders, never user SQL.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Only generated %d placeholders, never user SQL.
 		$counts = $wpdb->get_results( $wpdb->prepare( "SELECT playlist_id, COUNT(*) AS track_count, COALESCE(SUM(duration_seconds), 0) AS known_seconds, COUNT(*) - COUNT(duration_seconds) AS unknown_count FROM %i WHERE playlist_id IN ($slots) GROUP BY playlist_id", $tables['tracks'], ...$ids ), ARRAY_A );
 		if ( $wpdb->last_error ) {
 			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );

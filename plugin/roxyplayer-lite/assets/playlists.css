@@ -46,6 +46,7 @@
 .roxyplayer-root .roxyplayer-search { display: flex; gap: 8px; min-width: 0; }
 .roxyplayer-root .roxyplayer-search input { min-width: 0; max-width: 255px; }
 .roxyplayer-root .roxyplayer-playlists-table, .roxyplayer-root .roxyplayer-tracks-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.roxyplayer-root :is(.roxyplayer-playlists-table, .roxyplayer-tracks-table) :is(th, td) { box-sizing: border-box; }
 .roxyplayer-root :is(.roxyplayer-playlists-table, .roxyplayer-tracks-table) th { background: #f6f7f7; text-align: left; color: #50575e; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--roxyplayer-line); }
 .roxyplayer-root .roxyplayer-playlists-table th { padding: 11px 16px; }
 .roxyplayer-root .roxyplayer-playlists-table td { padding: 16px; border-bottom: 1px solid #e8e8ea; vertical-align: middle; }
