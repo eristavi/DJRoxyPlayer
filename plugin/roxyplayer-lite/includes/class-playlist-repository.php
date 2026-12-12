@@ -1,0 +1,125 @@
+<?php
+/**
+ * Bounded, site-scoped read services for the future Playlist Manager.
+ *
+ * @package RoxyPlayer
+ */
+
+namespace RoxyPlayer;
+
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Shared data access contract. Write operations belong to RP-02.
+ */
+final class Playlist_Repository {
+
+	/**
+	 * Retrieve one playlist by stable ID.
+	 *
+	 * @param int $playlist_id Playlist ID.
+	 * @return array|null|WP_Error Row, missing record, or database error.
+	 */
+	public function find( int $playlist_id ): array|null|WP_Error {
+		global $wpdb;
+
+		if ( $playlist_id < 1 ) {
+			return null;
+		}
+
+		$tables = Schema::tables();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned tables; fresh reads until measured caching is justified.
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE id = %d', $tables['playlists'], $playlist_id ), ARRAY_A );
+
+		return $wpdb->last_error ? $this->error() : $row;
+	}
+
+	/**
+	 * Return a bounded page in stable order.
+	 *
+	 * @param int    $page     One-based page number.
+	 * @param int    $per_page Requested page size.
+	 * @param string $search   Optional playlist name/description search.
+	 * @return array|WP_Error Rows or database error.
+	 */
+	public function list_page( int $page = 1, int $per_page = 25, string $search = '' ): array|WP_Error {
+		global $wpdb;
+
+		$tables   = Schema::tables();
+		$per_page = min( 100, max( 1, $per_page ) );
+		$offset   = ( min( 1000000, max( 1, $page ) ) - 1 ) * $per_page;
+		$search   = sanitize_text_field( $search );
+
+		if ( '' === $search ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded plugin-owned data read.
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i ORDER BY id DESC LIMIT %d OFFSET %d', $tables['playlists'], $per_page, $offset ), ARRAY_A );
+		} else {
+			$like = '%' . $wpdb->esc_like( $search ) . '%';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded prepared search of plugin-owned data.
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE name LIKE %s OR description LIKE %s ORDER BY id DESC LIMIT %d OFFSET %d', $tables['playlists'], $like, $like, $per_page, $offset ), ARRAY_A );
+		}
+
+		return $wpdb->last_error ? $this->error() : $rows;
+	}
+
+	/**
+	 * Read a bounded set of ordered playlist entries.
+	 *
+	 * @param int $playlist_id Parent playlist ID.
+	 * @param int $limit       Requested maximum entries.
+	 * @param int $offset      Zero-based offset.
+	 * @return array|WP_Error Ordered entries or database error.
+	 */
+	public function tracks( int $playlist_id, int $limit = 100, int $offset = 0 ): array|WP_Error {
+		global $wpdb;
+
+		if ( $playlist_id < 1 ) {
+			return array();
+		}
+
+		$tables = Schema::tables();
+		$limit  = min( 100, max( 1, $limit ) );
+		$offset = max( 0, $offset );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded read uses the playlist_order index.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d OFFSET %d', $tables['tracks'], $playlist_id, $limit, $offset ), ARRAY_A );
+
+		return $wpdb->last_error ? $this->error() : $rows;
+	}
+
+	/**
+	 * Derive duration and distinguish unknown entries from zero-length entries.
+	 *
+	 * @param int $playlist_id Parent playlist ID.
+	 * @return array|WP_Error Count, known duration and unknown count, or error.
+	 */
+	public function summary( int $playlist_id ): array|WP_Error {
+		global $wpdb;
+
+		$tables = Schema::tables();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Aggregate derived from current playlist entries.
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT COUNT(*) AS track_count, COALESCE(SUM(duration_seconds), 0) AS known_seconds, COUNT(*) - COUNT(duration_seconds) AS unknown_count FROM %i WHERE playlist_id = %d', $tables['tracks'], $playlist_id ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $row ) ) {
+			return $this->error();
+		}
+
+		return array(
+			'track_count'   => (int) $row['track_count'],
+			'known_seconds' => (float) $row['known_seconds'],
+			'unknown_count' => (int) $row['unknown_count'],
+		);
+	}
+
+	/**
+	 * Return a safe error without revealing SQL or connection details.
+	 *
+	 * @return WP_Error Database error.
+	 */
+	private function error(): WP_Error {
+		return new WP_Error( 'roxyplayer_database_read', __( 'RoxyPlayer could not read its playlist data.', 'roxyplayer-lite' ) );
+	}
+}
