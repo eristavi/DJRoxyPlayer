@@ -329,8 +329,8 @@
 		);
 	}
 
-	function SingleEdit({ attributes, setAttributes, context = {} }) {
-		const wrapper = useBlockProps({ className: 'roxyplayer-single-block' });
+	function SingleEdit({ attributes, setAttributes, context = {}, launcher = false }) {
+		const wrapper = useBlockProps({ className: launcher ? 'roxyplayer-popout-block' : 'roxyplayer-single-block' });
 		const root = useRef(null);
 		const player = useRef(null);
 		const [engine, setEngine] = useState(null);
@@ -340,6 +340,7 @@
 		const [result, setResult] = useState(null);
 		const [detected, setDetected] = useState(null);
 		const [urlOpen, setUrlOpen] = useState(false);
+		const [sourceOpen, setSourceOpen] = useState(false);
 		const [mountError, setMountError] = useState(false);
 
 		const sourceType = attributes.sourceType === 'media' || attributes.sourceType === 'url' ? attributes.sourceType : '';
@@ -401,7 +402,7 @@
 		useEffect(() => {
 			const node = root.current;
 			setMountError(false);
-			if (!engine || !playable || !node) return;
+			if (launcher || !engine || !playable || !node) return;
 			let live = true;
 			try {
 				player.current = engine.mountPlayer(node, {
@@ -429,6 +430,23 @@
 			player.current?.setTrackOverrides({ titleOverride, artistOverride, customArtwork });
 		}, [titleOverride, artistOverride, customArtwork, activeKey, engine]);
 
+		// Launcher metadata uses the shared bounded parser, not a hidden audio element.
+		useEffect(() => {
+			if (!launcher || !engine || !selected || !resolved?.src) return;
+			const controller = new AbortController();
+			let live = true, objectUrl = '';
+			engine.probeLauncherMetadata(resolved,controller.signal).then(tags => {
+				if (!live) return;
+				if (tags.coverBlob) objectUrl = URL.createObjectURL(tags.coverBlob);
+				setDetected({
+					key: activeKey, autoTitle: tags.metadataTitle || resolved.autoTitle,
+					autoArtist: tags.metadataArtist || resolved.autoArtist,
+					fallbackTitle: resolved.fallbackTitle, artwork: objectUrl || resolved.embeddedArtwork || '',
+				});
+			});
+			return () => { live = false; controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+		}, [launcher,engine,activeKey]);
+
 		const automatic = detected?.key === activeKey ? detected : resolved || {};
 		const automaticTitle = automatic.autoTitle || automatic.fallbackTitle || '';
 		const automaticArtist = automatic.autoArtist || '';
@@ -442,7 +460,7 @@
 		};
 		const selectAudio = media => {
 			const nextId = id(media?.id);
-			if (nextId) choose({ sourceType: 'media', audioId: nextId, audioUrl: '' });
+			if (nextId) { choose({ sourceType: 'media', audioId: nextId, audioUrl: '' }); setSourceOpen(false); }
 		};
 		const selectArtwork = media => {
 			const nextId = id(media?.id);
@@ -466,11 +484,14 @@
 
 		return h(Fragment, null,
 			h(BlockControls, null,
-				h(ToolbarGroup, null, h(MediaButton, { type: 'audio', value: audioId, onSelect: selectAudio, toolbar: true, label: tr('Replace audio') }))
+				h(ToolbarGroup, null, launcher
+					? h(ToolbarButton, { label: tr('Change source'), onClick: () => setSourceOpen(true) }, tr('Change source'))
+					: h(MediaButton, { type: 'audio', value: audioId, onSelect: selectAudio, toolbar: true, label: tr('Replace audio') }))
 			),
 			h(InspectorControls, null,
 				h('div', { className: 'roxyplayer-block-inspector' },
 					h(PanelBody, { title: tr('Audio source'), initialOpen: true },
+						launcher && h(SourceModeSwitch, { attributes, setAttributes }),
 						h('div', { className: 'roxyplayer-block-source-buttons' },
 							h(MediaButton, { type: 'audio', value: audioId, onSelect: selectAudio, label: tr('Media Library') }),
 							h(Button, { variant: 'secondary', icon: 'admin-links', onClick: () => setUrlOpen(true) }, tr('From URL'))
@@ -502,12 +523,28 @@
 							h('p', { className: 'roxyplayer-block-help' }, tr('Custom artwork is cropped inside the circular vinyl label. Title, artist and artwork overrides affect only this block.'))
 						)
 					),
-					h(AppearancePanel, { attributes, setAttributes, globals, engine })
+					launcher && h(LauncherPanel, { attributes, setAttributes, appearance }),
+					h(AppearancePanel, { attributes, setAttributes, globals, engine, popup: launcher })
 				)
 			),
-			h(PreviewCanvas, { wrapper, rootRef: root, unavailable, status,
+			launcher ? h(LauncherCanvas, {
+				wrapper, attributes, engine, appearance, previewArtwork: automaticArtwork,
+				collection: { playlist: false, tracks: resolved ? [{ ...resolved,
+					autoTitle: automaticTitle, autoArtist: automaticArtist, titleOverride, artistOverride, customArtwork,
+				}] : [] },
+				status: playable && engine ? (selected ? tr('Only the launcher appears on the website. Click it to open the independent player.') : tr('Silent demo · select your own audio before publishing.')) : status,
+				loading: waiting || !engine,
+			}) : h(PreviewCanvas, { wrapper, rootRef: root, unavailable, status,
 				loading: waiting || (!engine && !engineError) || (!selected && !demo && !engineError && !demoError),
 			}),
+			launcher && sourceOpen && h(Modal, { title: tr('Change source'), onRequestClose: () => setSourceOpen(false), className: 'roxyplayer-block-playlist-modal' },
+				h(SourceModeSwitch, { attributes, setAttributes }),
+				h('div', { className: 'roxyplayer-block-source-buttons' },
+					h(MediaButton, { type: 'audio', value: audioId, onSelect: selectAudio, label: tr('Media Library') }),
+					h(Button, { variant: 'secondary', icon: 'admin-links', onClick: () => { setSourceOpen(false); setUrlOpen(true); } }, tr('From URL'))
+				),
+				h('div', { className: 'roxyplayer-block-modal-actions' }, h(Button, { variant: 'secondary', onClick: () => setSourceOpen(false) }, tr('Close')))
+			),
 			urlOpen && h(URLDialog, { value: audioUrl, close: () => setUrlOpen(false), commit: url => {
 				choose({ sourceType: 'url', audioId: 0, audioUrl: url });
 				setUrlOpen(false);
@@ -577,8 +614,8 @@
 		);
 	}
 
-	function PlaylistEdit({ attributes, setAttributes, context = {} }) {
-		const wrapper = useBlockProps({ className: 'roxyplayer-playlist-block' });
+	function PlaylistEdit({ attributes, setAttributes, context = {}, launcher = false }) {
+		const wrapper = useBlockProps({ className: launcher ? 'roxyplayer-popout-block' : 'roxyplayer-playlist-block' });
 		const root = useRef(null);
 		const player = useRef(null);
 		const pickerRef = useRef(null);
@@ -674,7 +711,7 @@
 		useEffect(() => {
 			const node = root.current;
 			setMountError(false);
-			if (!engine || !playable || !node) return;
+			if (launcher || !engine || !playable || !node) return;
 			try {
 				player.current = engine.mountPlayer(node, {
 					...collection, playlist: true, playlistId, appearance, popupUrl: config.popupUrl,
@@ -704,6 +741,7 @@
 			selectedId: playlistId, selectedLabel, choose,
 		};
 		const openPicker = () => {
+			if (launcher) { setPickerOpen(true); return; }
 			const select = pickerRef.current?.querySelector('select');
 			if (select?.getClientRects().length) select.focus();
 			else setPickerOpen(true);
@@ -723,11 +761,12 @@
 
 		return h(Fragment, null,
 			h(BlockControls, null, h(ToolbarGroup, null,
-				h(ToolbarButton, { label: tr('Change playlist'), onClick: openPicker }, tr('Change playlist'))
+				h(ToolbarButton, { label: launcher ? tr('Change source') : tr('Change playlist'), onClick: openPicker }, launcher ? tr('Change source') : tr('Change playlist'))
 			)),
 			h(InspectorControls, null,
 				h('div', { className: 'roxyplayer-block-inspector' },
-					h(PanelBody, { title: tr('Playlist'), initialOpen: true },
+					h(PanelBody, { title: launcher ? tr('Audio source') : tr('Playlist'), initialOpen: true },
+						launcher && h(SourceModeSwitch, { attributes, setAttributes }),
 						h(PlaylistPicker, { ...picker, containerRef: pickerRef }),
 						h(PlaylistSummary, { collection: selected ? collection : null, selectedId: playlistId, loading: waiting, error: current?.error }),
 						config.manageUrl
@@ -736,7 +775,7 @@
 						h('p', { className: 'roxyplayer-block-help' }, tr('Track titles, artists, artwork and order come from the Playlist Manager. To change tracks, edit the playlist there.')),
 						selected && !playable && !waiting && h(Notice, { status: 'warning', isDismissible: false }, current?.error || tr('The playlist has no available audio.'))
 					),
-					h(PanelBody, { title: tr('Playlist display'), initialOpen: true },
+					!launcher && h(PanelBody, { title: tr('Playlist display'), initialOpen: true },
 						h('div', { className: 'roxyplayer-block-display-fields' },
 							displayToggle('showPlaylistName', tr('Show playlist name'), showName),
 							displayToggle('showPlaylistCover', tr('Show playlist cover'), showCover),
@@ -744,17 +783,30 @@
 							h('p', { className: 'roxyplayer-block-help' }, tr('These options apply to this block only. The tracks themselves are managed centrally.'))
 						)
 					),
-					h(AppearancePanel, { attributes, setAttributes, globals, engine })
+					launcher && h(LauncherPanel, { attributes, setAttributes, appearance }),
+					h(AppearancePanel, { attributes, setAttributes, globals, engine, popup: launcher })
 				)
 			),
-			h(PreviewCanvas, { wrapper, rootRef: root, unavailable, status,
+			launcher ? h(LauncherCanvas, {
+				wrapper, attributes, engine, appearance,
+				collection: { ...collection, playlist: true, playlistId, tracks, showName: true, showCover: true },
+				status: playable && engine ? (selected ? tr('Only the launcher appears on the website. Click it to open the independent player.') : tr('Silent demo · select a saved playlist before publishing.')) : status,
+				loading: waiting || !engine,
+			}) : h(PreviewCanvas, { wrapper, rootRef: root, unavailable, status,
 				loading: waiting || (!engine && !engineError) || (!selected && !demo && !demoError),
 			}),
-			pickerOpen && h(Modal, { title: tr('Change playlist'), onRequestClose: () => setPickerOpen(false), className: 'roxyplayer-block-playlist-modal' },
+			pickerOpen && h(Modal, { title: launcher ? tr('Change source') : tr('Change playlist'), onRequestClose: () => setPickerOpen(false), className: 'roxyplayer-block-playlist-modal' },
+				launcher && h(SourceModeSwitch, { attributes, setAttributes }),
 				h(PlaylistPicker, picker),
 				h('div', { className: 'roxyplayer-block-modal-actions' }, h(Button, { variant: 'secondary', onClick: () => setPickerOpen(false) }, tr('Close')))
 			)
 		);
+	}
+
+	/** Reuse the source editors, preserving independent launcher attributes. */
+	function PopoutEdit(props) {
+		const source = props.attributes.sourceMode === 'single' ? SingleEdit : PlaylistEdit;
+		return h(source, { ...props, launcher: true });
 	}
 
 	registerBlockType(config.blockName, {
@@ -765,6 +817,11 @@
 	registerBlockType(config.playlistBlockName, {
 		icon: { src: h('img', { src: config.brandUrl, alt: '', width: 24, height: 24 }) },
 		edit: PlaylistEdit,
+		save: () => null,
+	});
+	registerBlockType(config.popoutBlockName, {
+		icon: { src: h('img', { src: config.brandUrl, alt: '', width: 24, height: 24 }) },
+		edit: PopoutEdit,
 		save: () => null,
 	});
 })();
