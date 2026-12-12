@@ -331,20 +331,27 @@
 			if (tracks.length >= config.limit) break;
 			if (known.has(Number(attachment.id)) || attachment.type !== 'audio') continue;
 			const meta = attachment.meta || {};
-			const length = Number(meta.length ?? attachment.length);
+			// WordPress's native audio media response exposes length_formatted
+			// as fileLength. Do not treat false/null as a measured duration.
+			const formatted = attachment.fileLength;
+			const supplied = meta.length ?? attachment.length;
+			const length = typeof formatted === 'string' && /^\d+(?::[0-5]\d){1,2}$/.test(formatted)
+				? formatted.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0)
+				: (typeof supplied === 'number' || (typeof supplied === 'string' && supplied.trim() !== '') ? Number(supplied) : NaN);
+			const cover = [attachment.thumb?.src, attachment.image?.src].find((src) => src && src !== attachment.icon) || '';
 			const media = {
 				id: Number(attachment.id),
-				title: meta.title || attachment.title || '',
+				title: meta.title || '',
 				artist: meta.artist || '',
 				filename: attachment.filename || '',
-				cover: attachment.thumb?.src || (attachment.image?.src !== attachment.icon ? attachment.image?.src || '' : ''),
+				cover,
 				url: attachment.url || '',
 			};
 			tracks.push({
 				id: 0, source_type: 'media', attachment_id: media.id, external_url: null,
 				title_override: null, artist_override: null, auto_title: meta.title || null,
 				auto_artist: meta.artist || null, artwork_attachment_id: 0,
-				duration_seconds: Number.isFinite(length) && length > 0 ? length : null, art: '', media,
+				duration_seconds: Number.isFinite(length) && length >= 0 ? length : null, art: '', media,
 			});
 			known.add(media.id);
 			added++;

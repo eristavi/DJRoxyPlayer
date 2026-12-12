@@ -77,6 +77,9 @@ with sync_playwright() as playwright:
     rows = page.locator("[data-roxyplayer-tracks] tr")
     expect(rows).to_have_count(1)
     expect(rows.first.locator(".roxyplayer-source")).to_contain_text("Media Library")
+    expect(rows.first.locator("td").nth(3)).to_have_text("0:02")
+    expect(page.locator("[data-roxyplayer-summary]")).to_contain_text("0:02")
+    expect(rows.first.locator(".roxyplayer-record-label img")).to_have_count(0)
 
     title = rows.first.locator('[data-roxyplayer-field="title_override"]')
     title.fill("Edited native title")
