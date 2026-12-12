@@ -40,6 +40,17 @@ def wait_audio(scope, expression, timeout=15000):
         }"""), expression], timeout=timeout)
 
 
+def wait_position(scope, seconds, tolerance=.35):
+    audio(scope).evaluate("""(el, args) => new Promise((resolve,reject) => {
+        const deadline=performance.now()+5000;
+        const check=()=>{
+            if(!el.seeking&&Math.abs(el.currentTime-args[0])<args[1])resolve();
+            else if(performance.now()>deadline)reject(new Error(`Seek expected ${args[0]}, received ${el.currentTime}; seekable ranges ${el.seekable.length}`));
+            else setTimeout(check,25);
+        };check();
+    })""", [seconds,tolerance])
+
+
 def seek(scope, seconds):
     slider = scope.locator(PREFIX + "seek")
     slider.evaluate("""(input,seconds) => {
@@ -48,7 +59,7 @@ def seek(scope, seconds):
         input.dispatchEvent(new Event('input',{bubbles:true}));
     }""", seconds)
     expect(slider).to_be_enabled()
-    assert abs(audio(scope).evaluate("el => el.currentTime") - seconds) < .35
+    wait_position(scope,seconds)
 
 
 def click_play(scope):
@@ -137,9 +148,9 @@ with sync_playwright() as playwright:
     wait_audio(single,"paused")
     seek(single,1)
     button(single,"forward").click()
-    assert audio(single).evaluate("el=>el.currentTime")>=10.8
+    wait_position(single,11,.3)
     button(single,"back").click()
-    assert abs(audio(single).evaluate("el=>el.currentTime")-1)<.5
+    wait_position(single,1,.5)
     volume=single.locator(PREFIX+"volume")
     volume.evaluate("el=>{el.value=.35;el.dispatchEvent(new Event('input',{bubbles:true}));}")
     assert abs(audio(single).evaluate("el=>el.volume")-.35)<.02
@@ -193,7 +204,7 @@ with sync_playwright() as playwright:
     finally:
         page.mouse.up()
     assert audio(single).evaluate("el=>el.paused")
-    assert audio(single).evaluate("el=>el.currentTime")>4.45
+    wait_position(single,4.7)
     assert page.evaluate("window.__rpciGrains.some(g=>g.max-g.min>.001)"),"No real scratch PCM grain generated"
     page.mouse.move(cx,cy+radius)
     page.mouse.down()
@@ -204,7 +215,7 @@ with sync_playwright() as playwright:
             page.wait_for_timeout(12)
     finally:
         page.mouse.up()
-    assert abs(audio(single).evaluate("el=>el.currentTime")-4)<.35
+    wait_position(single,4)
     click_play(single)
     art.focus()
     art.press("ArrowRight")

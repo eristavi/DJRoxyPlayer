@@ -55,7 +55,7 @@ mkdir -p "$wp_root/wp-content/mu-plugins"
 cp "$root/tests/engine-fixture.php" "$wp_root/wp-content/mu-plugins/roxyplayer-ci-fixture.php"
 python3 -m http.server 8081 --bind 127.0.0.1 --directory "$fixtures" > "$fixtures/remote.log" 2>&1 &
 remote_pid="$!"
-wp_cmd server --host=127.0.0.1 --port=8080 > "$fixtures/server.log" 2>&1 &
+php -S 127.0.0.1:8080 -t "$wp_root" "$root/tests/media-router.php" > "$fixtures/server.log" 2>&1 &
 server_pid="$!"
 for i in $(seq 1 30); do
   if curl --silent --fail http://127.0.0.1:8080/wp-login.php >/dev/null; then break; fi
