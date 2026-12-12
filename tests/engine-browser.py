@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -186,15 +187,20 @@ with sync_playwright() as playwright:
     assert tags["cover"]=="image/png" and tags["variants"]==["ID3 test"]*3 and tags["legacy"]=="Legacy title" and tags["unsafe"]=="",tags
 
     # Scratching produces actual non-silent PCM grains, with signed angular seek.
+    # The reference document is in a separate tab. Real mouse gestures must
+    # target the foreground tab rather than merely the last inspected document.
+    page.bring_to_front()
     single.scroll_into_view_if_needed()
     seek(single,4)
     art=single.locator(PREFIX+"art")
+    art.scroll_into_view_if_needed()
     rect=art.bounding_box()
     cx,cy=rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2
     radius=rect["width"]*.39
-    page.mouse.move(cx+radius,cy)
+    art.hover(position={"x":rect["width"]/2+radius,"y":rect["height"]/2})
     page.mouse.down()
     try:
+        expect(single.locator(PREFIX+"player")).to_have_class(re.compile("roxyplayer-is-scratching"),timeout=5000)
         # A previous visible player may own the one scratch cache. Await preparation.
         expect(single.locator(PREFIX+"live-message")).to_have_text("",timeout=25000)
         for degrees in range(10,91,10):
@@ -206,9 +212,10 @@ with sync_playwright() as playwright:
     assert audio(single).evaluate("el=>el.paused")
     wait_position(single,4.7)
     assert page.evaluate("window.__rpciGrains.some(g=>g.max-g.min>.001)"),"No real scratch PCM grain generated"
-    page.mouse.move(cx,cy+radius)
+    art.hover(position={"x":rect["width"]/2,"y":rect["height"]/2+radius})
     page.mouse.down()
     try:
+        expect(single.locator(PREFIX+"player")).to_have_class(re.compile("roxyplayer-is-scratching"),timeout=5000)
         for degrees in range(80,-1,-10):
             angle=math.radians(degrees)
             page.mouse.move(cx+radius*math.cos(angle),cy+radius*math.sin(angle))
@@ -243,8 +250,9 @@ with sync_playwright() as playwright:
     assert audio(playlist).evaluate("el=>el.duration")>360
     seek(playlist,20)
     long_art=playlist.locator(PREFIX+"art")
+    long_art.scroll_into_view_if_needed()
     long_rect=long_art.bounding_box()
-    page.mouse.move(long_rect["x"]+long_rect["width"]*.85,long_rect["y"]+long_rect["height"]*.5)
+    long_art.hover(position={"x":long_rect["width"]*.85,"y":long_rect["height"]*.5})
     page.mouse.down()
     expect(playlist.locator(PREFIX+"live-message")).to_contain_text("silent vinyl seeking")
     page.mouse.up()
