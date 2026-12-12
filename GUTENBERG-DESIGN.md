@@ -35,3 +35,28 @@ This is an approved standalone mockup, not an installed WordPress block. Its sam
 - Git blob: `2a6cdd352db15fe79e954d749ba09cc2a2d35ea3`
 
 Preserve this HTML file unchanged as the playlist block reference. The original Single Player design and base player remain unchanged.
+
+## Approved Pop-out Player block
+
+Approved on 12 December 2026.
+
+[roxy-gutenberg-popout-player-revised.html](roxy-gutenberg-popout-player-revised.html) is the authoritative approved HTML reference for the Pop-out Player Gutenberg block. This revised mockup supersedes the earlier unapproved pop-out prototype.
+
+The block offers a single track (Media Library or direct URL) or a saved playlist as its source. Its website presentation is a button or artwork launcher, rather than an embedded player. The independent browser pop-out retains the approved base player. Reopening the same source focuses the existing window; a different source can replace the source in that window. Playback is independent of the original page, subject to browser popup and autoplay policies.
+
+### Independent appearance settings
+
+- Launcher appearance: button text, size, color, and independent button corner style (Sharp 4 px, Soft 18 px by default, Round 28 px); artwork style and size for artwork launchers; alignment.
+- Pop-out player appearance: global inheritance and per-block overrides for theme, accent, waveform style and height, player corner style, artwork visibility, and credit.
+- Button corner style and player corner style are independent. Resetting player settings must not reset launcher configuration. Button-specific controls are hidden for artwork launchers, and their previous values are retained when switching back to Button.
+
+The file is a standalone interactive design mockup with simulated WordPress integration and sample playlist playback, not an installed WordPress block.
+
+### Integrity
+
+- File: `roxy-gutenberg-popout-player-revised.html`
+- Size: 148,462 bytes
+- SHA-256: `3ea61d63ec55b2244bdf03e675ad965eeb9a323b488c5d7c2bd318471d2a4e52`
+- Git blob: `95f1a5af026a14c56d95eaec59a3cf65985bdc5f`
+
+Preserve this revised file unchanged. The original player baseline and the approved Single Player and Playlist Player references remain unchanged.
