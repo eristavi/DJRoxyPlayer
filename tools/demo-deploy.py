@@ -20,8 +20,8 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.7"
-PREVIOUS = "0.0.6"
+TARGET = "0.0.8"
+PREVIOUS = "0.0.7"
 PREVIOUS_SHA = "7367b168a0484ca4686fab330df5231be6a480bcbf1784f9053440170832f8bd"
 ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js"]
 ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"
@@ -364,8 +364,9 @@ class Client:
         receiver = visitor.request("/?roxyplayer_window=1", stage="Independent player receiver")
         require(all(marker in receiver for marker in (
             b"data-roxyplayer-window", b"data-roxyplayer-deck",
-            b"data-roxyplayer-files", b"data-roxyplayer-load",
-        )) and b"data-roxyplayer-config" not in receiver,
+        )) and not any(marker in receiver for marker in (
+            b"data-roxyplayer-config", b"data-roxyplayer-files", b"data-roxyplayer-load",
+        )),
                 "Independent player shell missing or contains unexpected source data.")
         page = Page(receiver)
         modules = [script for script in page.scripts if script.get("type") == "module"]
