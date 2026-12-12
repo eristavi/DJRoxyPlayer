@@ -50,7 +50,7 @@
 	function MediaButton({ type, value, onSelect, toolbar = false, disabled = false, label }) {
 		const render = ({ open }) => toolbar
 			? h(ToolbarButton, { onClick: open, disabled, label }, label)
-			: h(Button, { variant: 'secondary', onClick: open, disabled, className: 'roxyplayer-block-media-button' }, label);
+			: h(Button, { variant: 'secondary', onClick: open, disabled, className: 'roxyplayer-block-media-button', icon: type === 'audio' ? 'upload' : undefined }, label);
 		return h(MediaUploadCheck, {
 			fallback: toolbar ? null : h(Button, { variant: 'secondary', disabled: true }, label),
 		}, h(MediaUpload, { allowedTypes: [type], multiple: false, value: value || undefined, onSelect, render }));
@@ -148,7 +148,7 @@
 						h('div', { className: 'roxyplayer-block-property-heading' }, h('span', null, tr('Waveform height')), inherit('waveHeight')),
 						h(RangeControl, {
 							label: tr('Waveform height'), hideLabelFromVision: true, value: effective.waveHeight,
-							min: 36, max: 100, step: 4, onChange: value => { if (Number.isInteger(value)) set('waveHeight', value); },
+							min: 36, max: 100, step: 4, withInputField: false, onChange: value => { if (Number.isInteger(value)) set('waveHeight', value); },
 							__nextHasNoMarginBottom: true,
 						}),
 						h('span', { className: 'roxyplayer-block-help' }, sprintf(tr('%d px'), effective.waveHeight))
@@ -172,6 +172,7 @@
 		const [engine, setEngine] = useState(null);
 		const [engineError, setEngineError] = useState(false);
 		const [demo, setDemo] = useState(null);
+		const [demoError, setDemoError] = useState(false);
 		const [result, setResult] = useState(null);
 		const [detected, setDetected] = useState(null);
 		const [urlOpen, setUrlOpen] = useState(false);
@@ -196,8 +197,8 @@
 		useEffect(() => {
 			if (selected) return;
 			let live = true;
-			loadDemo().then(track => { if (live) setDemo(track); })
-				.catch(() => { if (live) setEngineError(true); });
+			loadDemo().then(track => { if (live) { setDemo(track); setDemoError(false); } })
+				.catch(() => { if (live) setDemoError(true); });
 			return () => { live = false; };
 		}, [selected]);
 
@@ -268,7 +269,7 @@
 		const automaticTitle = automatic.autoTitle || automatic.fallbackTitle || '';
 		const automaticArtist = automatic.autoArtist || '';
 		const automaticArtwork = automatic.artwork || automatic.embeddedArtwork || '';
-		const sourceName = selected ? resolved?.src ? filename(resolved.src) : sourceType === 'url' ? filename(audioUrl) : tr('Audio attachment') : 'sunset-sessions.wav';
+		const sourceName = selected ? resolved?.src ? filename(resolved.src) : sourceType === 'url' ? filename(audioUrl) : tr('Audio attachment') : demo?.file?.name || tr('Illustrative demo track');
 		const sourceLabel = selected ? (sourceType === 'media' ? tr('Media Library') : tr('Direct URL')) : tr('Illustrative demo track');
 
 		const choose = (next) => {
@@ -292,12 +293,12 @@
 			override !== undefined && h(Button, { variant: 'link', onClick: () => setAttributes({ [key]: undefined }) }, tr('Restore automatic'))
 		);
 
-		const status = engineError || mountError
+		const status = engineError || mountError || (!selected && demoError)
 			? tr('The interactive player could not load. Reload the editor and try again.')
-			: waiting && !playable ? tr('Loading audio preview…')
+			: (!engine || (waiting && !playable)) ? tr('Loading audio preview…')
 			: current?.error || (selected && !playable && !waiting ? tr('Audio unavailable. Replace the source or verify access to the recording.') : '')
 			|| (!selected ? tr('Silent demo · select your own audio in the block settings.') : tr('Interactive preview · uses the shared RoxyPlayer engine.'));
-		const unavailable = !playable || engineError || mountError;
+		const unavailable = !engine || !playable || engineError || mountError;
 		const isolatePointer = event => {
 			if (event.target.closest('button,input,[role="slider"]')) event.stopPropagation();
 		};
@@ -314,7 +315,7 @@
 					h(PanelBody, { title: tr('Audio source'), initialOpen: true },
 						h('div', { className: 'roxyplayer-block-source-buttons' },
 							h(MediaButton, { type: 'audio', value: audioId, onSelect: selectAudio, label: tr('Media Library') }),
-							h(Button, { variant: 'secondary', onClick: () => setUrlOpen(true) }, tr('From URL'))
+							h(Button, { variant: 'secondary', icon: 'admin-links', onClick: () => setUrlOpen(true) }, tr('From URL'))
 						),
 						h('div', { className: 'roxyplayer-block-source-current' },
 							h('span', { className: 'dashicons dashicons-media-audio', 'aria-hidden': true }),
@@ -322,8 +323,7 @@
 							waiting && h(Spinner)
 						),
 						h('p', { className: 'roxyplayer-block-help' }, tr('Select or upload an audio file through the native WordPress Media Library, or enter a direct audio URL.')),
-						selected && !playable && !waiting && h(Notice, { status: 'warning', isDismissible: false }, current?.error || tr('The audio source is unavailable.')),
-						selected && h(Button, { variant: 'link', onClick: () => choose({ sourceType: '', audioId: 0, audioUrl: '' }) }, tr('Remove audio'))
+						selected && !playable && !waiting && h(Notice, { status: 'warning', isDismissible: false }, current?.error || tr('The audio source is unavailable.'))
 					),
 					h(PanelBody, { title: tr('Track details'), initialOpen: true },
 						field('titleOverride', tr('Track title'), automaticTitle, titleOverride),
@@ -353,7 +353,7 @@
 					onPointerDown: isolatePointer, onMouseDown: isolatePointer, onClick: isolatePointer, onKeyDown: isolateKeyboard,
 				}, h('div', { className: 'roxyplayer-player', 'data-roxyplayer-deck': '' })),
 				unavailable && h('div', { className: 'roxyplayer-block-preview-placeholder' },
-					(waiting || (!engine && !engineError) || (!selected && !demo && !engineError)) && h(Spinner),
+					(waiting || (!engine && !engineError) || (!selected && !demo && !engineError && !demoError)) && h(Spinner),
 					h('p', null, status)
 				),
 				h('p', { className: 'roxyplayer-block-caption', role: 'status' }, status)

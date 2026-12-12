@@ -16,6 +16,7 @@ final class Blocks {
 	public const REST_NS     = 'roxyplayer/v1';
 	public const SINGLE_PATH = '/single-preview';
 	private const MAX_PREVIEW_BYTES = 16384;
+	private static bool $editor_config_added = false;
 
 	/** Register core block metadata and versioned, shared assets on init. */
 	public static function register(): void {
@@ -27,11 +28,21 @@ final class Blocks {
 		wp_register_script(
 			self::EDITOR,
 			plugins_url( 'assets/block-editor.js', $plugin ),
-			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n', 'wp-api-fetch', 'wp-data' ),
+			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n', 'wp-api-fetch' ),
 			Engine::VERSION,
 			true
 		);
 		wp_set_script_translations( self::EDITOR, 'roxyplayer-lite' );
+		register_block_type( $path, array( 'render_callback' => array( self::class, 'render_single' ) ) );
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'editor_config' ) );
+	}
+
+	/** Read editor configuration only on actual editor screens, not unrelated frontend requests. */
+	public static function editor_config(): void {
+		if ( self::$editor_config_added ) {
+			return;
+		}
+		$plugin = dirname( __DIR__ ) . '/roxyplayer-lite.php';
 
 		// Native server metadata is the source of the editor attributes and supports.
 		$config = array(
@@ -45,10 +56,8 @@ final class Blocks {
 		);
 		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( false !== $json ) {
-			wp_add_inline_script( self::EDITOR, 'const roxyplayerBlockConfig = Object.freeze(' . $json . ');', 'before' );
+			self::$editor_config_added = wp_add_inline_script( self::EDITOR, 'const roxyplayerBlockConfig = Object.freeze(' . $json . ');', 'before' );
 		}
-
-		register_block_type( $path, array( 'render_callback' => array( self::class, 'render_single' ) ) );
 	}
 
 	private static function id( mixed $value ): int {

@@ -2,19 +2,23 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.5
+Stable tag: 0.0.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Development build with native playlist management, a shared audio engine and global Settings Design Studio. Gutenberg blocks remain later batches.
+Development build with native playlist management, a shared audio engine, global Settings Design Studio and the Single Player Gutenberg block.
 
 == Description ==
 
-RP-01 provides site-scoped database tables, approved settings defaults, lifecycle handling and native menu registration. RP-02 adds playlist management, source selection, inline metadata, artwork, ordering, duplication and safe deletion. RP-03 adds the shared native audio engine, source adapter, waveform, scratch, artwork and independent pop-out transport. RP-04 adds global appearance settings, native Save/Reset flow, live Single, Playlist and Pop-out previews, sparse per-property inheritance, and the explicit uninstall data-deletion preference. Gutenberg blocks remain in their designated batches.
+RP-01 provides site-scoped database tables, approved settings defaults, lifecycle handling and native menu registration. RP-02 adds playlist management, source selection, inline metadata, artwork, ordering, duplication and safe deletion. RP-03 adds the shared native audio engine, source adapter, waveform, scratch, artwork and independent pop-out transport. RP-04 adds global appearance settings, native Save/Reset flow, live Single, Playlist and Pop-out previews, sparse per-property inheritance, and the explicit uninstall data-deletion preference. RP-05 registers the native dynamic Single Player Gutenberg block with Media Library and direct URL sources, independent metadata and artwork overrides, native alignment, live preview and per-property settings inheritance. Playlist and Pop-out Gutenberg blocks remain in their designated batches.
 
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.6 =
+* RP-05: native Single Player Gutenberg block, shared live editor preview and dynamic frontend rendering.
+* Media Library or direct URL sources, metadata and artwork overrides, native alignment, global appearance inheritance and independent pop-out playback.
 
 = 0.0.5 =
 * RP-04.1: responsive administration gutters, aligned native controls, full-width mobile playlist fields and compact track rows.

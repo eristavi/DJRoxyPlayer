@@ -60,10 +60,12 @@
     "html": false
   },
   "editorScript": "roxyplayer-block-editor",
-  "editorStyle": "roxyplayer-block-editor",
-  "style": [
-    "roxyplayer-engine",
-    "roxyplayer-block-style"
+  "editorStyle": [
+    "roxyplayer-block-style",
+    "roxyplayer-block-editor"
   ],
-  "viewScriptModule": "roxyplayer/engine"
+  "viewScriptModule": "roxyplayer/engine",
+  "viewStyle": [
+    "roxyplayer-block-style"
+  ]
 }
