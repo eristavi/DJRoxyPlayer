@@ -8,6 +8,8 @@
 
 ## 1. Authority and scope
 
+**Mandatory design lock:** Read [DESIGN-LOCK.md](DESIGN-LOCK.md) before every batch. Approved visual, behavioral and architectural decisions are frozen; reference integrity and design conformance are mandatory merge and deployment gates. Any deviation requires explicit prior owner approval.
+
 This is the consolidated WordPress integration specification derived from the approved design discussion, the original player technical handover and the final interactive HTML references. The original [HANDOVER.md](HANDOVER.md) and [roxy-player-base.html](roxy-player-base.html) remain immutable Baseline 01 references. [GUTENBERG-DESIGN.md](GUTENBERG-DESIGN.md) records the approved Gutenberg designs. This handover adds the WordPress integration, not a replacement player design.
 
 Implement the approved functionality, appearance and workflows rather than redesigning them. Retain the exact source mockups as reference files; develop production PHP, JavaScript and CSS separately. Where mockups simulate WordPress or contain silent demo data, replace simulations with real WordPress integration. Do not copy illustrative sample playlists into production installations. No PHP plugin or deployment workflow has been implemented by this consolidation.

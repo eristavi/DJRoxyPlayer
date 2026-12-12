@@ -21,6 +21,10 @@ The batch identifiers and boundaries below are a proposed engineering sequence, 
 
 ## Batch execution contract
 
+**Mandatory design lock:** Read [DESIGN-LOCK.md](DESIGN-LOCK.md) before every batch. Approved visual, behavioral and architectural decisions are frozen; reference integrity and design conformance are mandatory merge and deployment gates. Any deviation requires explicit prior owner approval.
+
+RP-01 must implement the automated immutable-reference integrity gate. Every batch must include the applicable design-conformance evidence described in the lock, including visual and interaction regression checks for affected production UI. No merge or deployment with an unresolved design deviation.
+
 1. Read the current specification, exact reference and previous batch results. Create a focused working branch from current main. Preserve source reference hashes.
 2. Implement only that batch's scope; avoid unrelated refactors and changes to other projects. Add unit/integration and browser regressions for the changed behavior.
 3. Run required CI. Diagnose and fix failures; do not hide failures by removing meaningful coverage or weakening assertions. Check WordPress 6.9 minimum and then-current supported versions, PHP 8.3 minimum and supported newer versions; test MySQL and MariaDB target environments. No PHP 7.4 or 8.2 requirement. Browser automation should cover Chromium, Firefox and WebKit; verify real Safari/iOS, Android and Edge where available, reporting actual coverage.
