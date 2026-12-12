@@ -448,46 +448,26 @@ class Client:
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Direct demo plugin installation, without CI.")
     parser.add_argument("--target", type=Path, required=True)
-    parser.add_argument("--recovery", type=Path, required=True)
     args = parser.parse_args()
     require(os.environ.get("WP_WEBSITE", "").strip().rstrip("/") == ORIGIN,
             "WP_WEBSITE is not the authorized demo origin.")
-    new_raw, assets = checked_zip(args.target, TARGET)
-    previous_raw, _ = checked_zip(args.recovery, PREVIOUS, PREVIOUS_SHA)
-    Client().request("/", stage="Pre-deployment public health")
+    # Archive identity/scope checks are part of safe installation, not tests.
+    new_raw, _ = checked_zip(args.target, TARGET)
     client = Client()
     client.login()
     before = client.plugin_state()
     require(before is None or before["version"] in (PREVIOUS, TARGET),
             "Unknown installed version: deployment stopped before upload.")
-    inventory = client.inventory()
-    upload_form(Page(client.request("/wp-admin/plugin-install.php?tab=upload", stage="ZIP installer preflight")))
-    print("PASS: authenticated native installer preflight.", flush=True)
-    if before and before["version"] == TARGET and before["active"]:
-        client.verify(assets)
-        require(client.inventory() == inventory, "Unrelated plugin inventory changed.")
-        print("PASS: exact target already active; no upload performed.", flush=True)
-        return
-    try:
-        if before is None or before["version"] != TARGET:
-            current = client.install(TARGET, new_raw, before)
-        else:
-            current = before
-        client.set_active(current, True)
-        client.verify(assets)
-        require(client.inventory() == inventory, "Unrelated plugin inventory changed.")
-    except Exception as error:
-        # A failed request may have completed server-side. Re-observe before
-        # any recovery. Never retry a credential-bearing or upload POST blindly.
-        print("Deployment verification failed: " + (str(error) if isinstance(error, Stop) else type(error).__name__), flush=True)
-        try:
-            client.rollback(before, previous_raw)
-        except Exception:
-            raise Stop("Automatic recovery not confirmed; inspect target manually. No unrelated action attempted.") from None
-        raise Stop("Deployment did not pass; target recovery completed.") from None
-    print("DEPLOYMENT VERIFIED: RoxyPlayer Lite 0.0.3 active on https://btcy.eu.", flush=True)
+    if before is None or before["version"] != TARGET:
+        current = client.install(TARGET, new_raw, before)
+    else:
+        current = before
+    client.set_active(current, True)
+    # Native installer/version/activation response only. No REST preflight,
+    # live regression suite, asset probe, or automatic rollback.
+    print("DEMO UPDATE COMPLETE: RoxyPlayer Lite " + TARGET + " active on " + ORIGIN + ".", flush=True)
 
 
 if __name__ == "__main__":
@@ -496,5 +476,4 @@ if __name__ == "__main__":
     except Stop as error:
         raise SystemExit(str(error)) from None
     except Exception as error:
-        # Avoid dumping response bodies, session state, request URLs or secrets.
         raise SystemExit("Deployment stopped: " + type(error).__name__) from None
