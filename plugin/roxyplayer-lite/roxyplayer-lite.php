@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: RoxyPlayer Lite
- * Description: WordPress-native audio playlists and shared player engine.
- * Version: 0.0.3
+ * Description: WordPress-native audio playlists, shared player engine and global appearance settings.
+ * Version: 0.0.4
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Author: Revaz Eristavi
@@ -24,11 +24,13 @@ require_once __DIR__ . '/includes/class-playlist-repository.php';
 require_once __DIR__ . '/includes/class-playlist-writer.php';
 require_once __DIR__ . '/includes/class-playlist-admin.php';
 require_once __DIR__ . '/includes/class-admin-menu.php';
+require_once __DIR__ . '/includes/class-settings-admin.php';
 
 require_once __DIR__ . '/includes/class-engine-source.php';
 require_once __DIR__ . '/includes/class-engine.php';
 
 Playlist_Admin::register();
+Settings_Admin::register();
 add_filter( 'query_vars', array( Engine::class, 'query_vars' ) );
 add_action( 'template_redirect', array( Engine::class, 'maybe_popup' ), 0 );
 

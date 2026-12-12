@@ -10,11 +10,11 @@ namespace RoxyPlayer;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * RP-03 public rendering contract. Gutenberg and Settings bind it in later batches.
+ * Shared rendering contract for the Settings Studio and Gutenberg players.
  */
 final class Engine {
 
-	public const VERSION = '0.0.3';
+	public const VERSION = '0.0.4';
 	public const STYLE   = 'roxyplayer-engine';
 	public const MODULE  = 'roxyplayer/engine';
 

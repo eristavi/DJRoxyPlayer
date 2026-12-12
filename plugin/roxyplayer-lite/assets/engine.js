@@ -6,9 +6,9 @@ import {
 	N, DISC_PERIOD, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.3';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.3';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.3';
+} from './engine-media.js?ver=0.0.4';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.4';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.4';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -35,6 +35,7 @@ function normalizeTrack(raw) {
 	const src = file ? '' : safeUrl(raw.src);
 	const track = {
 		file, src, url: file ? URL.createObjectURL(file) : src,
+		demo: !!file && raw.demo === true,
 		source: file ? 'local' : raw.source === 'media' ? 'media' : 'url',
 		titleOverride: optional(raw.titleOverride),
 		artistOverride: optional(raw.artistOverride),
@@ -63,7 +64,7 @@ function releaseTrack(track) {
 /** Return a bounded, structured-clone-safe transfer, with no object URLs. */
 function transferTrack(track) {
 	return {
-		file: track.file, src: track.src, source: track.source,
+		file: track.file, src: track.src, source: track.source, demo: track.demo,
 		titleOverride: track.titleOverride, artistOverride: track.artistOverride,
 		autoTitle: track.autoTitle, autoArtist: track.autoArtist,
 		fallbackTitle: track.fallbackTitle, customArtwork: track.customArtwork,
@@ -82,6 +83,8 @@ class Player {
 		this.root = root;
 		this.el = $('[data-roxyplayer-deck]',root);
 		this.popup = !!options.popup;
+		this.studioPreview = !!options.studioPreview;
+		this.windowPreview = !!options.windowPreview;
 		this.transport = options.transport;
 		this.id = 'roxyplayer-deck-' + (++sequence) + '-' + Math.random().toString(36).slice(2,10);
 		this.lifetime = new AbortController();
@@ -114,7 +117,7 @@ class Player {
 			paintAppearance(root,this.el,this.appearance,scheme,this.popup);
 			return;
 		}
-		this.el.innerHTML = markup(this.id,this.playlist,this.popup);
+		this.el.innerHTML = markup(this.id,this.playlist,this.popup || this.windowPreview);
 		this.audio = $('audio',this.el);
 		this.audio.volume = Number.isFinite(config.volume) ? clamp(config.volume,0,1) : .8;
 		this.audio.muted = !!config.muted;
@@ -288,7 +291,7 @@ class Player {
 		this.artist.textContent=t.artist;
 		paintCover(this.coverHolder,t);
 		$(sel('format'),this.el).textContent=t.format;
-		this.status.textContent=t.url ? (t.peaks?'Audio':'Progress only') : 'Unavailable';
+		this.status.textContent=t.demo ? 'Demo' : t.url ? (t.peaks?'Audio':'Progress only') : 'Unavailable';
 		this.setMessage(t.url?'':'This audio source is unavailable.');
 		this.playButton.disabled=!t.url;
 		this.audio.pause();
@@ -415,7 +418,7 @@ class Player {
 	}
 
 	readMetadata(track) {
-		if(!track?.url||track.metadataChecked||track.metadataPending||this.disposed) return;
+		if(!track?.url||track.demo||track.metadataChecked||track.metadataPending||this.disposed) return;
 		// Native metadata may already supply everything needed. Otherwise read
 		// bounded ID3 ranges for the selected or visible track, not all files.
 		if(track.customArtwork&&track.titleOverride!==null&&track.artistOverride!==null) {
@@ -474,7 +477,7 @@ class Player {
 
 	prepare(forceScratch=false) {
 		const track=this.track;
-		if(this.disposed||!track?.url||!this.visible||!Number.isFinite(track.duration)||track.duration<=0) return null;
+		if(this.disposed||!track?.url||track.demo||!this.visible||!Number.isFinite(track.duration)||track.duration<=0) return null;
 		this.readMetadata(track);
 		if(this.analysisTask) return this.analysisTask;
 		if(this.analysisComplete&&!forceScratch)return null;
@@ -535,6 +538,7 @@ class Player {
 		getComputedStyle(this.vinyl).animationPlayState;
 		gesture.animation=this.vinyl.getAnimations?.().find(a=>a.animationName==='roxyplayer-spin');
 		if(gesture.animation) gesture.animationTime=Number(gesture.animation.currentTime)||0;
+		if(track.demo) return; // Silent illustrative recordings support native seek and jog only.
 		if(this.duration>360||(track.file&&track.file.size>35*1024*1024)) {
 			this.setMessage('Long track: silent vinyl seeking is available. Audible scratching needs a shorter track.'); return;
 		}
@@ -631,6 +635,19 @@ export function mountPlayer(root,config,options={}) {
 }
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
+
+/** Update only the Settings Studio previews and their acknowledged window. */
+export function updateStudioAppearance(value) {
+	const resolved = appearance(value);
+	for (const player of players) {
+		if (player.studioPreview) player.setAppearance(resolved);
+	}
+	const previous = sender?.last?.player;
+	if (previous?.studioPreview && previous.disposed) {
+		previous.appearance = resolved;
+		sender.appearance(previous);
+	}
+}
 
 function bootstrap() {
 	const windowRoot=document.querySelector('[data-roxyplayer-window]');

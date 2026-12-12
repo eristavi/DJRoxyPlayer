@@ -36,7 +36,10 @@ final class Admin_Menu {
 		Playlist_Admin::assets( $hook, $plugin_file );
 
 		add_submenu_page( 'roxyplayer', $playlists, $playlists, 'manage_options', 'roxyplayer', array( self::class, 'playlists' ) );
-		add_submenu_page( 'roxyplayer', $settings, $settings, 'manage_options', 'roxyplayer-settings', array( self::class, 'settings' ) );
+		$settings_hook = add_submenu_page( 'roxyplayer', $settings, $settings, 'manage_options', 'roxyplayer-settings', array( self::class, 'settings' ) );
+		if ( $settings_hook ) {
+			Settings_Admin::assets( $settings_hook, $plugin_file );
+		}
 	}
 
 	/**
@@ -49,30 +52,11 @@ final class Admin_Menu {
 	}
 
 	/**
-	 * Development-only landing screen; approved Design Studio is RP-04.
+	 * Render the approved Settings Design Studio.
 	 *
 	 * @return void
 	 */
 	public static function settings(): void {
-		self::foundation_screen( __( 'Settings', 'roxyplayer-lite' ) );
-	}
-
-	/**
-	 * Display a native, clearly identified foundation status.
-	 *
-	 * @param string $title Approved screen title.
-	 * @return void
-	 */
-	private static function foundation_screen( string $title ): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this screen.', 'roxyplayer-lite' ) );
-		}
-
-		echo '<div class="wrap"><h1>' . esc_html( $title ) . '</h1>';
-		wp_admin_notice(
-			esc_html__( 'Development build. The approved Settings Design Studio is not yet implemented.', 'roxyplayer-lite' ),
-			array( 'type' => 'info' )
-		);
-		echo '</div>';
+		Settings_Admin::render();
 	}
 }
