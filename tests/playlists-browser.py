@@ -21,8 +21,16 @@ def click_action(page, action, scope=None):
 def choose_media(page, attachment_id):
     modal = page.locator(".media-modal")
     expect(modal).to_be_visible(timeout=15000)
+    tab = modal.get_by_role('tab', name='Media Library', exact=True)
+    if tab.count() and tab.get_attribute('aria-selected') != 'true':
+        tab.click()
     item = modal.locator(f'.attachment[data-id="{attachment_id}"]').first
-    expect(item).to_be_visible(timeout=15000)
+    try:
+        expect(item).to_be_visible(timeout=15000)
+    except AssertionError:
+        page.screenshot(path=str(OUT / f'{BROWSER}-media-picker-failure.png'))
+        print('Native media picker: ' + modal.inner_text()[:1000])
+        raise
     item.click()
     button = modal.locator(".media-button-select").first
     expect(button).to_be_enabled()
@@ -46,6 +54,8 @@ with sync_playwright() as playwright:
     page.wait_for_url("**/wp-admin/**")
     page.goto(ADMIN)
     expect(page.locator(".roxyplayer-root")).to_be_visible()
+    denied = page.request.post(BASE + '/wp-admin/admin-ajax.php', form={'action': 'roxyplayer_playlist_mutation', 'payload': '{}'})
+    assert denied.status == 403, 'Missing nonce was accepted'
     expect(page.get_by_text("No playlists yet", exact=True)).to_be_visible()
     page.screenshot(path=str(OUT / f"{BROWSER}-overview-empty.png"), full_page=True)
 

@@ -292,6 +292,10 @@
 			multiple: kind === 'audio',
 		});
 		const frame = mediaFrame;
+		// The core Library state defaults to Upload Files for a new user.
+		// Set our frame's content locally without persisting a global user setting.
+		frame.state('library').set({ content: 'browse', contentUserSetting: false });
+		frame.on('open', () => frame.content.mode('browse'));
 		frame.on('select', () => callback(frame.state().get('selection').toJSON()));
 		if (restore) {
 			frame.on('open', () => {
