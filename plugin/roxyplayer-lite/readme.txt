@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.8
+Stable tag: 0.0.9
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,9 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.9 =
+* RP-06.2: identify the current playlist or single recording in the independent window header and its Settings preview, retaining the brand icon and existing playback behavior.
 
 = 0.0.8 =
 * RP-06.1: fix shared track-title contrast and isolate heading typography from website themes.

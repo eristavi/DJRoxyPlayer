@@ -32,7 +32,8 @@
 .roxyplayer-settings .roxyplayer-studio-mode button { background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 12px;color:#62656d;line-height:1.5;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer }
 .roxyplayer-settings .roxyplayer-studio-mode button[aria-pressed="true"] { background:#fff;border-color:#d5d7dc;color:#202126;box-shadow:0 1px 3px #0000000c }
 .roxyplayer-settings .roxyplayer-studio-chrome { display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--roxyplayer-player-line);background:var(--roxyplayer-player-deep);color:var(--roxyplayer-player-muted);font-size:11px }
-.roxyplayer-settings .roxyplayer-studio-chrome strong { font-weight:650;color:var(--roxyplayer-player-text) }
+.roxyplayer-settings .roxyplayer-studio-chrome strong { font-weight:650;color:var(--roxyplayer-player-text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.roxyplayer-settings .roxyplayer-studio-chrome img,.roxyplayer-settings .roxyplayer-studio-chrome span { flex:none }
 .roxyplayer-settings .roxyplayer-studio-chrome span { margin-left:auto;font-size:10px }
 .roxyplayer-settings .roxyplayer-studio-window-info { display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:10px;color:#62656d }
 .roxyplayer-settings .roxyplayer-studio-window-info span { display:flex;align-items:center;gap:5px }
