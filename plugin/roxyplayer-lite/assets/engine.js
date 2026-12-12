@@ -57,7 +57,7 @@ function normalizeTrack(raw) {
 function releaseTrack(track) {
 	if (track.file) URL.revokeObjectURL(track.url);
 	if (track.embeddedUrl) URL.revokeObjectURL(track.embeddedUrl);
-	forgetFile(track.file);
+	forgetFile(track);
 }
 
 /** Return a bounded, structured-clone-safe transfer, with no object URLs. */
@@ -283,6 +283,7 @@ class Player {
 	renderTrack() {
 		const t=this.track;
 		this.cancelAnalysis();
+		if(t.metadataChecked&&!t.embeddedUrl&&!t.embeddedArtwork)t.metadataChecked=false;
 		this.title.textContent=t.title;
 		this.artist.textContent=t.artist;
 		paintCover(this.coverHolder,t);
@@ -382,7 +383,7 @@ class Player {
 		this.stopFrame();
 		this.refreshPlay();
 	}
-	toggle() { this.playing?this.pause():this.play(); }
+	toggle() { if(this.playing){this.transport?.manual?.(this);this.pause();}else this.play(); }
 
 	select(index) {
 		if(!Number.isInteger(index)||index<0||index>=this.tracks.length||index===this.index) return;
@@ -464,34 +465,37 @@ class Player {
 
 	cancelAnalysis() {
 		this.analysisController?.abort();
-		forgetFile(this.analysisInput);
+		if(this.analysisTrack)forgetFile(this.analysisTrack);
 		this.analysisController=null;
-		this.analysisInput=null;
+		this.analysisTrack=null;
+		this.analysisComplete=false;
 		this.analysisTask=null;
 	}
 
-	prepare() {
+	prepare(forceScratch=false) {
 		const track=this.track;
 		if(this.disposed||!track?.url||!this.visible||!Number.isFinite(track.duration)||track.duration<=0) return null;
 		this.readMetadata(track);
 		if(this.analysisTask) return this.analysisTask;
+		if(this.analysisComplete&&!forceScratch)return null;
+		if(track.peaks&&!forceScratch&&track.duration>360)return null;
 		if(track.duration>900||(track.file&&track.file.size>35*1024*1024)) return null;
 		// Only the selected, visible recording is decoded. One fetch/decode job
 		// is admitted at a time across all embedded instances.
 		const controller=new AbortController();
 		this.analysisController=controller;
+		this.analysisTrack=track;
 		if(!track.peaks) this.status.textContent='Analyzing…';
 		const task=analysisQueue.then(async()=>{
 			const signal=controller.signal;
 			if(signal.aborted) return null;
 			const file=await analysisFile(track,signal);
 			if(signal.aborted||!file) return null;
-			this.analysisInput=file;
 			// A range-ignorant host may still allow the bounded full analysis.
 			const tags=await readMP3Metadata(file);
 			if(signal.aborted) return null;
 			this.applyTags(track,tags);
-			const buffer=await decodeFile(file,track.duration,signal);
+			const buffer=await decodeFile(file,track.duration,signal,track);
 			if(signal.aborted||this.track!==track) return null;
 			track.peaks=wavePeaks(buffer);
 			this.status.textContent='Audio';
@@ -506,7 +510,9 @@ class Player {
 		});
 		// Do not retain decoded PCM through a settled promise. Only the bounded
 		// single scratch cache owns a decoded buffer after this job finishes.
-		this.analysisTask=task.then(()=>true);
+		this.analysisTask=task.then(()=>true).finally(()=>{
+			if(this.analysisController===controller){this.analysisComplete=true;this.analysisTask=null;}
+		});
 		analysisQueue=this.analysisTask.then(()=>{},()=>{});
 		return this.analysisTask;
 	}
@@ -519,6 +525,7 @@ class Player {
 		if(this.scratch||event.button!==0||!this.track?.url||!Number.isFinite(this.duration)||this.duration<=0) return;
 		event.preventDefault();
 		this.transport?.manual?.(this);
+		this.transport?.beforeScratch?.(this);
 		const resume=this.playing,position=this.time,track=this.track;
 		this.pause();
 		players.forEach(player=>{if(player!==this)player.pause();});
@@ -535,17 +542,14 @@ class Player {
 			const ctx=audioContext();
 			ctx.resume().catch(()=>{});
 			gesture.voice=new ScratchVoice(ctx);
-			const cached=cachedScratch(this.analysisInput||track.file);
+			const cached=cachedScratch(track);
 			if(cached) { gesture.buffer=cached; this.setMessage(''); return; }
 			this.setMessage('Preparing scratch audio...');
 			this.visible=true;
-			const task=this.prepare();
-			Promise.resolve(task).then(async()=>{
+			const task=this.prepare(true);
+			Promise.resolve(task).then(()=>{
 				if(this.scratch!==gesture) return;
-				let buffer=cachedScratch(this.analysisInput||track.file);
-				if(!buffer&&this.analysisInput&&scratchEligible(this.analysisInput,track.duration)) {
-					buffer=await decodeFile(this.analysisInput,track.duration,this.analysisController?.signal);
-				}
+				const buffer=cachedScratch(track);
 				if(this.scratch!==gesture) return;
 				if(!buffer||buffer.length*buffer.numberOfChannels*4>SCRATCH_MAX_BYTES) {
 					this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;

@@ -90,6 +90,8 @@ final class Engine {
 			return '<p>' . esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p>';
 		}
 
+		// JSON_HEX_* protects this inert data element, including closing script tags.
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The configuration is safely JSON encoded above.
 		return '<div class="roxyplayer-engine" data-roxyplayer-engine><div class="roxyplayer-player" data-roxyplayer-deck></div><script type="application/json" data-roxyplayer-config>' . $json . '</script></div>';
 	}
 

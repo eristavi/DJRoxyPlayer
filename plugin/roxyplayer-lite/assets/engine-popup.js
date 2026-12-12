@@ -44,7 +44,7 @@ export class Sender {
 		if(!target||new URL(target).origin!==origin||new URL(target).searchParams.get('roxyplayer_window')!=='1') {
 			player.setMessage('Independent player address is unavailable.');return;
 		}
-		this.cancel(false);
+		this.cancel(true);
 		const features='popup=yes,width=460,height='+Math.min(player.playlist?930:670,Math.max(350,screen.availHeight-80))+',resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no';
 		let popup;
 		try { popup=window.open('',WINDOW_NAME,features); } catch {}
@@ -101,7 +101,7 @@ export class Sender {
 			const player=p.player;
 			if(player.disposed||player.track!==p.track) {this.cancel(true);return;}
 			if(m.type==='ready'&&p.phase==='hello') {
-				if(m.key===player.key&&!player.playing) {
+				if(m.key===player.key&&!player.playing&&!(this.last?.player===player&&this.last.track!==player.track)) {
 					this.last={id:m.id,player,track:player.track};
 					send(this.popup,'focus',m.id,{appearance:player.appearance});
 					this.cancel(false);
@@ -143,10 +143,11 @@ export class Sender {
 	manual(player) {
 		if(this.pending?.player===player)this.cancel(true);
 	}
+	beforeScratch(player) {this.beforePlay(player);}
 	trackChanged(player) {
 		if(this.pending?.player===player)this.cancel(true);
-		// A changed source must be transferred anew, not mistaken for focus.
-		if(this.last?.player===player)this.last=null;
+		// Retain the acknowledged token so a subsequent embedded play can
+		// pause the independent window even after the local source changed.
 	}
 	appearance(player) {
 		const token=this.last?.player===player?this.last.id:this.pending?.player===player?this.pending.id:null;

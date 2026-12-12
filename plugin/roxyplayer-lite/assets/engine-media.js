@@ -256,21 +256,21 @@ export function audioContext() {
 	return context ||= new Ctx();
 }
 
-export function forgetFile(file) {
-	if (scratchCache?.file === file) scratchCache = null;
+export function forgetFile(key) {
+	if (scratchCache?.key === key) scratchCache = null;
 }
 
 /** Serial decode prevents a collection from decoding all tracks concurrently. */
-export function decodeFile(file, duration, signal) {
+export function decodeFile(file, duration, signal, key = file) {
 	if (!file || file.size > MAX_INPUT || !Number.isFinite(duration) || duration <= 0 || duration > 900) return Promise.reject(new Error('Audio outside analysis limits'));
-	if (scratchCache?.file === file) return Promise.resolve(scratchCache.buffer);
+	if (scratchCache?.key === key) return Promise.resolve(scratchCache.buffer);
 	if (pending.has(file)) return pending.get(file);
 	const job = queue.then(async () => {
 		if (signal?.aborted) throw new Error('Analysis canceled');
-		if (scratchCache?.file === file) return scratchCache.buffer;
+		if (scratchCache?.key === key) return scratchCache.buffer;
 		const buffer = await audioContext().decodeAudioData(await file.arrayBuffer());
 		if (signal?.aborted) throw new Error('Analysis canceled');
-		if (scratchEligible(file, duration) && buffer.length * buffer.numberOfChannels * 4 <= SCRATCH_MAX_BYTES) scratchCache = { file, buffer };
+		if (scratchEligible(file, duration) && buffer.length * buffer.numberOfChannels * 4 <= SCRATCH_MAX_BYTES) scratchCache = { key, buffer };
 		return buffer;
 	});
 	pending.set(file, job);
@@ -278,8 +278,8 @@ export function decodeFile(file, duration, signal) {
 	return job;
 }
 
-export function cachedScratch(file) {
-	return scratchCache?.file === file ? scratchCache.buffer : null;
+export function cachedScratch(key) {
+	return scratchCache?.key === key ? scratchCache.buffer : null;
 }
 
 /** 180 normalized peak bins, using the original baseline sampling algorithm. */

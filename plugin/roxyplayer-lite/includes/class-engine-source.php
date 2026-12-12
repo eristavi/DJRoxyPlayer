@@ -125,6 +125,7 @@ final class Engine_Source {
 
 		$filename = $src ? rawurldecode( wp_basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) ) : '';
 		$format   = strtoupper( pathinfo( $filename, PATHINFO_EXTENSION ) );
+		$fallback = self::text( pathinfo( $filename, PATHINFO_FILENAME ) );
 
 		return array(
 			'source'          => 'media' === $kind ? 'media' : 'url',
@@ -133,7 +134,7 @@ final class Engine_Source {
 			'artistOverride'  => $src ? self::text( $row['artist_override'] ?? null ) : null,
 			'autoTitle'       => $src ? $title : null,
 			'autoArtist'      => $src ? $artist : null,
-			'fallbackTitle'   => $src ? ( ( self::text( pathinfo( $filename, PATHINFO_FILENAME ) ) ? self::text( pathinfo( $filename, PATHINFO_FILENAME ) ) : __( 'Audio recording', 'roxyplayer-lite' ) ) ) : __( 'Audio unavailable', 'roxyplayer-lite' ),
+			'fallbackTitle'   => $src ? ( ( $fallback ? $fallback : __( 'Audio recording', 'roxyplayer-lite' ) ) ) : __( 'Audio unavailable', 'roxyplayer-lite' ),
 			'customArtwork'   => $src ? $this->image( absint( $row['artwork_attachment_id'] ?? 0 ), $preview ) : '',
 			'embeddedArtwork' => $src ? $artwork : '',
 			'duration'        => $src && is_numeric( $length ) && is_finite( (float) $length ) && (float) $length >= 0 ? (float) $length : null,
