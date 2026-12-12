@@ -1,0 +1,312 @@
+/**
+ * Shared bounded media analysis, ID3 and PCM scratching.
+ * ID3 and scratch algorithms adapted from immutable Baseline 01 (MIT).
+ * Native HTML audio remains independent of optional byte analysis.
+ */
+export const N = 180;
+export const DISC_PERIOD = 2.8;
+export const MAX_INPUT = 35 * 1024 * 1024;
+export const SCRATCH_MAX_BYTES = 128 * 1024 * 1024;
+export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+export const scratchEligible = (file, duration) => !!file && file.size <= MAX_INPUT && Number.isFinite(duration) && duration > 0 && duration <= 360;
+
+// Read only the ID3 tag, independently of waveform analysis and file length.
+// Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.
+const MAX_ID3_BYTES=16*1024*1024, MAX_COVER_BYTES=8*1024*1024;
+const syncSafe=(b,o)=>{if(o+4>b.length||((b[o]|b[o+1]|b[o+2]|b[o+3])&128))return -1;return b[o]*2097152+b[o+1]*16384+b[o+2]*128+b[o+3]};
+const bigEndian=(b,o,n)=>{let v=0;for(let i=0;i<n;i++)v=v*256+b[o+i];return v};
+const ascii=(b,o,n)=>String.fromCharCode(...b.subarray(o,o+n));
+function deunsync(b){const out=new Uint8Array(b.length);let j=0;for(let i=0;i<b.length;i++){out[j++]=b[i];if(b[i]===255&&b[i+1]===0)i++}return out.subarray(0,j)}
+function pictureType(b){
+ if(b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255)return 'image/jpeg';
+ if(b.length>=8&&b[0]===137&&ascii(b,1,3)==='PNG'&&b[4]===13&&b[5]===10&&b[6]===26&&b[7]===10)return 'image/png';
+ if(b.length>=6&&['GIF87a','GIF89a'].includes(ascii(b,0,6)))return 'image/gif';
+ if(b.length>=12&&ascii(b,0,4)==='RIFF'&&ascii(b,8,4)==='WEBP')return 'image/webp';
+ if(b.length>=14&&ascii(b,0,2)==='BM')return 'image/bmp';
+ return null;
+}
+function parsePicture(b,version){
+ if(b.length<6)return null;
+ const encoding=b[0];if(encoding>3)return null;
+ let pos=1;
+ if(version===2){if(ascii(b,pos,3)==='-->')return null;pos+=3}
+ else{const mimeEnd=b.indexOf(0,pos);if(mimeEnd<0||ascii(b,pos,Math.min(mimeEnd-pos,3))==='-->')return null;pos=mimeEnd+1}
+ if(pos>=b.length)return null;
+ const kind=b[pos++];let found=false;
+ if(encoding===1||encoding===2){for(;pos+1<b.length;pos+=2){if(b[pos]===0&&b[pos+1]===0){pos+=2;found=true;break}}}
+ else{const end=b.indexOf(0,pos);if(end>=0){pos=end+1;found=true}}
+ if(!found||pos>=b.length||b.length-pos>MAX_COVER_BYTES)return null;
+ const bytes=b.subarray(pos),mime=pictureType(bytes);if(!mime)return null;
+ return {kind,blob:new Blob([bytes],{type:mime})};
+}
+// Extract the embedded title and cover together; never use the filename as an artwork title.
+function decodeTagText(data){
+ if(data.length<2)return '';
+ const enc=data[0];let bytes=data.subarray(1),codec;
+ if(enc===0)codec='iso-8859-1';else if(enc===3)codec='utf-8';else if(enc===2)codec='utf-16be';else if(enc===1){codec=bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-16le';if((bytes[0]===254&&bytes[1]===255)||(bytes[0]===255&&bytes[1]===254))bytes=bytes.subarray(2)}else return '';
+ try{return new TextDecoder(codec).decode(bytes).split('\0').map(x=>x.replace(/[\x00-\x1f\x7f]/g,' ').trim()).find(Boolean)?.slice(0,512)||''}catch(e){return ''}
+}
+export async function readMP3Metadata(file){
+ let title='',artist='',coverBlob=null;
+ try{
+  const h=new Uint8Array(await file.slice(0,10).arrayBuffer());
+  if(h.length===10&&ascii(h,0,3)==='ID3'){
+   const version=h[3],flags=h[5],size=syncSafe(h,6);
+   if(version>=2&&version<=4&&size>0&&size<=MAX_ID3_BYTES&&size+10<=file.size&&!(version===2&&(flags&64))){
+    let b=new Uint8Array(await file.slice(10,10+size).arrayBuffer());
+    if(version<4&&(flags&128))b=deunsync(b);
+    let pos=0,score=-1;
+    if(version>2&&(flags&64)){const length=b.length>=4?(version===3?4+bigEndian(b,0,4):syncSafe(b,0)):-1;pos=length>=4&&length<=b.length?length:b.length}
+    const headerSize=version===2?6:10,idSize=version===2?3:4;
+    while(pos+headerSize<=b.length){
+     const id=ascii(b,pos,idSize);if(!/^[A-Z0-9]+$/.test(id))break;
+     const length=version===2?bigEndian(b,pos+3,3):version===3?bigEndian(b,pos+4,4):syncSafe(b,pos+4);
+     const frameFlags=version===2?0:b[pos+9];pos+=headerSize;
+     if(length<=0||length>b.length-pos)break;
+     let data=b.subarray(pos,pos+length);pos+=length;
+     const isTitle=id===(version===2?'TT2':'TIT2'),isArtist=id===(version===2?'TP1':'TPE1'),isPicture=id===(version===2?'PIC':'APIC');
+     if(!isTitle&&!isArtist&&!isPicture)continue;
+     if(version===3){if(frameFlags&192)continue;if(frameFlags&32)data=data.subarray(1)}
+     if(version===4){if(frameFlags&12)continue;if((flags&128)||(frameFlags&2))data=deunsync(data);if(frameFlags&64)data=data.subarray(1);if(frameFlags&1)data=data.subarray(4)}
+     if(isTitle){if(!title)title=decodeTagText(data);continue}
+     if(isArtist){if(!artist)artist=decodeTagText(data);continue}
+     const picture=parsePicture(data,version);if(!picture)continue;
+     const priority=picture.kind===3?3:picture.kind===0?2:1;
+     if(priority>score){coverBlob=picture.blob;score=priority}
+    }
+   }
+  }
+  // Older MP3s may have a title only in their 128-byte ID3v1 footer.
+  if((!title||!artist)&&file.size>=128&&(/\.mp3$/i.test(file.name||'')||file.type==='audio/mpeg')){
+   const tail=new Uint8Array(await file.slice(-128).arrayBuffer());
+   if(ascii(tail,0,3)==='TAG'){const field=(a,b)=>new TextDecoder('iso-8859-1').decode(tail.subarray(a,b)).split('\0')[0].replace(/[\x00-\x1f\x7f]/g,' ').trim();if(!title)title=field(3,33);if(!artist)artist=field(33,63)}
+  }
+ }catch(e){}
+ return {coverBlob,metadataTitle:title,metadataArtist:artist};
+}
+
+// Negative travel reads PCM samples backwards. Short fades prevent hard clicks.
+export class ScratchVoice{
+ constructor(ctx){this.ctx=ctx;this.voices=new Set();this.next=0}
+ play(buffer,from,to,dt,volume){
+  const ctx=this.ctx;if(ctx.state!=='running'||volume<=0||Math.abs(to-from)<0.00015)return;
+  const seconds=clamp(dt,.010,.055),n=Math.max(32,Math.round(seconds*ctx.sampleRate));
+  // Do not build an audible backlog on devices with slow event delivery.
+  const now=ctx.currentTime;if(this.next>now+.045)this.stop();
+  const grain=ctx.createBuffer(Math.min(2,buffer.numberOfChannels),n,ctx.sampleRate);
+  for(let ch=0;ch<grain.numberOfChannels;ch++){
+   const src=buffer.getChannelData(ch),out=grain.getChannelData(ch);
+   for(let i=0;i<n;i++){
+    const pos=clamp((from+(to-from)*i/(n-1))*buffer.sampleRate,0,src.length-1),k=Math.floor(pos),f=pos-k;
+    out[i]=src[k]+(src[Math.min(k+1,src.length-1)]-src[k])*f;
+   }
+  }
+  const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=grain;source.connect(gain);gain.connect(ctx.destination);
+  const start=Math.max(now+.004,this.next),fade=Math.min(.003,seconds*.25),end=start+n/ctx.sampleRate;
+  gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(volume*.85,start+fade);gain.gain.setValueAtTime(volume*.85,end-fade);gain.gain.linearRampToValueAtTime(0,end);
+  const voice={source,gain,start};this.voices.add(voice);source.onended=()=>{this.voices.delete(voice);source.disconnect();gain.disconnect()};
+  this.next=end-fade;source.start(start);
+ }
+ stop(){const now=this.ctx.currentTime;for(const {source,gain,start} of this.voices){try{gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(0,now);source.stop(now)}catch(e){}}this.next=0}
+}
+
+/**
+ * HTTP(S) resources only. Same-origin WordPress media may use an authenticated
+ * session. External analysis omits credentials and refuses redirects.
+ */
+export function safeUrl(value) {
+	if (typeof value !== 'string' || value.length > 4096 || /[\x00-\x20\\]/.test(value)) return '';
+	try {
+		const url = new URL(value);
+		return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+	} catch { return ''; }
+}
+
+/** Refuse obvious private-network literals for cross-origin optional probes. */
+function probeAllowed(value) {
+	const url = new URL(value);
+	if (url.origin === location.origin) return true;
+	const host = url.hostname.toLowerCase().replace(/\.$/, '');
+	if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return false;
+	if (host.startsWith('[')) return false;
+	const ip = host.split('.').map(Number);
+	if (ip.length === 4 && ip.every(Number.isInteger)) {
+		const [a, b] = ip;
+		if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) ||
+			(a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+			(a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19))) return false;
+	}
+	return true;
+}
+
+async function boundedBody(response, limit) {
+	const declared = response.headers.get('content-length');
+	if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
+		await response.body?.cancel();
+		throw new Error('Audio response exceeds limit');
+	}
+	if (!response.body) throw new Error('Streaming response unavailable');
+	const reader = response.body.getReader();
+	const chunks = [];
+	let size = 0;
+	try {
+		while (true) {
+			const { value, done } = await reader.read();
+			if (done) break;
+			size += value.length;
+			if (size > limit) throw new Error('Audio response exceeds limit');
+			chunks.push(value);
+		}
+	} finally { await reader.cancel().catch(() => {}); }
+	return new Blob(chunks, { type: (response.headers.get('content-type') || '').split(';')[0] });
+}
+
+async function request(url, signal, range = null) {
+	if (!safeUrl(url) || !probeAllowed(url)) throw new Error('Optional audio probe refused');
+	const same = new URL(url).origin === location.origin;
+	return fetch(url, {
+		signal, mode: 'cors', credentials: same ? 'same-origin' : 'omit',
+		redirect: 'error', referrerPolicy: 'no-referrer',
+		headers: range ? { Range: range } : {},
+	});
+}
+
+async function withTimeout(signal, milliseconds, fn) {
+	const controller = new AbortController();
+	const abort = () => controller.abort();
+	if (signal.aborted) abort();
+	else signal.addEventListener('abort', abort, { once: true });
+	const timer = setTimeout(abort, milliseconds);
+	try { return await fn(controller.signal); }
+	finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
+}
+
+async function rangeBytes(url, start, end, signal) {
+	const response = await request(url, signal, 'bytes=' + start + '-' + end);
+	const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') || '');
+	if (response.status !== 206 || !match || Number(match[1]) !== start ||
+		Number(match[2]) !== Math.min(end, Number(match[3]) - 1) || !Number.isSafeInteger(Number(match[3]))) {
+		await response.body?.cancel();
+		throw new Error('Bounded byte range unavailable');
+	}
+	const size = Number(match[2]) - start + 1;
+	if (size < 1 || size > MAX_ID3_BYTES) {
+		await response.body?.cancel();
+		throw new Error('Invalid byte range');
+	}
+	const data = await boundedBody(response, size);
+	if (data.size !== size) throw new Error('Incomplete audio range');
+	return { data, total: Number(match[3]), type: data.type };
+}
+
+/** The baseline parser reads a virtual file backed by strictly bounded ranges. */
+export async function readRemoteMetadata(url, signal) {
+	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
+	try {
+		return await withTimeout(signal, 7000, async (active) => {
+			const first = await rangeBytes(url, 0, 9, active);
+			const file = {
+				size: first.total,
+				name: new URL(url).pathname,
+				type: first.type,
+				slice(start, end = first.total) {
+					const from = start < 0 ? Math.max(0, first.total + start) : start;
+					const to = Math.min(end, first.total);
+					return {
+						async arrayBuffer() {
+							if (from === 0 && to === 10) return first.data.arrayBuffer();
+							if (to <= from) return new ArrayBuffer(0);
+							const result = await rangeBytes(url, from, to - 1, active);
+							if (result.total !== first.total) throw new Error('Audio changed during metadata read');
+							return result.data.arrayBuffer();
+						},
+					};
+				},
+			};
+			return readMP3Metadata(file);
+		});
+	} catch { return empty; }
+}
+
+/** Fetch a complete eligible selected recording only for waveform/PCM analysis. */
+export async function analysisFile(track, signal) {
+	if (track.file) return track.file.size <= MAX_INPUT ? track.file : null;
+	if (!track.src || !Number.isFinite(track.duration) || track.duration <= 0 || track.duration > 900) return null;
+	try {
+		return await withTimeout(signal, 15000, async (active) => {
+			const response = await request(track.src, active);
+			if (!response.ok || response.status !== 200) {
+				await response.body?.cancel();
+				return null;
+			}
+			const blob = await boundedBody(response, MAX_INPUT);
+			return new File([blob], new URL(track.src).pathname.split('/').pop() || 'audio', { type: blob.type });
+		});
+	} catch { return null; }
+}
+
+let context = null;
+let queue = Promise.resolve();
+let scratchCache = null;
+const pending = new Map();
+
+export function audioContext() {
+	const Ctx = window.AudioContext || window.webkitAudioContext;
+	if (!Ctx) throw new Error('Web Audio unavailable');
+	return context ||= new Ctx();
+}
+
+export function forgetFile(file) {
+	if (scratchCache?.file === file) scratchCache = null;
+}
+
+/** Serial decode prevents a collection from decoding all tracks concurrently. */
+export function decodeFile(file, duration, signal) {
+	if (!file || file.size > MAX_INPUT || !Number.isFinite(duration) || duration <= 0 || duration > 900) return Promise.reject(new Error('Audio outside analysis limits'));
+	if (scratchCache?.file === file) return Promise.resolve(scratchCache.buffer);
+	if (pending.has(file)) return pending.get(file);
+	const job = queue.then(async () => {
+		if (signal?.aborted) throw new Error('Analysis canceled');
+		if (scratchCache?.file === file) return scratchCache.buffer;
+		const buffer = await audioContext().decodeAudioData(await file.arrayBuffer());
+		if (signal?.aborted) throw new Error('Analysis canceled');
+		if (scratchEligible(file, duration) && buffer.length * buffer.numberOfChannels * 4 <= SCRATCH_MAX_BYTES) scratchCache = { file, buffer };
+		return buffer;
+	});
+	pending.set(file, job);
+	queue = job.then(() => pending.delete(file), () => pending.delete(file));
+	return job;
+}
+
+export function cachedScratch(file) {
+	return scratchCache?.file === file ? scratchCache.buffer : null;
+}
+
+/** 180 normalized peak bins, using the original baseline sampling algorithm. */
+export function wavePeaks(buffer) {
+	const peaks = new Array(N).fill(0);
+	const block = Math.max(1, Math.floor(buffer.length / N));
+	const count = Math.min(buffer.numberOfChannels, 2);
+	for (let c = 0; c < count; c++) {
+		const data = buffer.getChannelData(c);
+		for (let i = 0; i < N; i++) {
+			const start = i * block, end = Math.min(data.length, (i + 1) * block);
+			let peak = 0;
+			const step = Math.max(1, Math.floor((end - start) / 2048));
+			for (let j = start; j < end; j += step) peak = Math.max(peak, Math.abs(data[j]));
+			peaks[i] = Math.max(peaks[i], peak);
+		}
+	}
+	const max = Math.max(...peaks, .001);
+	return peaks.map(p => Math.max(.015, p / max));
+}
+
+/** Release document-owned decode resources when the final player is disposed. */
+export function releaseAnalysis() {
+	scratchCache = null;
+	if (context) {
+		const old = context;
+		context = null;
+		queue.then(() => old.close()).catch(() => {});
+	}
+}

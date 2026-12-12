@@ -1,0 +1,202 @@
+<?php
+/**
+ * Native media and playlist source adapter.
+ *
+ * @package RoxyPlayer
+ */
+
+namespace RoxyPlayer;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Resolves references for playback without modifying media or fetching remote URLs.
+ */
+final class Engine_Source {
+
+	/**
+	 * Per-adapter attachment cache.
+	 *
+	 * @var array
+	 */
+	private array $attachments = array();
+
+	/**
+	 * Resolve readable attachment data.
+	 *
+	 * @param int  $id Attachment ID.
+	 * @param bool $preview Authorized editor preview.
+	 * @return \WP_Post|null Attachment or unavailable.
+	 */
+	private function attachment( int $id, bool $preview ): ?\WP_Post {
+		if ( $id < 1 ) {
+			return null;
+		}
+
+		$key = ( $preview ? 'preview-' : 'public-' ) . $id;
+		if ( array_key_exists( $key, $this->attachments ) ) {
+			return $this->attachments[ $key ];
+		}
+
+		$post   = get_post( $id );
+		$parent = $post && $post->post_parent ? get_post( $post->post_parent ) : null;
+		$valid  = $post && 'attachment' === $post->post_type && 'trash' !== $post->post_status;
+
+		if ( $valid && $preview && current_user_can( 'manage_options' ) ) {
+			$valid = current_user_can( 'read_post', $id ) && ( ! $parent || current_user_can( 'read_post', $parent->ID ) );
+		} elseif ( $valid ) {
+			// Do not put protected attachment URLs or metadata into public cached HTML.
+			$valid = 'publish' === get_post_status( $post ) && '' === $post->post_password &&
+				( ! $post->post_parent || ( $parent && is_post_publicly_viewable( $parent ) && '' === $parent->post_password ) );
+		}
+
+		$this->attachments[ $key ] = $valid ? $post : null;
+		return $this->attachments[ $key ];
+	}
+
+	/**
+	 * Validate a native or external resource URL without server-side network access.
+	 *
+	 * @param mixed $value Source URL.
+	 * @return string Valid URL or empty string.
+	 */
+	private static function url( mixed $value ): string {
+		$url = Playlist_Writer::url( $value );
+		return is_wp_error( $url ) ? '' : $url;
+	}
+
+	/**
+	 * Read a visible image reference using native image sizing.
+	 *
+	 * @param int  $id Attachment ID.
+	 * @param bool $preview Authorized editor preview.
+	 * @return string Image URL or empty string.
+	 */
+	private function image( int $id, bool $preview ): string {
+		$post = $this->attachment( $id, $preview );
+		if ( ! $post || ! wp_attachment_is_image( $id ) ) {
+			return '';
+		}
+
+		return self::url( wp_get_attachment_image_url( $id, 'medium' ) );
+	}
+
+	/**
+	 * Return nullable text; an empty override is intentionally distinct from null.
+	 *
+	 * @param mixed $value Source text.
+	 * @return string|null Safe text.
+	 */
+	private static function text( mixed $value ): ?string {
+		return is_string( $value ) ? mb_substr( sanitize_text_field( $value ), 0, 512 ) : null;
+	}
+
+	/**
+	 * Resolve one native Media Library or direct URL track.
+	 *
+	 * @param array $row Playlist entry or equivalent single-track attributes.
+	 * @param bool  $preview Authorized editor preview.
+	 * @return array Normalized track; unavailable sources stay in their original order.
+	 */
+	public function track( array $row, bool $preview = false ): array {
+		$kind    = $row['source_type'] ?? '';
+		$src     = '';
+		$meta    = array();
+		$artwork = '';
+		$title   = self::text( $row['auto_title'] ?? null );
+		$artist  = self::text( $row['auto_artist'] ?? null );
+		$length  = $row['duration_seconds'] ?? null;
+
+		if ( 'media' === $kind ) {
+			$id   = absint( $row['attachment_id'] ?? 0 );
+			$post = $this->attachment( $id, $preview );
+			if ( $post && str_starts_with( (string) $post->post_mime_type, 'audio/' ) ) {
+				$src     = self::url( wp_get_attachment_url( $id ) );
+				$meta    = wp_get_attachment_metadata( $id );
+				$meta    = is_array( $meta ) ? $meta : array();
+				$artwork = $this->image( (int) get_post_thumbnail_id( $id ), $preview );
+				$title   = self::text( $meta['title'] ?? null ) ?? $title;
+				$artist  = self::text( $meta['artist'] ?? null ) ?? $artist;
+				$length  = $meta['length'] ?? $length;
+			}
+		} elseif ( 'url' === $kind ) {
+			$src = self::url( $row['external_url'] ?? '' );
+		}
+
+		$filename = $src ? rawurldecode( wp_basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) ) : '';
+		$format   = strtoupper( pathinfo( $filename, PATHINFO_EXTENSION ) );
+
+		return array(
+			'source'          => 'media' === $kind ? 'media' : 'url',
+			'src'             => $src,
+			'titleOverride'   => $src ? self::text( $row['title_override'] ?? null ) : null,
+			'artistOverride'  => $src ? self::text( $row['artist_override'] ?? null ) : null,
+			'autoTitle'       => $src ? $title : null,
+			'autoArtist'      => $src ? $artist : null,
+			'fallbackTitle'   => $src ? ( ( self::text( pathinfo( $filename, PATHINFO_FILENAME ) ) ? self::text( pathinfo( $filename, PATHINFO_FILENAME ) ) : __( 'Audio recording', 'roxyplayer-lite' ) ) ) : __( 'Audio unavailable', 'roxyplayer-lite' ),
+			'customArtwork'   => $src ? $this->image( absint( $row['artwork_attachment_id'] ?? 0 ), $preview ) : '',
+			'embeddedArtwork' => $src ? $artwork : '',
+			'duration'        => $src && is_numeric( $length ) && is_finite( (float) $length ) && (float) $length >= 0 ? (float) $length : null,
+			'format'          => $src ? mb_substr( sanitize_text_field( $format ), 0, 12 ) : '',
+		);
+	}
+
+	/**
+	 * Load one collection without copying its audio or rewriting stored entries.
+	 *
+	 * @param int  $id Playlist ID.
+	 * @param bool $preview Authorized editor preview.
+	 * @return array|\WP_Error Collection or error.
+	 */
+	public function playlist( int $id, bool $preview = false ): array|\WP_Error {
+		$repository = new Playlist_Repository();
+		$row        = $repository->find( $id );
+		if ( ! is_array( $row ) ) {
+			return is_wp_error( $row ) ? $row : new \WP_Error( 'roxyplayer_missing_playlist', __( 'Playlist unavailable.', 'roxyplayer-lite' ) );
+		}
+		$summary = $repository->summary( $id );
+		if ( is_wp_error( $summary ) ) {
+			return $summary;
+		}
+		if ( $summary['track_count'] > Playlist_Writer::MAX_TRACKS ) {
+			return new \WP_Error( 'roxyplayer_playlist_limit', __( 'Playlist exceeds the supported size.', 'roxyplayer-lite' ) );
+		}
+
+		$rows = array();
+		for ( $offset = 0; $offset < $summary['track_count']; $offset += 100 ) {
+			$batch = $repository->tracks( $id, 100, $offset );
+			if ( is_wp_error( $batch ) ) {
+				return $batch;
+			}
+			array_push( $rows, ...$batch );
+		}
+
+		// Prime core post and metadata caches in bounded groups, not per track.
+		$ids = array_unique( array_filter( array_merge( array( (int) $row['cover_attachment_id'] ), array_map( 'intval', array_column( $rows, 'attachment_id' ) ), array_map( 'intval', array_column( $rows, 'artwork_attachment_id' ) ) ) ) );
+		foreach ( array_chunk( $ids, 100 ) as $group ) {
+			get_posts(
+				array(
+					'post_type'              => 'attachment',
+					'post_status'            => array( 'inherit', 'publish', 'private' ),
+					'post__in'               => $group,
+					'numberposts'            => count( $group ),
+					'update_post_meta_cache' => true,
+					'update_post_term_cache' => false,
+				)
+			);
+		}
+
+		$tracks = array();
+		foreach ( $rows as $track ) {
+			$tracks[] = $this->track( $track, $preview );
+		}
+
+		return array(
+			'playlist'    => true,
+			'name'        => $row['name'],
+			'description' => $row['description'],
+			'cover'       => $this->image( (int) $row['cover_attachment_id'], $preview ),
+			'tracks'      => $tracks,
+		);
+	}
+}

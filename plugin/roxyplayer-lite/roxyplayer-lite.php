@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: RoxyPlayer Lite
- * Description: WordPress-native audio playlist management and player foundation.
- * Version: 0.0.2
+ * Description: WordPress-native audio playlists and shared player engine.
+ * Version: 0.0.3
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Author: Revaz Eristavi
@@ -25,7 +25,12 @@ require_once __DIR__ . '/includes/class-playlist-writer.php';
 require_once __DIR__ . '/includes/class-playlist-admin.php';
 require_once __DIR__ . '/includes/class-admin-menu.php';
 
+require_once __DIR__ . '/includes/class-engine-source.php';
+require_once __DIR__ . '/includes/class-engine.php';
+
 Playlist_Admin::register();
+add_filter( 'query_vars', array( Engine::class, 'query_vars' ) );
+add_action( 'template_redirect', array( Engine::class, 'maybe_popup' ), 0 );
 
 register_activation_hook( __FILE__, array( Lifecycle::class, 'activate' ) );
 add_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
@@ -46,4 +51,4 @@ add_action(
 );
 
 // No deactivation work is necessary: this version has no scheduled tasks,
-// temporary storage or frontend assets. Persistent data must be retained.
+// temporary server storage. Persistent data must be retained.
