@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "roxyplayer/single-player",
+  "title": "RoxyPlayer — Single Player",
+  "category": "media",
+  "description": "Play one audio recording with the RoxyPlayer vinyl and waveform.",
+  "textdomain": "roxyplayer-lite",
+  "keywords": [
+    "audio",
+    "music",
+    "vinyl"
+  ],
+  "attributes": {
+    "sourceType": {
+      "type": "string",
+      "enum": [
+        "",
+        "media",
+        "url"
+      ],
+      "default": ""
+    },
+    "audioId": {
+      "type": "integer",
+      "default": 0
+    },
+    "audioUrl": {
+      "type": "string",
+      "default": ""
+    },
+    "titleOverride": {
+      "type": "string"
+    },
+    "artistOverride": {
+      "type": "string"
+    },
+    "artworkId": {
+      "type": "integer",
+      "default": 0
+    },
+    "customize": {
+      "type": "boolean",
+      "default": false
+    },
+    "appearance": {
+      "type": "object",
+      "default": {}
+    }
+  },
+  "usesContext": [
+    "postId",
+    "postType"
+  ],
+  "supports": {
+    "align": [
+      "wide",
+      "full"
+    ],
+    "html": false
+  },
+  "editorScript": "roxyplayer-block-editor",
+  "editorStyle": "roxyplayer-block-editor",
+  "style": [
+    "roxyplayer-engine",
+    "roxyplayer-block-style"
+  ],
+  "viewScriptModule": "roxyplayer/engine"
+}

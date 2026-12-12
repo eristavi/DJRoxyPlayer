@@ -33,7 +33,9 @@ final class Engine_Source {
 			return null;
 		}
 
-		$preview = $preview && current_user_can( 'manage_options' );
+		// The authenticated editor preview controller checks editing permission.
+		// Independently require the actual attachment and parent read capability.
+		$preview = $preview && is_user_logged_in();
 		$key     = ( $preview ? 'preview-' : 'public-' ) . $id;
 		if ( array_key_exists( $key, $this->attachments ) ) {
 			return $this->attachments[ $key ];

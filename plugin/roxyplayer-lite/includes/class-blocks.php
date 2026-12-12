@@ -1,0 +1,139 @@
+<?php
+/**
+ * Native block registration and authenticated interactive preview data.
+ *
+ * @package RoxyPlayer
+ */
+
+namespace RoxyPlayer;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Blocks {
+	public const EDITOR      = 'roxyplayer-block-editor';
+	public const STYLE       = 'roxyplayer-block-style';
+	public const SINGLE      = 'roxyplayer/single-player';
+	public const REST_NS     = 'roxyplayer/v1';
+	public const SINGLE_PATH = '/single-preview';
+	private const MAX_PREVIEW_BYTES = 16384;
+
+	/** Register core block metadata and versioned, shared assets on init. */
+	public static function register(): void {
+		$plugin = dirname( __DIR__ ) . '/roxyplayer-lite.php';
+		$path   = dirname( __DIR__ ) . '/blocks/single-player';
+		Engine::register();
+		wp_register_style( self::STYLE, plugins_url( 'assets/block.css', $plugin ), array( Engine::STYLE ), Engine::VERSION );
+		wp_register_style( self::EDITOR, plugins_url( 'assets/block-editor.css', $plugin ), array(), Engine::VERSION );
+		wp_register_script(
+			self::EDITOR,
+			plugins_url( 'assets/block-editor.js', $plugin ),
+			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n', 'wp-api-fetch', 'wp-data' ),
+			Engine::VERSION,
+			true
+		);
+		wp_set_script_translations( self::EDITOR, 'roxyplayer-lite' );
+
+		// Native server metadata is the source of the editor attributes and supports.
+		$config = array(
+			'blockName'  => self::SINGLE,
+			'engineUrl'  => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine.js', $plugin ) ),
+			'demoUrl'    => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-demo.js', $plugin ) ),
+			'brandUrl'   => plugins_url( 'assets/brand.svg', $plugin ),
+			'popupUrl'   => Engine::popup_url(),
+			'previewPath' => '/' . self::REST_NS . self::SINGLE_PATH,
+			'appearance' => Settings::resolve(),
+		);
+		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false !== $json ) {
+			wp_add_inline_script( self::EDITOR, 'const roxyplayerBlockConfig = Object.freeze(' . $json . ');', 'before' );
+		}
+
+		register_block_type( $path, array( 'render_callback' => array( self::class, 'render_single' ) ) );
+	}
+
+	private static function id( mixed $value ): int {
+		return is_int( $value ) && $value > 0 ? $value : 0;
+	}
+
+	/** Translate only the owned single-track attributes to the shared source contract. */
+	private static function single_track( array $attributes, bool $preview = false ): array {
+		$kind = $attributes['sourceType'] ?? '';
+		$row  = array(
+			'source_type'           => in_array( $kind, array( 'media', 'url' ), true ) ? $kind : '',
+			'attachment_id'         => 'media' === $kind ? self::id( $attributes['audioId'] ?? 0 ) : 0,
+			'external_url'          => 'url' === $kind && is_string( $attributes['audioUrl'] ?? null ) ? $attributes['audioUrl'] : '',
+			'title_override'        => is_string( $attributes['titleOverride'] ?? null ) ? $attributes['titleOverride'] : null,
+			'artist_override'       => is_string( $attributes['artistOverride'] ?? null ) ? $attributes['artistOverride'] : null,
+			'artwork_attachment_id' => self::id( $attributes['artworkId'] ?? 0 ),
+		);
+
+		return ( new Engine_Source() )->track( $row, $preview );
+	}
+
+	/** Dynamic output always resolves current options and public media references. */
+	public static function render_single( array $attributes ): string {
+		$track     = self::single_track( $attributes );
+		$overrides = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
+		$wrapper   = get_block_wrapper_attributes( array( 'class' => 'roxyplayer-single-block' ) );
+
+		if ( empty( $track['src'] ) ) {
+			return '<div ' . $wrapper . '><p class="roxyplayer-block-unavailable" role="status">' .
+				esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p></div>';
+		}
+
+		// get_block_wrapper_attributes returns escaped native wrapper attributes;
+		// Engine::render safely encodes its inert configuration.
+		return '<div ' . $wrapper . '>' . Engine::render(
+			array( 'playlist' => false, 'tracks' => array( $track ) ),
+			$overrides
+		) . '</div>';
+	}
+
+	/** Native REST authentication and edit capability; not a public media API. */
+	public static function rest_routes(): void {
+		register_rest_route(
+			self::REST_NS,
+			self::SINGLE_PATH,
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'permission_callback' => array( self::class, 'can_preview' ),
+				'callback'            => array( self::class, 'preview_single' ),
+			)
+		);
+	}
+
+	public static function can_preview( \WP_REST_Request $request ): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		$post_id = self::id( $request->get_param( 'postId' ) );
+		if ( $post_id ) {
+			return current_user_can( 'edit_post', $post_id ) || current_user_can( 'edit_theme_options' );
+		}
+		return current_user_can( 'edit_posts' ) || current_user_can( 'edit_pages' ) || current_user_can( 'edit_theme_options' );
+	}
+
+	/**
+	 * Return only normalized playback data and effective global appearance.
+	 * The source adapter performs attachment and parent read-capability checks.
+	 * No remote URL is fetched, no writes occur, and private responses are not cached.
+	 */
+	public static function preview_single( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( strlen( $request->get_body() ) > self::MAX_PREVIEW_BYTES ) {
+			return new \WP_Error( 'roxyplayer_preview_size', __( 'Preview request is too large.', 'roxyplayer-lite' ), array( 'status' => 413 ) );
+		}
+		$attributes = $request->get_param( 'attributes' );
+		if ( ! is_array( $attributes ) ) {
+			return new \WP_Error( 'roxyplayer_preview_attributes', __( 'Invalid audio preview request.', 'roxyplayer-lite' ), array( 'status' => 400 ) );
+		}
+
+		$response = new \WP_REST_Response(
+			array(
+				'track'      => self::single_track( $attributes, true ),
+				'appearance' => Settings::resolve(),
+			)
+		);
+		$response->header( 'Cache-Control', 'private, no-store, max-age=0' );
+		return $response;
+	}
+}
