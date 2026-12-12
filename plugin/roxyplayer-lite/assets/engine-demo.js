@@ -1,5 +1,5 @@
 /** Browser-generated illustrative audio; never used in published content. */
-import { N } from './engine-media.js?ver=0.0.6';
+import { N } from './engine-media.js?ver=0.0.7';
 
 // Generate tiny, silent PCM recordings in the browser, not in the database
 // or Media Library. The illustrative peaks are marked demo-only. Native
@@ -36,4 +36,12 @@ export function createDemoTrack(title = 'Sunset Sessions, Vol. 01', duration = 1
 		file, source: 'local', fallbackTitle: title, demo: true, duration,
 		autoTitle: title, autoArtist: artist, format: 'DEMO', peaks: demoPeaks(seed),
 	};
+}
+
+/** Same silent illustrative collection for the Settings Studio and editor. */
+export function createDemoPlaylist() {
+	const tracks = ['Sunset Sessions, Vol. 01', 'After Hours', 'Coastal Frequencies', 'The Vinyl Selection'].map(
+		(title, index) => createDemoTrack(title, 16 + index * 4, index + 1)
+	);
+	return { playlist: true, name: 'The DJ ROXY collection', tracks };
 }

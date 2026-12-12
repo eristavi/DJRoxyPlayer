@@ -6,9 +6,9 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.6';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.6';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.6';
+} from './engine-media.js?ver=0.0.7';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.7';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.7';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -94,10 +94,15 @@ class Player {
 		this.name = clean(config.name);
 		this.cover = safeUrl(config.cover);
 		this.showName = config.showName !== false;
-		this.showCover = config.showCover !== false;
+		this.showCover = config.showCover === true;
+		this.playlistId = Number.isSafeInteger(config.playlistId) && config.playlistId > 0 ? config.playlistId : 0;
 		this.popupUrl = safeUrl(config.popupUrl);
 		this.appearance = appearance(config.appearance);
 		this.index = Number.isInteger(config.index) ? clamp(config.index,0,Math.max(0,this.tracks.length-1)) : 0;
+		if (this.playlist && !this.tracks[this.index]?.url) {
+			const first = this.tracks.findIndex(track => !!track.url);
+			if (first >= 0) this.index = first;
+		}
 		this.loop = !!config.loop;
 		this.shuffle = !!config.shuffle;
 		this.playing = false;
@@ -289,13 +294,45 @@ class Player {
 		button.title=muted?'Unmute':'Mute';
 	}
 
+	/** Update the collection header without replacing the track rows or audio. */
+	renderCollection() {
+		if (!this.list) return;
+		const name = $(sel('collection-name'),this.el);
+		name.textContent = this.name || 'Playlist';
+		name.hidden = !this.showName;
+		const record = $(sel('collection-record'),this.el);
+		record.hidden = !this.showCover;
+		const label = $(sel('collection-label'),record);
+		label.hidden = !this.cover;
+		if (this.showCover && this.cover) {
+			if (label.getAttribute('src') !== this.cover) {
+				label.onerror = () => { label.hidden = true; };
+				label.onload = () => { label.hidden = !this.showCover || !this.cover; };
+				label.src = this.cover;
+			}
+			if (label.complete && label.naturalWidth === 0) label.hidden = true;
+		} else {
+			label.removeAttribute('src');
+			label.hidden = true;
+		}
+		$(sel('collection-count'),this.el).textContent = this.tracks.length+' '+(this.tracks.length===1?'track':'tracks');
+	}
+
+	setPlaylistDisplay(values = {}, sync = true) {
+		if (!this.playlist || !values || typeof values !== 'object' || this.disposed) return;
+		if (typeof values.showName === 'boolean') this.showName = values.showName;
+		if (typeof values.showCover === 'boolean') this.showCover = values.showCover;
+		if (typeof values.shuffle === 'boolean') {
+			this.shuffle = values.shuffle;
+			this.toggleButton('shuffle',this.shuffle);
+		}
+		this.renderCollection();
+		if (sync) this.transport?.appearance?.(this);
+	}
+
 	renderList() {
 		if (!this.list) return;
-		const name=$(sel('collection-name'),this.el);
-		name.textContent=this.name || 'Playlist';
-		name.hidden=!this.showName;
-		$(sel('collection-count'),this.el).textContent=this.tracks.length+' '+(this.tracks.length===1?'track':'tracks');
-		// Header cover display is wired to the approved Playlist block in RP-06.
+		this.renderCollection();
 		this.list.innerHTML=this.tracks.map(rowMarkup).join('');
 		this.rows=Array.from(this.list.children);
 		this.rows.forEach((_,i)=>this.updateRow(i));
@@ -309,7 +346,8 @@ class Player {
 		row.classList.toggle(cls('is-playing'),playing);
 		if(selected) row.setAttribute('aria-current','true');
 		else row.removeAttribute('aria-current');
-		row.setAttribute('aria-label',(playing?'Pause ':'Play ')+t.title);
+		row.disabled = !t.url;
+		row.setAttribute('aria-label',(!t.url ? 'Unavailable: ' : playing ? 'Pause ' : 'Play ')+t.title);
 		$(sel('track-no'),row).innerHTML=playing?icon('logo',15):String(index+1).padStart(2,'0');
 		$(sel('list-title'),row).textContent=t.title;
 		$(sel('list-artist'),row).textContent=t.artist;
@@ -425,7 +463,7 @@ class Player {
 	toggle() { if(this.playing){this.transport?.manual?.(this);this.pause();}else this.play(); }
 
 	select(index) {
-		if(!Number.isInteger(index)||index<0||index>=this.tracks.length||index===this.index) return;
+		if(!Number.isInteger(index)||index<0||index>=this.tracks.length||index===this.index||!this.tracks[index].url) return;
 		this.transport?.trackChanged?.(this);
 		const old=this.index;
 		this.pause();
@@ -433,23 +471,35 @@ class Player {
 		this.renderTrack();
 		this.updateRow(old);
 	}
-	move(direction) {
-		if(this.tracks.length<2) return;
-		const was=this.playing;
-		let index=(this.index+direction+this.tracks.length)%this.tracks.length;
-		if(this.shuffle&&direction>0) {
-			const pick=Math.floor(Math.random()*(this.tracks.length-1));
-			index=pick>=this.index?pick+1:pick;
+	/** Skip missing references, retaining the centrally managed list and order. */
+	nextIndex(direction, wrap = true) {
+		if (this.tracks.length < 2) return -1;
+		if (this.shuffle && direction > 0) {
+			const choices = this.tracks.map((t,i) => t.url && i !== this.index ? i : -1).filter(i => i >= 0);
+			return choices.length ? choices[Math.floor(Math.random()*choices.length)] : -1;
 		}
+		const step = direction < 0 ? -1 : 1;
+		for (let n = 1; n < this.tracks.length; n++) {
+			const candidate = this.index + n*step;
+			if (!wrap && (candidate < 0 || candidate >= this.tracks.length)) return -1;
+			const index = (candidate + this.tracks.length) % this.tracks.length;
+			if (this.tracks[index].url) return index;
+		}
+		return -1;
+	}
+	move(direction) {
+		const index = this.nextIndex(direction);
+		if (index < 0) return;
+		const was = this.playing;
 		this.select(index);
-		if(was) this.play();
+		if (was) this.play();
 	}
 	ended() {
 		if(this.disposed) return;
 		this.playing=false; this.stopFrame();
-		if(this.loop) { this.seek(0); this.play(); }
-		else if(this.playlist&&this.shuffle&&this.tracks.length>1) { this.move(1); this.play(); }
-		else if(this.playlist&&this.index<this.tracks.length-1) { this.select(this.index+1); this.play(); }
+		if(this.loop) { this.seek(0); this.play(); return; }
+		const index = this.playlist ? this.nextIndex(1,false) : -1;
+		if (index >= 0) { this.select(index); this.play(); }
 		else this.refreshPlay();
 	}
 
@@ -635,7 +685,7 @@ class Player {
 
 	snapshot() {
 		return {
-			key:this.key, playlist:this.playlist,name:this.name,cover:this.cover,showName:this.showName,showCover:this.showCover,
+			key:this.key, playlist:this.playlist,playlistId:this.playlistId,name:this.name,cover:this.cover,showName:this.showName,showCover:this.showCover,
 			tracks:this.tracks.map(transferTrack),index:this.index,time:this.time,playing:this.playing,
 			volume:this.audio.volume,muted:this.audio.muted,loop:this.loop,shuffle:this.shuffle,
 			appearance:this.appearance,
@@ -673,7 +723,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.6';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.7';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

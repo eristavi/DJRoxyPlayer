@@ -2,8 +2,8 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.6';
-import { $, icon } from './engine-view.js?ver=0.0.6';
+import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.7';
+import { $, icon } from './engine-view.js?ver=0.0.7';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -20,7 +20,7 @@ function send(target,type,token,data={}) {
 
 /** Stable collection identity for focusing the same launcher without restarting. */
 export function sourceKey(player) {
-	const strings=[String(player.playlist),player.name,...player.tracks.flatMap(track=>[
+	const strings=[String(player.playlist),String(player.playlistId || 0),player.name,player.cover,...player.tracks.flatMap(track=>[
 		track.src,track.file?.name||'',String(track.file?.size||0),String(track.file?.lastModified||0),
 		track.titleOverride??'',track.artistOverride??'',track.customArtwork,
 	])];
@@ -103,7 +103,7 @@ export class Sender {
 			if(m.type==='ready'&&p.phase==='hello') {
 				if(m.key===player.key&&!player.playing&&!(this.last?.player===player&&this.last.track!==player.track)) {
 					this.last={id:m.id,player,track:player.track};
-					send(this.popup,'focus',m.id,{appearance:player.appearance});
+					send(this.popup,'focus',m.id,{appearance:player.appearance,display:{showName:player.showName,showCover:player.showCover}});
 					this.cancel(false);
 					player.setMessage('Opened in Roxy Player. Audio is controlled in the independent window.');
 					return;
@@ -151,7 +151,7 @@ export class Sender {
 	}
 	appearance(player) {
 		const token=this.last?.player===player?this.last.id:this.pending?.player===player?this.pending.id:null;
-		if(token)send(this.popup,'appearance',token,{appearance:player.appearance});
+		if(token)send(this.popup,'appearance',token,{appearance:player.appearance,display:{showName:player.showName,showCover:player.showCover}});
 	}
 	dispose() {
 		// Do not pause or close a successfully transferred independent player.
@@ -202,6 +202,7 @@ export class Receiver {
 		if(m.type==='focus'&&m.id===this.challenge&&this.player) {
 			this.active=m.id;this.pending=null;
 			this.player.setAppearance(m.appearance,false);
+			this.player.setPlaylistDisplay(m.display,false);
 		} else if(m.type==='transfer'&&m.id===this.challenge) {
 			if(!validState(m.state)) {send(event.source,'error',m.id);return;}
 			try {
@@ -233,6 +234,7 @@ export class Receiver {
 			}
 		} else if(m.type==='appearance'&&m.id===this.active) {
 			this.player?.setAppearance(m.appearance,false);
+			this.player?.setPlaylistDisplay(m.display,false);
 		} else if(m.type==='pause'&&m.id===this.active) {
 			this.pending=null;this.player?.pause();
 		} else if(m.type==='cancel'&&this.pending?.id===m.id) {

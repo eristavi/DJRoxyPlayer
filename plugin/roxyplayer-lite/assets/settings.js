@@ -2,10 +2,10 @@
  * Settings-only Design Studio. All transports, waveforms, vinyl and popup
  * behavior use the existing shared player engine.
  */
-import { mountPlayer, localTrack, updateStudioAppearance } from './engine.js?ver=0.0.6';
-import { resolveAppearance } from './engine-view.js?ver=0.0.6';
-import { MAX_TRACKS } from './engine-media.js?ver=0.0.6';
-import { createDemoTrack } from './engine-demo.js?ver=0.0.6';
+import { mountPlayer, localTrack, updateStudioAppearance } from './engine.js?ver=0.0.7';
+import { resolveAppearance } from './engine-view.js?ver=0.0.7';
+import { MAX_TRACKS } from './engine-media.js?ver=0.0.7';
+import { createDemoPlaylist } from './engine-demo.js?ver=0.0.7';
 
 const studio = document.querySelector('[data-roxyplayer-studio]');
 
@@ -17,13 +17,10 @@ if (studio) {
 	let mode = 'single';
 	let draft = resolveAppearance(config.appearance);
 
-	const samples = ['Sunset Sessions, Vol. 01', 'After Hours', 'Coastal Frequencies', 'The Vinyl Selection'].map(
-		(title, index) => createDemoTrack(title, 16 + index * 4, index + 1)
-	);
-
+	const demo = createDemoPlaylist();
 	const sources = {
-		single: { tracks: [samples[0]], playlist: false, name: '' },
-		playlist: { tracks: samples, playlist: true, name: 'The DJ ROXY collection' },
+		single: { tracks: [demo.tracks[0]], playlist: false, name: '' },
+		playlist: demo,
 	};
 
 	function mount(slot) {

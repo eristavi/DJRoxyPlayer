@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "roxyplayer/playlist-player",
+  "title": "RoxyPlayer — Playlist Player",
+  "category": "media",
+  "description": "Play a saved playlist with the RoxyPlayer vinyl and waveform.",
+  "textdomain": "roxyplayer-lite",
+  "keywords": [
+    "audio",
+    "music",
+    "playlist"
+  ],
+  "attributes": {
+    "playlistId": {
+      "type": "integer",
+      "default": 0
+    },
+    "showPlaylistName": {
+      "type": "boolean",
+      "default": true
+    },
+    "showPlaylistCover": {
+      "type": "boolean",
+      "default": true
+    },
+    "shuffleDefault": {
+      "type": "boolean",
+      "default": false
+    },
+    "customize": {
+      "type": "boolean",
+      "default": false
+    },
+    "appearance": {
+      "type": "object",
+      "default": {}
+    }
+  },
+  "usesContext": [
+    "postId",
+    "postType"
+  ],
+  "supports": {
+    "align": [
+      "wide",
+      "full"
+    ],
+    "html": false
+  },
+  "editorScript": "roxyplayer-block-editor",
+  "editorStyle": [
+    "roxyplayer-block-style",
+    "roxyplayer-block-editor"
+  ],
+  "viewScriptModule": "roxyplayer/engine",
+  "viewStyle": [
+    "roxyplayer-block-style"
+  ]
+}

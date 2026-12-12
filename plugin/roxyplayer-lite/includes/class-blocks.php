@@ -13,8 +13,11 @@ final class Blocks {
 	public const EDITOR      = 'roxyplayer-block-editor';
 	public const STYLE       = 'roxyplayer-block-style';
 	public const SINGLE      = 'roxyplayer/single-player';
+	public const PLAYLIST    = 'roxyplayer/playlist-player';
 	public const REST_NS     = 'roxyplayer/v1';
 	public const SINGLE_PATH = '/single-preview';
+	public const PLAYLIST_PATH = '/playlist-preview';
+	public const SEARCH_PATH = '/playlist-search';
 	private const MAX_PREVIEW_BYTES = 16384;
 	private static bool $editor_config_added = false;
 
@@ -34,6 +37,7 @@ final class Blocks {
 		);
 		wp_set_script_translations( self::EDITOR, 'roxyplayer-lite' );
 		register_block_type( $path, array( 'render_callback' => array( self::class, 'render_single' ) ) );
+		register_block_type( dirname( $path ) . '/playlist-player', array( 'render_callback' => array( self::class, 'render_playlist' ) ) );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'editor_config' ) );
 	}
 
@@ -47,11 +51,16 @@ final class Blocks {
 		// Native server metadata is the source of the editor attributes and supports.
 		$config = array(
 			'blockName'  => self::SINGLE,
+			'playlistBlockName' => self::PLAYLIST,
 			'engineUrl'  => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine.js', $plugin ) ),
 			'demoUrl'    => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-demo.js', $plugin ) ),
 			'brandUrl'   => plugins_url( 'assets/brand.svg', $plugin ),
 			'popupUrl'   => Engine::popup_url(),
 			'previewPath' => '/' . self::REST_NS . self::SINGLE_PATH,
+			'playlistPreviewPath' => '/' . self::REST_NS . self::PLAYLIST_PATH,
+			'playlistSearchPath' => '/' . self::REST_NS . self::SEARCH_PATH,
+			'playlistSearchMaxLength' => Playlist_Repository::MAX_SEARCH_LENGTH,
+			'manageUrl' => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=roxyplayer' ) : '',
 			'appearance' => Settings::resolve(),
 		);
 		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
@@ -98,6 +107,22 @@ final class Blocks {
 		) . '</div>';
 	}
 
+	/** Dynamic playlist: resolve the saved ID and current global settings on each render. */
+	public static function render_playlist( array $attributes ): string {
+		$id         = self::id( $attributes['playlistId'] ?? 0 );
+		$collection = $id ? ( new Engine_Source() )->playlist( $id ) : null;
+		$wrapper    = get_block_wrapper_attributes( array( 'class' => 'roxyplayer-playlist-block' ) );
+		if ( ! is_array( $collection ) || ! array_filter( $collection['tracks'], static fn( array $track ): bool => ! empty( $track['src'] ) ) ) {
+			return '<div ' . $wrapper . '><p class="roxyplayer-block-unavailable" role="status">' .
+				esc_html__( 'Playlist unavailable or empty.', 'roxyplayer-lite' ) . '</p></div>';
+		}
+		$collection['showName']  = false !== ( $attributes['showPlaylistName'] ?? true );
+		$collection['showCover'] = false !== ( $attributes['showPlaylistCover'] ?? true );
+		$collection['shuffle']   = true === ( $attributes['shuffleDefault'] ?? false );
+		$overrides = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
+		return '<div ' . $wrapper . '>' . Engine::render( $collection, $overrides ) . '</div>';
+	}
+
 	/** Native REST authentication and edit capability; not a public media API. */
 	public static function rest_routes(): void {
 		register_rest_route(
@@ -109,6 +134,17 @@ final class Blocks {
 				'callback'            => array( self::class, 'preview_single' ),
 			)
 		);
+		foreach ( array( self::SEARCH_PATH => 'search_playlists', self::PLAYLIST_PATH => 'preview_playlist' ) as $route => $callback ) {
+			register_rest_route(
+				self::REST_NS,
+				$route,
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'permission_callback' => array( self::class, 'can_preview' ),
+					'callback'            => array( self::class, $callback ),
+				)
+			);
+		}
 	}
 
 	public static function can_preview( \WP_REST_Request $request ): bool {
@@ -142,6 +178,52 @@ final class Blocks {
 				'appearance' => Settings::resolve(),
 			)
 		);
+		$response->header( 'Cache-Control', 'private, no-store, max-age=0' );
+		return $response;
+	}
+
+	/** Authenticated, bounded search. Only IDs and labels are returned here. */
+	public static function search_playlists( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( strlen( $request->get_body() ) > self::MAX_PREVIEW_BYTES ) {
+			return new \WP_Error( 'roxyplayer_preview_size', __( 'Preview request is too large.', 'roxyplayer-lite' ), array( 'status' => 413 ) );
+		}
+		$page = $request->get_param( 'page' );
+		$page = is_int( $page ) ? min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, $page ) ) : 1;
+		$search = $request->get_param( 'search' );
+		$search = is_string( $search ) ? mb_substr( sanitize_text_field( $search ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
+		$rows = ( new Playlist_Repository() )->list_page( $page, Playlist_Repository::PAGE_SIZE, $search );
+		if ( is_wp_error( $rows ) ) {
+			return new \WP_Error( 'roxyplayer_playlist_search', __( 'Could not load playlists.', 'roxyplayer-lite' ), array( 'status' => 500 ) );
+		}
+		$items = array_map(
+			static fn( array $row ): array => array( 'id' => (int) $row['id'], 'name' => sanitize_text_field( $row['name'] ) ),
+			$rows
+		);
+		return self::private_response(
+			array( 'items' => $items, 'page' => $page, 'hasMore' => $page < Playlist_Repository::MAX_PAGE_NUMBER && count( $items ) === Playlist_Repository::PAGE_SIZE )
+		);
+	}
+
+	/** The selected playlist is resolved without creating or changing any records. */
+	public static function preview_playlist( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( strlen( $request->get_body() ) > self::MAX_PREVIEW_BYTES ) {
+			return new \WP_Error( 'roxyplayer_preview_size', __( 'Preview request is too large.', 'roxyplayer-lite' ), array( 'status' => 413 ) );
+		}
+		$id = self::id( $request->get_param( 'playlistId' ) );
+		if ( ! $id ) {
+			return new \WP_Error( 'roxyplayer_missing_playlist', __( 'Select an existing playlist.', 'roxyplayer-lite' ), array( 'status' => 400 ) );
+		}
+		$collection = ( new Engine_Source() )->playlist( $id, true );
+		if ( is_wp_error( $collection ) ) {
+			$status = 'roxyplayer_missing_playlist' === $collection->get_error_code() ? 404 : 422;
+			return new \WP_Error( $collection->get_error_code(), $collection->get_error_message(), array( 'status' => $status ) );
+		}
+		$collection['durationLabel'] = Playlist_Admin::duration( $collection['summary'] );
+		return self::private_response( array( 'collection' => $collection, 'appearance' => Settings::resolve() ) );
+	}
+
+	private static function private_response( array $data ): \WP_REST_Response {
+		$response = new \WP_REST_Response( $data );
 		$response->header( 'Cache-Control', 'private, no-store, max-age=0' );
 		return $response;
 	}

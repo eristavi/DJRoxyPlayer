@@ -1,5 +1,5 @@
 /**
- * Native Single Player Gutenberg editor. WordPress supplies React, media,
+ * Native Single and Playlist Player Gutenberg editors. WordPress supplies React, media,
  * InspectorControls, toolbar, alignment and the authenticated REST client.
  * The player itself is the existing shared ES-module engine.
  */
@@ -7,7 +7,7 @@
 (() => {
 	'use strict';
 	const config = roxyplayerBlockConfig;
-	const { createElement: h, Fragment, useState, useEffect, useRef } = wp.element;
+	const { createElement: h, Fragment, useState, useEffect, useRef, useMemo } = wp.element;
 	const { registerBlockType } = wp.blocks;
 	const { useBlockProps, InspectorControls, BlockControls, MediaUpload, MediaUploadCheck } = wp.blockEditor;
 	const { PanelBody, Button, ToolbarGroup, ToolbarButton, TextControl, SelectControl, RangeControl, CheckboxControl, Modal, Notice, Spinner } = wp.components;
@@ -17,6 +17,8 @@
 	const id = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
 	let enginePromise;
 	let demoPromise;
+	let playlistDemoPromise;
+	const PLAYLIST_SEARCH_DEBOUNCE_MS = 250;
 
 	function loadEngine() {
 		if (!enginePromise) enginePromise = import(config.engineUrl).catch(error => { enginePromise = null; throw error; });
@@ -27,6 +29,34 @@
 		if (!demoPromise) demoPromise = import(config.demoUrl).then(module => module.createDemoTrack())
 			.catch(error => { demoPromise = null; throw error; });
 		return demoPromise;
+	}
+
+	function loadPlaylistDemo() {
+		if (!playlistDemoPromise) playlistDemoPromise = import(config.demoUrl).then(module => module.createDemoPlaylist())
+			.catch(error => { playlistDemoPromise = null; throw error; });
+		return playlistDemoPromise;
+	}
+
+	function isolatePointer(event) {
+		if (event.target.closest('button,input,[role="slider"]')) event.stopPropagation();
+	}
+
+	function isolateKeyboard(event) {
+		if (event.target.closest('button,input,[role="slider"]') && [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) event.stopPropagation();
+	}
+
+	/** Same interactive canvas for both Gutenberg players. */
+	function PreviewCanvas({ wrapper, rootRef, unavailable, loading, status }) {
+		return h('div', wrapper,
+			h('div', {
+				ref: rootRef, className: 'roxyplayer-engine', hidden: unavailable, contentEditable: false,
+				onPointerDown: isolatePointer, onMouseDown: isolatePointer, onClick: isolatePointer, onKeyDown: isolateKeyboard,
+			}, h('div', { className: 'roxyplayer-player', 'data-roxyplayer-deck': '' })),
+			unavailable && h('div', { className: 'roxyplayer-block-preview-placeholder' },
+				loading && h(Spinner), h('p', null, status)
+			),
+			h('p', { className: 'roxyplayer-block-caption', role: 'status' }, status)
+		);
 	}
 
 	function filename(url) {
@@ -299,12 +329,6 @@
 			: current?.error || (selected && !playable && !waiting ? tr('Audio unavailable. Replace the source or verify access to the recording.') : '')
 			|| (!selected ? tr('Silent demo · select your own audio in the block settings.') : tr('Interactive preview · uses the shared RoxyPlayer engine.'));
 		const unavailable = !engine || !playable || engineError || mountError;
-		const isolatePointer = event => {
-			if (event.target.closest('button,input,[role="slider"]')) event.stopPropagation();
-		};
-		const isolateKeyboard = event => {
-			if (event.target.closest('button,input,[role="slider"]') && [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) event.stopPropagation();
-		};
 
 		return h(Fragment, null,
 			h(BlockControls, null,
@@ -347,17 +371,9 @@
 					h(AppearancePanel, { attributes, setAttributes, globals, engine })
 				)
 			),
-			h('div', wrapper,
-				h('div', {
-					ref: root, className: 'roxyplayer-engine', hidden: unavailable, contentEditable: false,
-					onPointerDown: isolatePointer, onMouseDown: isolatePointer, onClick: isolatePointer, onKeyDown: isolateKeyboard,
-				}, h('div', { className: 'roxyplayer-player', 'data-roxyplayer-deck': '' })),
-				unavailable && h('div', { className: 'roxyplayer-block-preview-placeholder' },
-					(waiting || (!engine && !engineError) || (!selected && !demo && !engineError && !demoError)) && h(Spinner),
-					h('p', null, status)
-				),
-				h('p', { className: 'roxyplayer-block-caption', role: 'status' }, status)
-			),
+			h(PreviewCanvas, { wrapper, rootRef: root, unavailable, status,
+				loading: waiting || (!engine && !engineError) || (!selected && !demo && !engineError && !demoError),
+			}),
 			urlOpen && h(URLDialog, { value: audioUrl, close: () => setUrlOpen(false), commit: url => {
 				choose({ sourceType: 'url', audioId: 0, audioUrl: url });
 				setUrlOpen(false);
@@ -365,9 +381,256 @@
 		);
 	}
 
+
+	/** Shared picker: bounded search and selected ID only, never persisted track data. */
+	function PlaylistPicker({ search, setSearch, page, setPage, current, loading, selectedId, selectedLabel, choose, containerRef }) {
+		const items = current?.items || [];
+		const options = [{ label: tr('Select an existing playlist'), value: '0' }];
+		if (selectedId && !items.some(item => item.id === selectedId)) {
+			options.push({ label: selectedLabel || sprintf(tr('Playlist #%d'), selectedId), value: String(selectedId) });
+		}
+		for (const item of items) {
+			options.push({ label: item.name, value: String(item.id) });
+		}
+		const status = loading ? tr('Loading playlists…') : current?.error || (
+			items.length ? sprintf(_n('%d playlist on this page.', '%d playlists on this page.', items.length, 'roxyplayer-lite'), items.length)
+				: tr('No matching playlists.')
+		);
+		return h('div', { className: 'roxyplayer-block-playlist-picker', ref: containerRef },
+			h(TextControl, {
+				label: tr('Search playlists'), type: 'search', value: search, maxLength: config.playlistSearchMaxLength, autoComplete: 'off',
+				placeholder: tr('Search existing playlists…'), onChange: value => { setSearch(value); setPage(1); },
+				__nextHasNoMarginBottom: true, __next40pxDefaultSize: true,
+			}),
+			h(SelectControl, {
+				label: tr('Select playlist'), value: String(selectedId || 0), options,
+				onChange: value => choose(id(value)), __nextHasNoMarginBottom: true, __next40pxDefaultSize: true,
+			}),
+			h('div', { className: 'roxyplayer-block-picker-status', role: 'status', 'aria-live': 'polite' },
+				loading && h(Spinner), h('span', null, status)
+			),
+			(page > 1 || current?.hasMore) && h('div', { className: 'roxyplayer-block-picker-pages' },
+				h(Button, { variant: 'secondary', disabled: loading || page <= 1, onClick: () => setPage(page - 1) }, tr('Previous')),
+				h('span', null, sprintf(tr('Page %d'), page)),
+				h(Button, { variant: 'secondary', disabled: loading || !current?.hasMore, onClick: () => setPage(page + 1) }, tr('Next'))
+			)
+		);
+	}
+
+	function PlaylistSummary({ collection, selectedId, loading, error }) {
+		const [brokenCover, setBrokenCover] = useState('');
+		const cover = collection?.cover || '';
+		const count = collection?.summary?.track_count ?? 0;
+		const total = collection ? sprintf(
+			_n('%d track', '%d tracks', count, 'roxyplayer-lite'), count
+		) + ' · ' + (collection.durationLabel || '0:00') : '';
+		return h('div', { className: 'roxyplayer-block-source-current roxyplayer-block-playlist-summary' },
+			h('span', { className: 'roxyplayer-block-vinyl', 'aria-hidden': true },
+				h('img', { src: config.brandUrl, alt: '' }),
+				cover && cover !== brokenCover && h('img', {
+					className: 'roxyplayer-block-artwork-label', src: cover, alt: '',
+					onError: () => setBrokenCover(cover),
+				})
+			),
+			h('div', null,
+				h('strong', null, collection?.name || (selectedId
+					? (loading ? tr('Loading playlist…') : tr('Playlist unavailable'))
+					: tr('No playlist selected'))),
+				h('small', null, collection ? total : error || tr('Choose an existing playlist.')),
+				collection?.description && h('p', { className: 'roxyplayer-block-help' }, collection.description)
+			),
+			loading && h(Spinner)
+		);
+	}
+
+	function PlaylistEdit({ attributes, setAttributes, context = {} }) {
+		const wrapper = useBlockProps({ className: 'roxyplayer-playlist-block' });
+		const root = useRef(null);
+		const player = useRef(null);
+		const pickerRef = useRef(null);
+		const [engine, setEngine] = useState(null);
+		const [engineError, setEngineError] = useState(false);
+		const [demo, setDemo] = useState(null);
+		const [demoError, setDemoError] = useState(false);
+		const [mountError, setMountError] = useState(false);
+		const [pickerOpen, setPickerOpen] = useState(false);
+		const [search, setSearch] = useState('');
+		const [page, setPage] = useState(1);
+		const [searchResult, setSearchResult] = useState(null);
+		const [previewResult, setPreviewResult] = useState(null);
+		const [refresh, setRefresh] = useState(0);
+
+		const playlistId = id(attributes.playlistId);
+		const postId = id(context.postId);
+		const selected = playlistId > 0;
+		const showName = attributes.showPlaylistName !== false;
+		const showCover = attributes.showPlaylistCover !== false;
+		const shuffle = attributes.shuffleDefault === true;
+		const searchKey = JSON.stringify([postId, search.trim(), page, refresh]);
+		const sourceKey = JSON.stringify([postId, playlistId]);
+		const previewKey = JSON.stringify([sourceKey, refresh]);
+
+		useEffect(() => {
+			let live = true;
+			loadEngine().then(module => { if (live) setEngine(module); })
+				.catch(() => { if (live) setEngineError(true); });
+			// Returning from the manager reloads the read-only catalog and collection.
+			const onFocus = () => setRefresh(value => value + 1);
+			window.addEventListener('focus', onFocus);
+			return () => { live = false; window.removeEventListener('focus', onFocus); };
+		}, []);
+
+		useEffect(() => {
+			if (selected) return;
+			let live = true;
+			loadPlaylistDemo().then(collection => { if (live) { setDemo(collection); setDemoError(false); } })
+				.catch(() => { if (live) setDemoError(true); });
+			return () => { live = false; };
+		}, [selected]);
+
+		useEffect(() => {
+			const controller = new AbortController();
+			let live = true;
+			const timer = setTimeout(() => {
+				wp.apiFetch({
+					path: config.playlistSearchPath, method: 'POST', signal: controller.signal,
+					data: { postId, search: search.trim(), page },
+				}).then(response => {
+					if (live) setSearchResult({ key: searchKey, items: Array.isArray(response.items) ? response.items : [], hasMore: response.hasMore === true });
+				}).catch(error => {
+					if (live && error?.name !== 'AbortError') setSearchResult({ key: searchKey, items: [], hasMore: false, error: tr('Could not load playlists. Return to this editor or try another search.') });
+				});
+			}, PLAYLIST_SEARCH_DEBOUNCE_MS);
+			return () => { live = false; clearTimeout(timer); controller.abort(); };
+		}, [searchKey]);
+
+		useEffect(() => {
+			if (!selected) return;
+			const controller = new AbortController();
+			let live = true;
+			wp.apiFetch({
+				path: config.playlistPreviewPath, method: 'POST', signal: controller.signal,
+				data: { postId, playlistId },
+			}).then(response => {
+				if (live) setPreviewResult({ sourceKey, key: previewKey, collection: response.collection, globals: response.appearance, error: '' });
+			}).catch(error => {
+				if (live && error?.name !== 'AbortError') setPreviewResult({
+					sourceKey, key: previewKey, collection: null, globals: config.appearance,
+					error: error?.code === 'roxyplayer_missing_playlist'
+						? tr('This playlist no longer exists. Select another saved playlist.')
+						: tr('Could not load this playlist. Check the source and your permissions.'),
+				});
+			});
+			return () => { live = false; controller.abort(); };
+		}, [selected, previewKey]);
+
+		const currentSearch = searchResult?.key === searchKey ? searchResult : null;
+		const current = previewResult?.sourceKey === sourceKey ? previewResult : null;
+		const waiting = selected && current?.key !== previewKey;
+		const collection = selected ? current?.collection : demo;
+		const tracks = Array.isArray(collection?.tracks) ? collection.tracks : [];
+		const available = tracks.filter(track => !!(track?.src || track?.file)).length;
+		const playable = available > 0;
+		const globals = current?.globals || config.appearance;
+		const appearance = engine ? engine.resolveAppearance(globals, attributes.appearance) : globals;
+		const appearanceKey = JSON.stringify(appearance);
+		// An unchanged collection after focus does not interrupt playback.
+		const activeKey = useMemo(() => selected ? JSON.stringify([sourceKey, collection || null]) : 'local-demo-playlist', [selected, sourceKey, collection]);
+
+		useEffect(() => {
+			const node = root.current;
+			setMountError(false);
+			if (!engine || !playable || !node) return;
+			try {
+				player.current = engine.mountPlayer(node, {
+					...collection, playlist: true, playlistId, appearance, popupUrl: config.popupUrl,
+					showName, showCover, shuffle,
+				});
+			} catch {
+				engine.unmountPlayer(node);
+				player.current = null;
+				setMountError(true);
+			}
+			return () => { engine.unmountPlayer(node); player.current = null; };
+		}, [engine, activeKey, playable]);
+
+		useEffect(() => { player.current?.setAppearance(appearance); }, [appearanceKey, activeKey, engine]);
+		useEffect(() => { player.current?.setPlaylistDisplay({ showName, showCover }); }, [showName, showCover, activeKey, engine]);
+		useEffect(() => { player.current?.setPlaylistDisplay({ shuffle }); }, [shuffle, activeKey, engine]);
+
+		const selectedLabel = current?.collection?.name || (
+			selected && current?.error ? sprintf(tr('Unavailable playlist #%d'), playlistId) : ''
+		);
+		const choose = value => {
+			setAttributes({ playlistId: value });
+			setPickerOpen(false);
+		};
+		const picker = {
+			search, setSearch, page, setPage, current: currentSearch, loading: !currentSearch,
+			selectedId: playlistId, selectedLabel, choose,
+		};
+		const openPicker = () => {
+			const select = pickerRef.current?.querySelector('select');
+			if (select?.getClientRects().length) select.focus();
+			else setPickerOpen(true);
+		};
+		const status = engineError || mountError || (!selected && demoError)
+			? tr('The interactive player could not load. Reload the editor and try again.')
+			: !engine || (waiting && !playable) ? tr('Loading playlist preview…')
+			: current?.error || (selected && !playable && !waiting ? tr('This playlist has no available audio. Manage its tracks or select another playlist.') : '')
+			|| (!selected ? tr('Silent demo · select a saved playlist in the block settings.')
+				: waiting ? tr('Refreshing playlist preview…')
+				: available < tracks.length ? sprintf(_n('%d unavailable track will be skipped.', '%d unavailable tracks will be skipped.', tracks.length - available, 'roxyplayer-lite'), tracks.length - available)
+				: tr('Interactive preview · tracks are inherited from the Playlist Manager.'));
+		const unavailable = !engine || !playable || engineError || mountError;
+		const displayToggle = (key, label, checked) => h('div', { className: 'roxyplayer-block-inherit-box', key },
+			h(CheckboxControl, { label, checked, onChange: value => setAttributes({ [key]: value }), __nextHasNoMarginBottom: true })
+		);
+
+		return h(Fragment, null,
+			h(BlockControls, null, h(ToolbarGroup, null,
+				h(ToolbarButton, { label: tr('Change playlist'), onClick: openPicker }, tr('Change playlist'))
+			)),
+			h(InspectorControls, null,
+				h('div', { className: 'roxyplayer-block-inspector' },
+					h(PanelBody, { title: tr('Playlist'), initialOpen: true },
+						h(PlaylistPicker, { ...picker, containerRef: pickerRef }),
+						h(PlaylistSummary, { collection: selected ? collection : null, selectedId: playlistId, loading: waiting, error: current?.error }),
+						config.manageUrl
+							? h(Button, { variant: 'secondary', href: config.manageUrl, target: '_blank', rel: 'noopener noreferrer', className: 'roxyplayer-block-manage-link', icon: 'external' }, tr('Manage Playlists'))
+							: h('p', { className: 'roxyplayer-block-help' }, tr('Ask a site administrator to manage playlists.')),
+						h('p', { className: 'roxyplayer-block-help' }, tr('Track titles, artists, artwork and order come from the Playlist Manager. To change tracks, edit the playlist there.')),
+						selected && !playable && !waiting && h(Notice, { status: 'warning', isDismissible: false }, current?.error || tr('The playlist has no available audio.'))
+					),
+					h(PanelBody, { title: tr('Playlist display'), initialOpen: true },
+						h('div', { className: 'roxyplayer-block-display-fields' },
+							displayToggle('showPlaylistName', tr('Show playlist name'), showName),
+							displayToggle('showPlaylistCover', tr('Show playlist cover'), showCover),
+							displayToggle('shuffleDefault', tr('Shuffle by default'), shuffle),
+							h('p', { className: 'roxyplayer-block-help' }, tr('These options apply to this block only. The tracks themselves are managed centrally.'))
+						)
+					),
+					h(AppearancePanel, { attributes, setAttributes, globals, engine })
+				)
+			),
+			h(PreviewCanvas, { wrapper, rootRef: root, unavailable, status,
+				loading: waiting || (!engine && !engineError) || (!selected && !demo && !demoError),
+			}),
+			pickerOpen && h(Modal, { title: tr('Change playlist'), onRequestClose: () => setPickerOpen(false), className: 'roxyplayer-block-playlist-modal' },
+				h(PlaylistPicker, picker),
+				h('div', { className: 'roxyplayer-block-modal-actions' }, h(Button, { variant: 'secondary', onClick: () => setPickerOpen(false) }, tr('Close')))
+			)
+		);
+	}
+
 	registerBlockType(config.blockName, {
 		icon: { src: h('img', { src: config.brandUrl, alt: '', width: 24, height: 24 }) },
 		edit: SingleEdit,
+		save: () => null,
+	});
+	registerBlockType(config.playlistBlockName, {
+		icon: { src: h('img', { src: config.brandUrl, alt: '', width: 24, height: 24 }) },
+		edit: PlaylistEdit,
 		save: () => null,
 	});
 })();

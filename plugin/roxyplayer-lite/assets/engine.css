@@ -82,8 +82,12 @@
 .roxyplayer-engine .roxyplayer-playlist .roxyplayer-wave-wrap { margin-top:16px;height:calc(var(--roxyplayer-wave-height) * .74) }
 .roxyplayer-engine .roxyplayer-playlist .roxyplayer-control-bar { border-bottom:1px solid var(--roxyplayer-player-line) }
 .roxyplayer-engine .roxyplayer-playlist-head { display:flex;align-items:center;justify-content:space-between;padding:12px 23px 8px;background:var(--roxyplayer-player-deep);gap:10px }
-.roxyplayer-engine .roxyplayer-collection-name { font-size:12px;font-weight:700;color:var(--roxyplayer-player-text) }
-.roxyplayer-engine .roxyplayer-collection-count { font-size:11px;color:var(--roxyplayer-player-muted) }
+.roxyplayer-engine .roxyplayer-collection-record { position:relative;display:block;flex:0 0 34px;width:34px;height:34px;overflow:hidden;border-radius:50%;background:url('./brand.svg') center/contain no-repeat }
+.roxyplayer-engine .roxyplayer-collection-label { position:absolute;left:28.5%;top:28.5%;width:43%;height:43%;border-radius:50%;object-fit:cover;pointer-events:none }
+.roxyplayer-engine .roxyplayer-collection-name { flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:700;color:var(--roxyplayer-player-text) }
+.roxyplayer-engine .roxyplayer-collection-count { margin-inline-start:auto;white-space:nowrap;font-size:11px;color:var(--roxyplayer-player-muted) }
+.roxyplayer-engine .roxyplayer-track-row:disabled { opacity:.55;cursor:not-allowed;background:transparent }
+.roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-collection-record { flex-basis:28px;width:28px;height:28px }
 .roxyplayer-engine .roxyplayer-track-list { background:var(--roxyplayer-player-deep);padding:0 12px 10px;max-height:300px;overflow:auto;scrollbar-width:thin }
 .roxyplayer-engine .roxyplayer-track-row { width:100%;display:flex;align-items:center;gap:12px;min-width:0;border:1px solid transparent;background:transparent;text-align:left;border-radius:9px;color:var(--roxyplayer-player-text);padding:8px 10px;position:relative;transition:background .12s }
 .roxyplayer-engine .roxyplayer-track-row:hover { background:var(--roxyplayer-player-hover) }
