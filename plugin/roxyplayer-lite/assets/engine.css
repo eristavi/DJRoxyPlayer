@@ -209,7 +209,9 @@
 .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-live-message:not(:empty) { padding:0 10px 10px }
 .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-playlist-head { padding-inline:10px }
 .roxyplayer-engine .roxyplayer-popup-caption { display:flex;align-items:center;gap:7px;justify-content:space-between;color:var(--roxyplayer-player-muted);font-size:11px;padding:7px 10px 12px }
-.roxyplayer-engine .roxyplayer-popup-caption span { display:flex;align-items:center;gap:7px }
+.roxyplayer-engine .roxyplayer-popup-caption span { display:flex;align-items:center;gap:7px;min-width:0;max-width:100% }
+.roxyplayer-engine .roxyplayer-popup-caption img { flex:none }
+.roxyplayer-engine .roxyplayer-popup-caption [data-roxyplayer-caption] { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--roxyplayer-player-text) }
 .roxyplayer-engine .roxyplayer-popup-caption svg { color:var(--roxyplayer-wave-fill) }
 .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-player .roxyplayer-popout-icon { display:none }
 .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-track-title { white-space:normal;overflow-wrap:anywhere }

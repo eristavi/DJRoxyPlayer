@@ -98,7 +98,7 @@ $swatches = array(
 							<button type="button" data-roxyplayer-window-mode="playlist" aria-pressed="false"><?php esc_html_e( 'Playlist', 'roxyplayer-lite' ); ?></button>
 						</div>
 						<div class="roxyplayer-engine roxyplayer-popout-preview" data-roxyplayer-studio-player="window">
-							<div class="roxyplayer-studio-chrome"><img src="<?php echo esc_url( $brand ); ?>" width="15" height="15" alt=""><strong><?php esc_html_e( 'Roxy Player', 'roxyplayer-lite' ); ?></strong><span><?php esc_html_e( 'Window preview', 'roxyplayer-lite' ); ?></span></div>
+							<div class="roxyplayer-studio-chrome"><img src="<?php echo esc_url( $brand ); ?>" width="15" height="15" alt=""><strong data-roxyplayer-caption data-roxyplayer-playlist-label="<?php esc_attr_e( 'Playlist', 'roxyplayer-lite' ); ?>" data-roxyplayer-track-label="<?php esc_attr_e( 'Audio recording', 'roxyplayer-lite' ); ?>"><?php esc_html_e( 'Roxy Player', 'roxyplayer-lite' ); ?></strong><span><?php esc_html_e( 'Window preview', 'roxyplayer-lite' ); ?></span></div>
 							<div class="roxyplayer-player" data-roxyplayer-deck></div>
 						</div>
 						<div class="roxyplayer-studio-window-info">

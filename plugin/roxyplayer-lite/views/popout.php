@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
 <body class="roxyplayer-engine roxyplayer-popout" data-roxyplayer-window>
 	<div class="roxyplayer-popup-shell">
 		<div class="roxyplayer-popup-caption">
-			<span><img src="<?php echo esc_url( plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' ) ); ?>" width="17" height="17" alt=""><strong><?php esc_html_e( 'Roxy Player', 'roxyplayer-lite' ); ?></strong></span>
+			<span><img src="<?php echo esc_url( plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' ) ); ?>" width="17" height="17" alt=""><strong data-roxyplayer-caption data-roxyplayer-playlist-label="<?php esc_attr_e( 'Playlist', 'roxyplayer-lite' ); ?>" data-roxyplayer-track-label="<?php esc_attr_e( 'Audio recording', 'roxyplayer-lite' ); ?>"><?php esc_html_e( 'Roxy Player', 'roxyplayer-lite' ); ?></strong></span>
 		</div>
 		<div class="roxyplayer-player roxyplayer-popup-player" data-roxyplayer-deck>
 			<p class="roxyplayer-waiting" role="status"><?php esc_html_e( 'Waiting for audio. Open a recording or playlist from the website.', 'roxyplayer-lite' ); ?></p>

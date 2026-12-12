@@ -6,9 +6,9 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
 	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.8';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.8';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.8';
+} from './engine-media.js?ver=0.0.9';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.9';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.9';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -121,6 +121,7 @@ class Player {
 			message.textContent = this.playlist ? 'Playlist unavailable or empty.' : 'Audio unavailable.';
 			this.el.append(message);
 			paintAppearance(root,this.el,this.appearance,scheme,this.popup);
+			this.updateWindowCaption();
 			return;
 		}
 		this.el.innerHTML = markup(this.id,this.playlist,this.popup || this.windowPreview);
@@ -248,6 +249,21 @@ class Player {
 		if (sync) this.transport?.appearance?.(this);
 	}
 
+	/** The independent window identifies its collection, not the player brand.
+	 * The Settings window preview uses the same label. The in-player
+	 * show-name flag still controls only the separate playlist list heading.
+	 */
+	updateWindowCaption() {
+		if (!this.popup && !this.windowPreview) return;
+		const caption = $('[data-roxyplayer-caption]',this.root);
+		if (!caption) return;
+		const label = this.playlist
+			? this.name.trim() || caption.dataset.roxyplayerPlaylistLabel
+			: this.track?.title?.trim() || this.track?.fallbackTitle || caption.dataset.roxyplayerTrackLabel;
+		caption.textContent = label;
+		caption.title = label;
+	}
+
 	/** Editor-only consumers may observe automatic metadata without persisting it. */
 	notifyMetadata() {
 		const t = this.track;
@@ -272,6 +288,7 @@ class Player {
 		displayMetadata(t);
 		this.title.textContent = t.title;
 		this.artist.textContent = t.artist;
+		this.updateWindowCaption();
 		paintCover(this.coverHolder,t);
 		this.updateRow(this.index);
 		this.key = sourceKey(this);
@@ -362,6 +379,7 @@ class Player {
 		if(t.metadataChecked&&!t.embeddedUrl&&!t.embeddedArtwork)t.metadataChecked=false;
 		this.title.textContent=t.title;
 		this.artist.textContent=t.artist;
+		this.updateWindowCaption();
 		paintCover(this.coverHolder,t);
 		$(sel('format'),this.el).textContent=t.format;
 		this.status.textContent=t.demo ? 'Demo' : t.url ? (t.peaks?'Audio':'Progress only') : 'Unavailable';
@@ -547,6 +565,7 @@ class Player {
 		if(this.track===track) {
 			this.title.textContent=track.title;
 			this.artist.textContent=track.artist;
+			this.updateWindowCaption();
 			paintCover(this.coverHolder,track);
 		}
 		this.updateRow(this.tracks.indexOf(track));
@@ -723,7 +742,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.8';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.9';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

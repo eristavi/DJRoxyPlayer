@@ -1,7 +1,7 @@
 # RoxyPlayer Lite — Development plan
 
 **Date:** 12 December 2026  
-**Status:** RP-01 through RP-03 completed; RP-03 v0.0.3 deployed to btcy.eu (run 49028413519). RP-04 v0.0.4 deployed successfully (run 49029407755). RP-04.1 v0.0.5 deployed successfully (run 49030224082). RP-05 v0.0.6 deployed successfully (run 49033224473, attempt 3). RP-06 v0.0.7 deployed successfully (run 49034229565, attempt 2). RP-06.1 v0.0.8 corrects track-title contrast and removes the independent receiver's Load audio control, as explicitly requested by the owner; prepared for direct demo installation under the owner's no-CI policy.  
+**Status:** RP-01 through RP-03 completed; RP-03 v0.0.3 deployed to btcy.eu (run 49028413519). RP-04 v0.0.4 deployed successfully (run 49029407755). RP-04.1 v0.0.5 deployed successfully (run 49030224082). RP-05 v0.0.6 deployed successfully (run 49033224473, attempt 3). RP-06 v0.0.7 deployed successfully (run 49034229565, attempt 2). RP-06.1 v0.0.8 deployed successfully (run 49035077962). RP-06.2 v0.0.9 implements the owner-requested source-aware independent window header and is prepared for direct demo installation under the owner's no-CI policy.  
 **Primary specification:** [WORDPRESS-HANDOVER.md](WORDPRESS-HANDOVER.md)  
 **Original engine:** [HANDOVER.md](HANDOVER.md)
 
@@ -55,4 +55,4 @@ The authorized demo is https://btcy.eu. RP-01 verified REST authentication using
 
 The existing repository MIT license is preserved. The approved future plugin distribution target is GPL-2.0-or-later; verify correct notices and licensing for bundled code/assets before release. Do not replace the original license or remove its copyright notice in the consolidation.
 
-RP-06 implements the native dynamic Playlist Player Gutenberg block (Design Decision 04) using centrally managed playlist IDs, shared Gutenberg appearance controls, and the RP-03 engine. After RP-06.1 maintenance deployment, RP-07 — Pop-out Player block (Design Decision 05) — is next. The receiver is playback-only: do not reintroduce a local file picker in the independent window (owner decision, 13 December 2026).
+RP-06 implements the native dynamic Playlist Player Gutenberg block (Design Decision 04) using centrally managed playlist IDs, shared Gutenberg appearance controls, and the RP-03 engine. After RP-06.2 maintenance deployment, RP-07 — Pop-out Player block (Design Decision 05) — is next. The receiver is playback-only: do not reintroduce a local file picker in the independent window (owner decision, 13 December 2026).
