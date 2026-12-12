@@ -37,3 +37,11 @@ export function createDemoTrack(title = 'Sunset Sessions, Vol. 01', duration = 1
 		autoTitle: title, autoArtist: artist, format: 'DEMO', peaks: demoPeaks(seed),
 	};
 }
+
+/** Same silent illustrative collection for the Settings Studio and editor. */
+export function createDemoPlaylist() {
+	const tracks = ['Sunset Sessions, Vol. 01', 'After Hours', 'Coastal Frequencies', 'The Vinyl Selection'].map(
+		(title, index) => createDemoTrack(title, 16 + index * 4, index + 1)
+	);
+	return { playlist: true, name: 'The DJ ROXY collection', tracks };
+}
