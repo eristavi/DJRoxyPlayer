@@ -48,15 +48,15 @@
 .roxyplayer-block-inspector .roxyplayer-block-check-row > div { min-width:0; }
 .roxyplayer-block-url-modal { width:min(440px,calc(100vw - 32px)); }
 .roxyplayer-block-url-modal .roxyplayer-block-modal-actions { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px; }
-:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player) .roxyplayer-block-caption {
+:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player,.wp-block-roxyplayer-popout-player) .roxyplayer-block-caption {
 	display:block;margin:8px 0 0;color:inherit;font:12px/1.5 system-ui,sans-serif;opacity:.72;
 }
-:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player) .roxyplayer-block-preview-placeholder {
+:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player,.wp-block-roxyplayer-popout-player) .roxyplayer-block-preview-placeholder {
 	display:flex;align-items:center;justify-content:center;gap:8px;min-height:100px;padding:12px;border:1px dashed currentColor;border-radius:4px;
 	font:13px/1.5 system-ui,sans-serif;
 }
-:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player) .roxyplayer-block-preview-placeholder p { margin:0; }
-:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player) > .roxyplayer-engine[hidden] { display:none !important; }
+:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player,.wp-block-roxyplayer-popout-player) .roxyplayer-block-preview-placeholder p { margin:0; }
+:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player,.wp-block-roxyplayer-popout-player) > .roxyplayer-engine[hidden] { display:none !important; }
 
 /* Playlist picker and read-only summary, shared by inspector and toolbar modal. */
 :is(.roxyplayer-block-inspector,.roxyplayer-block-playlist-modal) .roxyplayer-block-playlist-picker { display:grid;gap:12px;min-width:0; }
@@ -71,3 +71,25 @@
 .roxyplayer-block-inspector .roxyplayer-block-display-fields .roxyplayer-block-help { margin:0; }
 .roxyplayer-block-playlist-modal { width:min(440px,calc(100vw - 32px)); }
 .roxyplayer-block-playlist-modal .roxyplayer-block-modal-actions { display:flex;justify-content:flex-end;margin-top:18px; }
+
+/* Native launcher controls and the editor-only framed preview. */
+:is(.roxyplayer-block-inspector,.roxyplayer-block-playlist-modal) .roxyplayer-block-choice-buttons {
+	display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:12px;
+}
+:is(.roxyplayer-block-inspector,.roxyplayer-block-playlist-modal) .roxyplayer-block-choice-buttons .components-button {
+	min-width:0;white-space:normal;height:auto;min-height:36px;justify-content:center;text-align:center;
+}
+.roxyplayer-block-playlist-modal .roxyplayer-block-source-buttons {
+	display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+.roxyplayer-block-inspector .roxyplayer-block-launcher-fields { display:grid;gap:12px;min-width:0; }
+.roxyplayer-block-inspector .roxyplayer-block-launcher-image-actions { display:grid;justify-items:start;gap:4px; }
+.roxyplayer-block-inspector .roxyplayer-block-launcher-image-actions .components-button { height:auto;min-height:30px;white-space:normal; }
+.roxyplayer-block-inspector .roxyplayer-block-launcher-fields .roxyplayer-block-help { margin:0; }
+.wp-block-roxyplayer-popout-player .roxyplayer-launcher-editor {
+	border:1px dashed #b5b5b5;min-height:180px;padding:24px;
+	display:flex;flex-direction:column;justify-content:center;
+}
+@media(max-width:640px) {
+	.wp-block-roxyplayer-popout-player .roxyplayer-launcher-editor { min-height:144px;padding:14px; }
+}

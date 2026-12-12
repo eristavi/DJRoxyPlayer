@@ -2,19 +2,24 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.9
+Stable tag: 0.0.10
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Development build with native playlist management, a shared audio engine, global Settings Design Studio and the Single and Playlist Player Gutenberg blocks.
+Development build with native playlist management, a shared audio engine, global Settings Design Studio and the Single, Playlist and Pop-out Player Gutenberg blocks.
 
 == Description ==
 
-RP-01 provides site-scoped database tables, approved settings defaults, lifecycle handling and native menu registration. RP-02 adds playlist management, source selection, inline metadata, artwork, ordering, duplication and safe deletion. RP-03 adds the shared native audio engine, source adapter, waveform, scratch, artwork and independent pop-out transport. RP-04 adds global appearance settings, native Save/Reset flow, live Single, Playlist and Pop-out previews, sparse per-property inheritance, and the explicit uninstall data-deletion preference. RP-05 registers the native dynamic Single Player Gutenberg block with Media Library and direct URL sources, independent metadata and artwork overrides, native alignment, live preview and per-property settings inheritance. RP-06 adds the native dynamic Playlist Player Gutenberg block: searchable saved playlists, inherited cover and metadata, individual display controls and shared appearance overrides. Playlist contents remain exclusively managed in the Playlist Manager. The launcher-only Pop-out Gutenberg block remains RP-07.
+RP-01 provides site-scoped database tables, approved settings defaults, lifecycle handling and native menu registration. RP-02 adds playlist management, source selection, inline metadata, artwork, ordering, duplication and safe deletion. RP-03 adds the shared native audio engine, source adapter, waveform, scratch, artwork and independent pop-out transport. RP-04 adds global appearance settings, native Save/Reset flow, live Single, Playlist and Pop-out previews, sparse per-property inheritance, and the explicit uninstall data-deletion preference. RP-05 registers the native dynamic Single Player Gutenberg block with Media Library and direct URL sources, independent metadata and artwork overrides, native alignment, live preview and per-property settings inheritance. RP-06 adds the native dynamic Playlist Player Gutenberg block: searchable saved playlists, inherited cover and metadata, individual display controls and shared appearance overrides. Playlist contents remain exclusively managed in the Playlist Manager. RP-07 adds the native Pop-out Player Gutenberg block: a button or artwork launcher for a single recording or saved playlist, independent launcher styling, inherited player appearance, and named independent window playback. The launcher creates no embedded audio player.
 
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.10 =
+* RP-07: native launcher-only Pop-out Player block, reusing the Single and Playlist source editors.
+* Button text, size, independent radius, accent/custom color, artwork mode/size and alignment; separately inherited player appearance.
+* Direct user-initiated independent-window opening, same-source focus, new-source handoff and autoplay fallback. Existing source-aware header and playback-only window retained.
 
 = 0.0.9 =
 * RP-06.2: identify the current playlist or single recording in the independent window header and its Settings preview, retaining the brand icon and existing playback behavior.

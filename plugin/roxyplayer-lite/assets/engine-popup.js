@@ -2,7 +2,7 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.9';
+import { safeUrl, clamp, MAX_TRACKS } from './engine-media.js?ver=0.0.10';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -38,7 +38,7 @@ export class Sender {
 		window.addEventListener('message',event=>this.receive(event),{signal:this.life.signal});
 	}
 	open(player) {
-		if(!player.audio||!player.track?.url)return;
+		if((!player.audio&&!player.launchOnly)||!player.track?.url||player.disposed)return;
 		const target=safeUrl(player.popupUrl);
 		if(!target||new URL(target).origin!==origin||new URL(target).searchParams.get('roxyplayer_window')!=='1') {
 			player.setMessage('Independent player address is unavailable.');return;
@@ -66,13 +66,13 @@ export class Sender {
 		this.popup=popup;
 		const pending={id:id(),player,track:player.track,started:Date.now(),phase:'hello'};
 		this.pending=pending;
-		player.setMessage('Opening track in Roxy Player…');
+		player.setMessage(player.launchOnly?'Opening the independent player…':'Opening track in Roxy Player…');
 		const tick=()=>{
 			if(this.pending!==pending)return;
 			if(popup.closed||player.disposed||player.track!==pending.track) {this.cancel(true);return;}
 			if(Date.now()-pending.started>(pending.blocked?300000:15000)) {
 				this.cancel(true);
-				player.setMessage('The pop-out did not confirm the transfer. Your original audio is unaffected.');
+				player.setMessage(player.launchOnly?'The independent player did not confirm playback. Open it again or press Play in the window.':'The pop-out did not confirm the transfer. Your original audio is unaffected.');
 				return;
 			}
 			if(pending.phase==='hello')send(popup,'hello',pending.id);
@@ -83,7 +83,7 @@ export class Sender {
 	}
 	position(pending,type) {
 		const player=pending.player;
-		send(this.popup,type,pending.id,{time:player.time,playing:player.playing,at:Date.now()});
+		send(this.popup,type,pending.id,{time:player.time,playing:player.launchOnly||player.playing,at:Date.now()});
 	}
 	cancel(notify) {
 		clearInterval(this.timer);
@@ -112,7 +112,7 @@ export class Sender {
 			} else if(m.type==='received'&&p.phase==='transfer') {
 				p.phase='received';
 				this.position(p,'activate');
-				if(!player.playing) {
+				if(!player.playing&&!player.launchOnly) {
 					this.last={id:p.id,player,track:p.track};
 					this.cancel(false);
 					player.setMessage('Opened in Roxy Player. Audio is controlled in the independent window.');
@@ -120,7 +120,7 @@ export class Sender {
 			} else if(m.type==='blocked'&&p.phase==='received'&&!p.blocked) {
 				p.blocked=true;p.started=Date.now();
 				this.position(p,'position');
-				player.setMessage('Automatic playback was blocked. Press Play in the pop-out to continue; this player stays active until then.');
+				player.setMessage(player.launchOnly?'Automatic playback was blocked. Press Play in the independent window.':'Automatic playback was blocked. Press Play in the pop-out to continue; this player stays active until then.');
 			} else if(m.type==='playing'&&p.phase==='received') {
 				this.last={id:p.id,player,track:p.track};
 				this.cancel(false);
@@ -128,7 +128,7 @@ export class Sender {
 				player.setMessage('Opened in Roxy Player. Audio is controlled in the independent window.');
 			} else if(m.type==='error') {
 				this.cancel(true);
-				player.setMessage('Could not transfer the audio. Your original player is still available.');
+				player.setMessage(player.launchOnly?'Could not open this audio in the independent window. Check the source and try again.':'Could not transfer the audio. Your original player is still available.');
 			}
 		} else if(m.type==='playing'&&this.last?.id===m.id&&!this.pending) {
 			this.players.forEach(item=>item.pause());
@@ -163,7 +163,7 @@ function validState(state) {
 	if(!state||typeof state!=='object'||!Array.isArray(state.tracks)||state.tracks.length<1||state.tracks.length>MAX_TRACKS||
 		!Number.isInteger(state.index)||state.index<0||state.index>=state.tracks.length||
 		typeof state.key!=='string'||state.key.length>100||!Number.isFinite(state.time)||state.time<0||
-		typeof state.playing!=='boolean'||!Number.isFinite(state.volume)||state.volume<0||state.volume>1)return false;
+		typeof state.playing!=='boolean'||(state.launchOnly!==undefined&&typeof state.launchOnly!=='boolean')||!Number.isFinite(state.volume)||state.volume<0||state.volume>1)return false;
 	return state.tracks.every(track=>track&&typeof track==='object'&&(
 		track.file instanceof File||typeof track.src==='string'&&(track.src===''||safeUrl(track.src))
 	));
@@ -229,13 +229,14 @@ export class Receiver {
 	}
 	latest(p) {
 		const position=p.position;
+		if(p.state.launchOnly)return 0;
 		if(!position)return p.state.time;
 		return Math.max(0,position.time+(position.playing?clamp((Date.now()-position.at)/1000,0,2):0));
 	}
 	beforePlay(player) {
 		if(this.pending?.player===player) {
 			const p=this.pending;
-			player.seek(this.latest(p));
+			if(!p.state.launchOnly||!p.manual)player.seek(this.latest(p));
 			p.manual=true;
 		}
 	}
@@ -248,7 +249,7 @@ export class Receiver {
 	blocked(player) {
 		const p=this.pending;
 		if(!p||p.player!==player)return false;
-		player.setMessage('Press Play to continue here. The original player will keep playing until then.');
+		player.setMessage(p.state.launchOnly?'Press Play to start listening here.':'Press Play to continue here. The original player will keep playing until then.');
 		send(window.opener,'blocked',p.id);
 		return true;
 	}

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: RoxyPlayer Lite
- * Description: WordPress-native audio playlists, shared player engine, global appearance settings and native Single and Playlist Player blocks.
- * Version: 0.0.9
+ * Description: WordPress-native audio playlists, shared player engine, global appearance settings and native Single, Playlist and Pop-out Player blocks.
+ * Version: 0.0.10
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Author: Revaz Eristavi
