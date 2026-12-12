@@ -1,7 +1,7 @@
 # RoxyPlayer Lite — Development plan
 
 **Date:** 12 December 2026  
-**Status:** Proposed implementation sequence; design and architecture approved. No batches executed.  
+**Status:** RP-01 and RP-02 accepted; RP-02 v0.0.2 deployed to btcy.eu. RP-03 is next.  
 **Primary specification:** [WORDPRESS-HANDOVER.md](WORDPRESS-HANDOVER.md)  
 **Original engine:** [HANDOVER.md](HANDOVER.md)
 
@@ -20,6 +20,8 @@ The batch identifiers and boundaries below are a proposed engineering sequence, 
 | RP-09 — Release preparation | Installable ZIP, release README/changelog, license/attribution, compatibility metadata and clean install/upgrade verification | Reproducible tested package, release candidate approved, no unsupported marketing claims; 1.0.0 only after stable acceptance |
 
 ## Batch execution contract
+
+**Efficient CI:** Follow [CI-WORKFLOW.md](CI-WORKFLOW.md). Use draft PRs for the three-job development gate; mark ready for the complete acceptance matrix. After merge, verify the exact accepted tree and ZIP instead of repeating the full suite. Live deployment requires separate explicit authorization and verified promotion.
 
 **Continuous code quality and optimization:** Section 7 of [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) applies from RP-01 onward. Every batch must deliver clean, maintainable, measured and appropriately optimized production code, preserve the design and native/isolated integration, and resolve applicable quality and material performance regressions before merge or deployment. RP-01 establishes the review, lint/static-analysis and performance-measurement foundation; later batches add relevant measurements as features become available.
 
@@ -58,8 +60,8 @@ Use locally generated or authorized test audio; no copyrighted media is bundled 
 
 ## Demo credential and release gates
 
-The user designated https://btcy.eu and reported GitHub Actions secrets WP_WEBSITE, WP_USERNAME, WP_USER_PASSWORD and WP_USER_EMAIL. Their existence and values are not accessible through the available GitHub connector, and authentication has not been tested. RP-01 must determine an authorized deployment mechanism and run a safe preflight before installation. If credentials are unsuitable for the chosen supported mechanism, report the exact sanitized failure instead of retrying insecurely or altering authentication settings. Do not deploy other plugins.
+The authorized demo is https://btcy.eu. RP-01 verified REST authentication using WP_WEBSITE, WP_USERNAME, WP_USER_PASSWORD and WP_USER_EMAIL; RP-02 verified the native ZIP installer using the separate WP_ADMIN_PASSWORD secret. Never expose secret values. Verify both mechanisms before authorized installation. If credentials are unsuitable for the chosen supported mechanism, report the exact sanitized failure instead of retrying insecurely or altering authentication settings. Do not deploy other plugins.
 
 The existing repository MIT license is preserved. The approved future plugin distribution target is GPL-2.0-or-later; verify correct notices and licensing for bundled code/assets before release. Do not replace the original license or remove its copyright notice in the consolidation.
 
-No production code, CI workflow, secret validation, installable ZIP or demo deployment exists as a result of this design consolidation. **RP-01 is the next proposed implementation batch.**
+The RP-01 foundation and RP-02 Playlist Manager have been accepted. Version 0.0.2 is active on the demo. **RP-03 is the next implementation batch.**

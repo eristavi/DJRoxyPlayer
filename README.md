@@ -49,3 +49,5 @@ The original Baseline 01 also defines the approved global Settings Design Studio
 **Asset isolation:** Production CSS and JavaScript must be scoped to RoxyPlayer, coexist with other plugins/themes, and pass the non-interference checks in section 6 of the native standard.
 
 **Continuous code quality and optimization:** Clean, maintainable production code, native APIs, measurable performance and regression-free implementation are mandatory throughout every batch. See section 7 of the native standard for quality and performance acceptance gates.
+
+**Efficient CI:** See [CI-WORKFLOW.md](CI-WORKFLOW.md) for fast draft checks, full acceptance, exact-tree package promotion and separately authorized deployment. RP-02 v0.0.2 is active on btcy.eu; RP-03 is next.

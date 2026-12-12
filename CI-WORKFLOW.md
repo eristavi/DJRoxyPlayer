@@ -1,0 +1,20 @@
+# RoxyPlayer Lite — Efficient CI and promotion
+
+**Effective from the CI optimization following RP-02.** No production code, approved design, platform targets or required acceptance coverage changes.
+
+| Phase | Trigger | Required jobs |
+| --- | --- | --- |
+| Development | Draft PR opened, updated, reopened or converted to draft | 3: design/code quality, WordPress 6.9/PHP 8.3/MySQL 8.4 integration, Chromium manager/browser regression |
+| Batch acceptance | Mark PR ready for review, or update/reopen a ready PR | 9: design/code quality, all four WordPress/PHP/database combinations, Chromium/Firefox/WebKit, deterministic ZIP with acceptance manifest |
+| Merged main | Merge a fully accepted PR with a merge commit | 1: verify exact merged tree, full successful acceptance jobs, immutable references and byte-identical ZIP |
+| Authorized demo deployment | Explicit batch/version-specific main promotion condition | One additional job: verify package/recovery, REST and native installer authentication, deploy only RoxyPlayer, verify live state |
+
+Start every implementation batch as a draft PR. Keep it draft while developing and repairing code. Mark ready only when the development checks and manual design/quality review pass. If acceptance finds a code defect, return to draft before changing code; mark ready again when fixed. Retry only failed jobs for an unchanged revision where appropriate. Every merge requires the exact head's full successful matrix, conformance evidence and merge lease. Do not treat a green draft as acceptance. Keep the current matrix and all regression assertions intact as future features expand the tests.
+
+Use the normal PR merge commit method, not squash/rebase/direct pushes. The PR jobs test GitHub's PR merge tree. The acceptance artifact contains the run/attempt, PR/head, tested Git tree, ZIP filename and SHA-256. The trusted main job resolves the exact merged PR using the merge commit and its second parent, checks the successful workflow and all required jobs, downloads that run's artifact and rebuilds the deterministic ZIP. It rejects missing/skipped checks, expired/missing artifacts, a changed tree, different source or package bytes. If proof is unavailable, stop deployment and obtain fresh full acceptance through a PR; never assume that a main push was tested. Do not execute code from a downloaded artifact. The final package is published as the verified merged artifact.
+
+New PR events cancel superseded runs. Composer downloads, Playwright binaries and pip downloads are cached using platform/version/dependency keys; isolated databases, WordPress test state and production packages are never reused as test fixtures. OS browser libraries are installed on each fresh runner. No caches restored in secret-bearing deployment jobs. Browser screenshots remain available as artifacts. The WordPress minimum and current-version coverage, all four database jobs and all three browser engines remain mandatory at acceptance. No runtime tests removed.
+
+The existing RP-02-specific deployment condition and version/rollback checks are retained, not generalized into automatic deployment permission. RP-02 was already deployed at 0.0.2. Future authorized deployment batches must deliberately update the pinned version, recovery artifact/digest and explicit condition in the deployment script/workflow; all secret handling and live verification requirements remain. Ordinary merges run no website authentication or mutation. All accepted merges are checked without another full compatibility matrix.
+
+GitHub references: [pull_request events](https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#pull_request), [concurrency](https://docs.github.com/en/actions/using-jobs/using-concurrency), [workflow run API](https://docs.github.com/en/rest/actions/workflow-runs), [artifact download](https://github.com/actions/download-artifact), [dependency caching](https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows).
