@@ -1,0 +1,159 @@
+<?php
+/**
+ * WordPress activation, migration and uninstall integration.
+ *
+ * @package RoxyPlayer
+ */
+
+namespace RoxyPlayer;
+
+use WP_Error;
+use WP_Site;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Preserves all existing data unless uninstall has been explicitly opted in.
+ */
+final class Lifecycle {
+
+	/**
+	 * Install the current site or every site in the activated network.
+	 *
+	 * @param bool $network_wide Whether this is a network activation.
+	 * @return void
+	 */
+	public static function activate( bool $network_wide = false ): void {
+		$result = self::for_sites( array( Schema::class, 'install' ), $network_wide );
+		if ( is_wp_error( $result ) ) {
+			wp_die( esc_html( $result->get_error_message() ) );
+		}
+	}
+
+	/**
+	 * Upgrade on authorized admin requests only when the schema version changes.
+	 *
+	 * @return void
+	 */
+	public static function maybe_upgrade(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$installed = (int) get_option( Schema::OPTION, 0 );
+		if ( Schema::VERSION === $installed ) {
+			return;
+		}
+
+		$result = Schema::install();
+		if ( is_wp_error( $result ) ) {
+			add_action(
+				'admin_notices',
+				static function () use ( $result ): void {
+					wp_admin_notice( esc_html( $result->get_error_message() ), array( 'type' => 'error' ) );
+				}
+			);
+		}
+	}
+
+	/**
+	 * Provision a new site only if this plugin is network-active.
+	 *
+	 * @param WP_Site $site        Newly initialized site.
+	 * @param string  $plugin_file Plugin basename.
+	 * @return void
+	 */
+	public static function initialize_network_site( WP_Site $site, string $plugin_file ): void {
+		$active = get_network_option( (int) $site->network_id, 'active_sitewide_plugins', array() );
+		if ( ! isset( $active[ $plugin_file ] ) ) {
+			return;
+		}
+
+		switch_to_blog( (int) $site->blog_id );
+		try {
+			// A failed initialization leaves the version unset; the next authorized
+			// admin request will retry and report the installation error.
+			Schema::install();
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Safely remove explicitly opted-in data, retaining newer/shared schemas.
+	 *
+	 * @return void
+	 */
+	public static function uninstall(): void {
+		// Conservative protection for the planned companion edition. Its final
+		// shared-data ownership contract will be established before Pro ships.
+		if ( file_exists( WP_PLUGIN_DIR . '/roxyplayer-pro/roxyplayer-pro.php' ) ) {
+			return;
+		}
+
+		self::for_sites(
+			static function (): true|WP_Error {
+				if ( ! Settings::should_delete() || (int) get_option( Schema::OPTION, 0 ) > Schema::VERSION ) {
+					return true;
+				}
+
+				if ( ! Schema::drop() ) {
+					return new WP_Error( 'roxyplayer_uninstall_failed', __( 'RoxyPlayer could not remove its database tables.', 'roxyplayer-lite' ) );
+				}
+
+				delete_option( Settings::OPTION );
+				delete_option( Settings::DELETE_OPTION );
+				delete_option( Schema::OPTION );
+
+				return true;
+			},
+			is_multisite()
+		);
+	}
+
+	/**
+	 * Process sites in bounded pages and always restore the original site context.
+	 *
+	 * @param callable $operation    Site-local operation.
+	 * @param bool     $network_wide Whether to iterate all sites.
+	 * @return true|WP_Error Operation result.
+	 */
+	private static function for_sites( callable $operation, bool $network_wide ): true|WP_Error {
+		if ( ! is_multisite() || ! $network_wide ) {
+			return $operation();
+		}
+
+		$offset = 0;
+		$limit  = 100;
+
+		do {
+			$site_ids = get_sites(
+				array(
+					'fields'     => 'ids',
+					'network_id' => get_current_network_id(),
+					'number'     => $limit,
+					'offset'     => $offset,
+					'orderby'    => 'id',
+					'order'      => 'ASC',
+				)
+			);
+
+			foreach ( $site_ids as $site_id ) {
+				switch_to_blog( (int) $site_id );
+				try {
+					$result = $operation();
+				} finally {
+					restore_current_blog();
+				}
+
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+			}
+
+			$offset += count( $site_ids );
+		} while ( count( $site_ids ) === $limit );
+
+		return true;
+	}
+}
