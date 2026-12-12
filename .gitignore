@@ -2,3 +2,6 @@
 /dist/
 /.phpcs.cache
 __pycache__/
+/accepted-dist/
+/.ci-selection.json
+/test-results/
