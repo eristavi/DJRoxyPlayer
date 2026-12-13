@@ -158,6 +158,43 @@ final class Playlist_Repository {
 	}
 
 	/**
+	 * Read a complete bounded playback list from one ordered SQL statement.
+	 * Fetch one extra row to reject over-limit collections, not truncate them.
+	 * Preserve the stored duration/count semantics of summary().
+	 */
+	public function playback_tracks( int $playlist_id ): array|WP_Error {
+		global $wpdb;
+		if ( ! Schema::available() || $playlist_id < 1 ) {
+			return $this->error();
+		}
+		$tables = Schema::tables();
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d', $tables['tracks'], $playlist_id, Playlist_Writer::MAX_TRACKS + 1 ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $rows ) ) {
+			return $this->error();
+		}
+		if ( count( $rows ) > Playlist_Writer::MAX_TRACKS ) {
+			return new WP_Error( 'roxyplayer_playlist_limit', __( 'Playlist exceeds the supported size.', 'roxyplayer-lite' ) );
+		}
+		$milliseconds = 0.0;
+		$unknown = 0;
+		foreach ( $rows as $row ) {
+			if ( null === $row['duration_seconds'] ) {
+				++$unknown;
+			} else {
+				$milliseconds += round( (float) $row['duration_seconds'] * 1000 );
+			}
+		}
+		return array(
+			'tracks'  => $rows,
+			'summary' => array(
+				'track_count'   => count( $rows ),
+				'known_seconds' => $milliseconds / 1000,
+				'unknown_count' => $unknown,
+			),
+		);
+	}
+
+	/**
 	 * Derive duration and distinguish unknown entries from zero-length entries.
 	 *
 	 * @param int $playlist_id Parent playlist ID.

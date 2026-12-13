@@ -1,11 +1,19 @@
 /** Native audio, control, keyboard and lifetime-scoped event bindings.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { mediaErrorCode } from './engine-messages.js?ver=0.0.30';
-import { clamp, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.30';
-import { knownDuration } from './engine-tracks.js?ver=0.0.30';
+import { mediaErrorCode } from './engine-messages.js?ver=0.0.31';
+import { clamp, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.31';
+import { knownDuration } from './engine-tracks.js?ver=0.0.31';
 
 export function bind(player, scheme) {
+	if (player.list && player.deferRowArtwork) {
+		player.on(player.list,'focusin',event => {
+			const row = event.target.closest('[data-roxyplayer-index]');
+			if (!row || !player.list.contains(row)) return;
+			player.rowArtworkReady.add(row);
+			player.updateRow(Number(row.dataset.roxyplayerIndex));
+		});
+	}
 	player.on(player.el,'click',event => {
 		const button = event.target.closest('button[data-roxyplayer-action]');
 		if (!button || !player.el.contains(button) || button.disabled) return;

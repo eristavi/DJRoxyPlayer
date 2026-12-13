@@ -175,6 +175,37 @@ final class Playlist_Writer {
 	}
 
 	/**
+	 * Compare the exact normalized write fields with the locked persisted row.
+	 * SQL results contain decimal and integer strings; preserve null and
+	 * empty text as different values. Only a genuinely identical row is skipped.
+	 */
+	private static function unchanged_track( array $row, array $old ): bool {
+		foreach ( $row as $key => $value ) {
+			if ( ! array_key_exists( $key, $old ) ) {
+				return false;
+			}
+			$stored = $old[ $key ];
+			if ( null === $value || null === $stored ) {
+				if ( $value !== $stored ) {
+					return false;
+				}
+			} elseif ( in_array( $key, array( 'playlist_id', 'sort_order', 'attachment_id', 'artwork_attachment_id' ), true ) ) {
+				if ( (string) $value !== (string) $stored ) {
+					return false;
+				}
+			} elseif ( 'duration_seconds' === $key ) {
+				if ( ! is_numeric( $stored ) ||
+					number_format( (float) $value, 3, '.', '' ) !== number_format( (float) $stored, 3, '.', '' ) ) {
+					return false;
+				}
+			} elseif ( $value !== $stored ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Save playlist details and ordered entries atomically.
 	 *
 	 * @param int   $id Existing playlist ID or zero for creation.
@@ -277,6 +308,10 @@ final class Playlist_Writer {
 			foreach ( $normalized as list( $track_id, $row ) ) {
 				$row['playlist_id'] = $id;
 				if ( $track_id ) {
+					if ( self::unchanged_track( $row, $existing[ $track_id ] ) ) {
+						unset( $existing[ $track_id ] );
+						continue;
+					}
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keep stable entry IDs and prevent cross-playlist updates.
 					$ok = $wpdb->update(
 						$tables['tracks'],
@@ -296,15 +331,10 @@ final class Playlist_Writer {
 				}
 			}
 
-			foreach ( array_keys( $existing ) as $removed_id ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Delete only removed playlist references.
-				if ( false === $wpdb->delete(
-					$tables['tracks'],
-					array(
-						'id'          => $removed_id,
-						'playlist_id' => $id,
-					)
-				) ) {
+			foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
+				$slots = implode( ',', array_fill( 0, count( $removed_ids ), '%d' ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Slots contain only generated integer placeholders; parent and each ID are prepared.
+				if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE playlist_id = %d AND id IN ($slots)", $tables['tracks'], $id, ...$removed_ids ) ) ) {
 					return self::failure();
 				}
 			}

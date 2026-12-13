@@ -171,22 +171,12 @@ final class Engine_Source {
 		if ( ! is_array( $row ) ) {
 			return is_wp_error( $row ) ? $row : new \WP_Error( 'roxyplayer_missing_playlist', __( 'Playlist unavailable.', 'roxyplayer-lite' ) );
 		}
-		$summary = $repository->summary( $id );
-		if ( is_wp_error( $summary ) ) {
-			return $summary;
+		$snapshot = $repository->playback_tracks( $id );
+		if ( is_wp_error( $snapshot ) ) {
+			return $snapshot;
 		}
-		if ( $summary['track_count'] > Playlist_Writer::MAX_TRACKS ) {
-			return new \WP_Error( 'roxyplayer_playlist_limit', __( 'Playlist exceeds the supported size.', 'roxyplayer-lite' ) );
-		}
-
-		$rows = array();
-		for ( $offset = 0; $offset < $summary['track_count']; $offset += Playlist_Repository::TRACK_BATCH_SIZE ) {
-			$batch = $repository->tracks( $id, Playlist_Repository::TRACK_BATCH_SIZE, $offset );
-			if ( is_wp_error( $batch ) ) {
-				return $batch;
-			}
-			array_push( $rows, ...$batch );
-		}
+		$rows = $snapshot['tracks'];
+		$summary = $snapshot['summary'];
 
 		// Prime core post and metadata caches in bounded groups, not per track.
 		$ids = array_unique( array_filter( array_merge( array( (int) $row['cover_attachment_id'] ), array_map( 'intval', array_column( $rows, 'attachment_id' ) ), array_map( 'intval', array_column( $rows, 'artwork_attachment_id' ) ) ) ) );

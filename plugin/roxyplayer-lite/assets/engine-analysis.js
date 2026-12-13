@@ -10,10 +10,10 @@ import {
 	MAX_INPUT, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS,
 	analysisFile, createOptionalQueue, readMP3Metadata, wavePeaks,
 	ANALYSIS_LIMITS, pcmBytes, finiteDuration, canAnalyzeDuration, cachedPeaks, reserveLegacyDecode, retainScratch, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.30';
+} from './engine-media.js?ver=0.0.31';
 
-import { matchesAscii as matches } from './media-utils.js?ver=0.0.30';
-import { inspectCompleteMp3 } from './mp3-layout.js?ver=0.0.30';
+import { matchesAscii as matches } from './media-utils.js?ver=0.0.31';
+import { inspectCompleteMp3 } from './mp3-layout.js?ver=0.0.31';
 
 const L = ANALYSIS_LIMITS;
 const schedule = createOptionalQueue(L.waitingJobs);
@@ -87,7 +87,7 @@ export async function analyzeTrack(track, signal, duration) {
 			// The range reader may be unavailable on some hosts; reuse bytes
 			// already downloaded for a permitted legacy analysis, not a second GET.
 			const tags=(!track.customArtwork&&!track.embeddedArtwork&&!track.embeddedUrl)||
-				!track.autoTitle||!track.autoArtist?await readMP3Metadata(file):null;
+				!track.autoTitle||!track.autoArtist?await readMP3Metadata(file,signal):null;
 			if(signal.aborted)return {state:'cancelled'};
 			const input=await file.arrayBuffer();
 			if(signal.aborted)return {state:'cancelled'};

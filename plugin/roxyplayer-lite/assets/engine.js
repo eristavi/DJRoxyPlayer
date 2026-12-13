@@ -2,19 +2,19 @@
  * Shared RoxyPlayer Lite player. Baseline 01 control geometry, transport,
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
-import { t } from './engine-messages.js?ver=0.0.30';
-import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis } from './engine-media.js?ver=0.0.30';
-import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=0.0.30';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.30';
-import { Launcher } from './engine-launcher-controller.js?ver=0.0.30';
-import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.30';
-import * as events from './engine-player-events.js?ver=0.0.30';
-import * as render from './engine-player-render.js?ver=0.0.30';
-import * as transport from './engine-player-transport.js?ver=0.0.30';
-import * as analysis from './engine-player-analysis.js?ver=0.0.30';
-import * as scratch from './engine-player-scratch.js?ver=0.0.30';
-export { localTrack } from './engine-tracks.js?ver=0.0.30';
-export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=0.0.30';
+import { t } from './engine-messages.js?ver=0.0.31';
+import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis } from './engine-media.js?ver=0.0.31';
+import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=0.0.31';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.31';
+import { Launcher } from './engine-launcher-controller.js?ver=0.0.31';
+import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.31';
+import * as events from './engine-player-events.js?ver=0.0.31';
+import * as render from './engine-player-render.js?ver=0.0.31';
+import * as transport from './engine-player-transport.js?ver=0.0.31';
+import * as analysis from './engine-player-analysis.js?ver=0.0.31';
+import * as scratch from './engine-player-scratch.js?ver=0.0.31';
+export { localTrack } from './engine-tracks.js?ver=0.0.31';
+export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=0.0.31';
 
 const players = new Set();
 const pauseOthers = current => players.forEach(player => { if (player !== current) player.pause(); });
@@ -35,6 +35,7 @@ class Player {
 		this.id = 'roxyplayer-deck-' + (++sequence) + '-' + Math.random().toString(36).slice(2,10);
 		this.lifetime = new AbortController();
 		this.tracks = (Array.isArray(config.tracks) ? config.tracks : []).slice(0,MAX_TRACKS).map(normalizeTrack);
+		this.trackIndices = new Map(this.tracks.map((track,index)=>[track,index]));
 		this.playlist = !!config.playlist;
 		this.name = clean(config.name);
 		this.cover = safeUrl(config.cover);
@@ -94,7 +95,8 @@ class Player {
 		this.volumeInput.value = this.audio.volume;
 		this.list = $(sel('track-list'),this.el);
 		const view = this.el.ownerDocument.defaultView || window;
-		this.visible = this.popup || !('IntersectionObserver' in view);
+		this.deferRowArtwork = 'IntersectionObserver' in view;
+		this.visible = this.popup || !this.deferRowArtwork;
 		this.bind();
 		this.renderList();
 		this.setAppearance(this.appearance,false);
@@ -104,6 +106,7 @@ class Player {
 		this.renderTrack();
 		if ('IntersectionObserver' in view) {
 			this.observer = new view.IntersectionObserver(entries => {
+				if (this.disposed) return;
 				for (const entry of entries) {
 					if (entry.target === this.el) {
 						this.visible = entry.isIntersecting;
@@ -115,8 +118,13 @@ class Player {
 							this.cancelAnalysis();
 						}
 					} else if (entry.isIntersecting) {
-						const track = this.tracks[Number(entry.target.dataset.roxyplayerIndex)];
-						if (track) this.readMetadata(track);
+						const index = Number(entry.target.dataset.roxyplayerIndex);
+						const track = this.tracks[index];
+						if (track) {
+							this.rowArtworkReady.add(entry.target);
+							this.updateRow(index);
+							this.readMetadata(track);
+						}
 						this.observer?.unobserve(entry.target);
 					}
 				}
@@ -207,6 +215,11 @@ class Player {
 		if(this.audio) {this.audio.removeAttribute('src');this.audio.load();}
 		this.tracks.forEach(releaseTrack);
 		this.coverCache.clear();
+		this.trackIndices.clear();
+		this.rows = null;
+		this.rowViews = null;
+		this.rowArtworkReady = null;
+		this.timeLabels = null;
 		this.coverBytes=0;
 		this.drawnPeaks=null;this.progressClip=null;
 		this.el.replaceChildren();
@@ -248,7 +261,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.30';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.31';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
