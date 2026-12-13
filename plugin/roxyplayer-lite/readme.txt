@@ -3,7 +3,7 @@ Contributors: eristavi
 Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.34
+Stable tag: 0.0.35
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ Vinyl-inspired WordPress audio player with playlists, seekable waveforms, indepe
 
 == Description ==
 
-RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.34; stable release acceptance remains pending.
+RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.35; stable release acceptance remains pending.
 
 * Single Player: one Media Library recording or direct audio URL.
 * Playlist Player: a reusable saved collection managed centrally in RoxyPlayer > Playlists.
@@ -35,7 +35,7 @@ Native playback is independent of optional waveform processing. No FFmpeg, WP-CL
 
 = Do I need FFmpeg or WP-CLI? =
 
-No. Browser generation is the default. An optional Linux WP-CLI provider uses a separately installed trusted FFmpeg executable only when an authorized operator explicitly runs it. No server schedule or dependency is installed.
+No. Browser generation is the default and works without FFmpeg. The separate optional command-line companion is manually configured and invoked by a server operator; it is not included in, loaded, installed or updated by this plugin. No executable, external service, server schedule or extra dependency is required.
 
 = When are waveforms generated? =
 
@@ -62,6 +62,10 @@ No. This development build has not completed manual audio, responsive, accessibi
 The plugin stores playlists, appearance preferences, compact waveform records and queue state in the native WordPress database. It does not store copies of decoded audio in waveform records. Browser playback and optional analysis request the configured audio and artwork URLs, including external hosts selected by the site owner; those hosts may receive normal request information. Same-site REST/AJAX is used for authorized preview, management and signed waveform reads. The plugin requires no external audio account or telemetry service and does not download remote recordings in PHP. WordPress media URLs remain subject to the site's own file-access policies. Use media you have permission to publish.
 
 == Changelog ==
+
+= 0.0.35 =
+* RP-11.3: move optional FFmpeg execution and native file/process streams to a separate, manually loaded WP-CLI companion outside the WordPress plugin distribution. Retain the same queue, signed ticket, verified file identity and bounded decoder pipeline.
+* The WordPress plugin remains complete without the companion. Existing CLI operators must explicitly load the companion using WP-CLI --require. No automatic download, installation or activation. Browser generation, playback, stored data and design are unchanged.
 
 = 0.0.34 =
 * RP-11.2: move waveform POST and upload reads into the nonce-verified request handlers, use type-checked unslashed method and navigation values, and retain exact domain validation for IDs, URLs, signed tickets, leases and bounded JSON. Keep permission checks, upload validation, response codes, queue state and design unchanged.

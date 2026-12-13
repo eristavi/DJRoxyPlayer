@@ -1,13 +1,21 @@
 <?php
 /**
- * Optional local MP3 waveform provider. Explicit Linux WP-CLI execution only.
+ * RoxyPlayer optional FFmpeg WP-CLI companion. Not a WordPress plugin.
+ * GPL-2.0-or-later; see bundled license and distribution notices.
  *
  * @package RoxyPlayer
  */
 
-namespace RoxyPlayer;
+namespace RoxyPlayer\CLI;
 
-defined( 'ABSPATH' ) || exit;
+use RoxyPlayer\Contract;
+use RoxyPlayer\Waveform_Queue;
+use RoxyPlayer\Waveforms;
+
+// WP-CLI --require can load this file before WordPress defines ABSPATH.
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ) {
+	return;
+}
 
 final class Waveform_Local {
 	private const RATE = 44100;
@@ -29,7 +37,7 @@ final class Waveform_Local {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp roxyplayer waveform process --user=admin --ffmpeg=/usr/bin/ffmpeg
+	 *     wp --require=/path/to/roxyplayer-ffmpeg-cli.php roxyplayer waveform process --user=admin --ffmpeg=/usr/bin/ffmpeg
 	 *
 	 * @when after_wp_load
 	 */
@@ -38,6 +46,13 @@ final class Waveform_Local {
 			'Linux' !== PHP_OS_FAMILY || PHP_INT_SIZE < 8 || ! get_current_user_id() ||
 			! current_user_can( 'manage_options' ) ) {
 			\WP_CLI::error( __( 'Use 64-bit Linux WP-CLI with an explicit authorized WordPress administrator (--user).', 'roxyplayer-lite' ) );
+		}
+		if ( ! class_exists( Contract::class ) || ! class_exists( Waveforms::class ) || ! class_exists( Waveform_Queue::class ) ||
+			! defined( Waveforms::class . '::LOCAL_PROVIDER_API' ) || 1 !== Waveforms::LOCAL_PROVIDER_API ||
+			! is_callable( array( Waveforms::class, 'local_input_details' ) ) ||
+			! is_callable( array( Waveform_Queue::class, 'process_local' ) ) ) {
+			\WP_CLI::error( __( 'Activate a compatible RoxyPlayer Lite installation with local provider API 1 (v0.0.35 or later).', 'roxyplayer-lite' ) );
+			return;
 		}
 		if ( ! function_exists( 'posix_geteuid' ) || 0 === posix_geteuid() ) {
 			\WP_CLI::error( __( 'Run as an unprivileged site user with PHP POSIX support, not root.', 'roxyplayer-lite' ) );
@@ -150,12 +165,31 @@ final class Waveform_Local {
 		return $json;
 	}
 
-	/** A single local decoder; no shell, HTTP input, temporary file or PCM retention. */
-	private static function generate( string $binary, array $source, callable $renew ): string {
-		$input = Waveforms::open_local_input( $source['id'], $source['ticket'] );
-		if ( is_wp_error( $input ) ) {
+	/** Open the verified identity and reject file replacement before passing its descriptor to FFmpeg. */
+	private static function open_input( int $id, string $ticket ): mixed {
+		$details = Waveforms::local_input_details( $id, $ticket );
+		if ( is_wp_error( $details ) ) {
 			throw new \RuntimeException( 'Local source verification failed.' );
 		}
+		$input = @fopen( $details['path'], 'rb' );
+		if ( ! is_resource( $input ) ) {
+			throw new \RuntimeException( 'The local recording could not be opened.' );
+		}
+		$opened = fstat( $input );
+		$valid = is_array( $opened ) && 0100000 === ( $opened['mode'] & 0170000 );
+		foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime' ) as $key ) {
+			$valid = $valid && $opened[ $key ] === $details['stat'][ $key ];
+		}
+		if ( ! $valid ) {
+			fclose( $input );
+			throw new \RuntimeException( 'The local recording changed while opening it.' );
+		}
+		return $input;
+	}
+
+	/** A single local decoder; no shell, HTTP input, temporary file or PCM retention. */
+	private static function generate( string $binary, array $source, callable $renew ): string {
+		$input = self::open_input( $source['id'], $source['ticket'] );
 		$format = "\x01\x00" === pack( 's', 1 ) ? 's16le' : 's16be';
 		$argv = array(
 			$binary, '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror',
@@ -272,3 +306,6 @@ final class Waveform_Local {
 		}
 	}
 }
+
+// The operator explicitly loads this command with WP-CLI --require; the core never loads it.
+\WP_CLI::add_command( 'roxyplayer waveform process', array( Waveform_Local::class, 'command' ) );

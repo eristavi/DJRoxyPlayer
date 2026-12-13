@@ -11,3 +11,7 @@ Base: a8c3271827cb0d5a1f4650144e64e73ec2bfca13. The owner's v0.0.33 Plugin Check
 
 ## Manual acceptance
 Repeat the same Plugin Check scan; target 9 errors and 49 warnings if no new findings. Exercise correct/incorrect nonce, capability and method; array/malformed/overflow IDs, pagination/saved notice, valid signed/percent-encoded URLs; media and URL generation prepare/save, expired or changed tickets, pasted and uploaded JSON (valid, malformed, oversized, mixed or invalid upload), queue claim/renew/release/failure/save including contention and an existing import, playlist editing and deletion. Check native response codes and data preservation. The source change is not a functional pass; no automated tests or stable publication. No CSS, schema, player behavior, optional provider or database query changes.
+
+## Owner-provided follow-up scan
+
+The owner supplied matching v0.0.34 Plugin Check reports dated 13 December 2026 15:08:39 and 15:08:43. They contain 9 errors and 49 warnings, with all 29 targeted input/nonce findings absent and no new diagnostics. Functional acceptance remains outstanding.
