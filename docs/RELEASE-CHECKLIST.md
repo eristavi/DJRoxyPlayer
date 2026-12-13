@@ -1,0 +1,44 @@
+# RoxyPlayer Lite — Release readiness
+
+**Candidate:** v0.0.24 development build (RP-09.5). **Stable target:** v1.0.0, reserved for separately authorized publication.
+
+## Evidence and remaining work
+
+All planned development batches have source implementations. Native demo installation is separate from functional acceptance. RP-09.4 v0.0.23 was verified installed and active on btcy.eu in [run 49094781473](https://github.com/eristavi/RoxyPlayer/actions/runs/49094781473). RP-09.5 prepares documentation and packaging; record the actual resulting installation workflow separately. No stable release tag, distribution upload or production deployment is authorized by this batch.
+
+| Release gate | Evidence | Disposition |
+| --- | --- | --- |
+| Design lock | [DESIGN-LOCK.md](../DESIGN-LOCK.md); exact nine approved reference blobs | Source integrity check only; actual rendering still pending |
+| Source audit | [RP-09.1](RP-09-1-CONFORMANCE.md) | Source corrections implemented; performance not benchmarked |
+| Audio/playback/waveform/scratch/pop-out | [RP-09.2](RP-09-2-CONFORMANCE.md) | 17 manual cases pending |
+| Responsive/browser/accessibility | [RP-09.3](RP-09-3-CONFORMANCE.md) | 12 manual cases pending |
+| WordPress/security/database/hosting | [RP-09.4](RP-09-4-CONFORMANCE.md) | 14 manual cases pending |
+| Public documentation and package | [RP-09.5](RP-09-5-CONFORMANCE.md), [user guide](USER-GUIDE.md), [readme.txt](../plugin/roxyplayer-lite/readme.txt) | Drafted in source; inspect actual resulting artifact |
+| Licensing | [GPL text](../plugin/roxyplayer-lite/LICENSE.txt), [MIT notice](../plugin/roxyplayer-lite/LICENSE-MIT.txt), [scope](../plugin/roxyplayer-lite/LICENSE-NOTICES.txt) | Declared licenses retained; maintainer provenance confirmation pending |
+| Stable publication | Owner authorization | Not authorized |
+
+The three runtime matrices total **43 open manual scenarios**. Their existing IDs and acceptance descriptions remain authoritative. Do not mark scenarios passed without actual version-specific evidence.
+
+## Candidate checklist
+
+- [ ] Verify and record exact installed candidate version, commit, ZIP filename, size, SHA-256 and deployment result.
+- [ ] Complete all manual runtime cases in the three linked matrices on the same candidate or explicitly document intervening changes and regression scope.
+- [ ] Record real compatibility with supported WordPress/PHP/database combinations, ordinary shared/managed hosting and relevant browsers. No invented Tested up to field or WCAG claim.
+- [ ] Confirm data-preservation and uninstall behavior only on authorized disposable copies; record fresh install/upgrade and failure recovery.
+- [ ] Check actual CPU, memory, bandwidth, decoder behavior and optional fallback, including browser-only operation without FFmpeg.
+- [ ] Verify licenses/provenance of code, artwork and any reused material, author attribution, contributor permissions and public support/security reporting arrangements.
+- [ ] Verify package contains only production files and both license texts, correct version metadata, readable source and no credentials, test media or tools. Rebuild the same commit using a consistent Python/zlib toolchain and compare SHA-256.
+- [ ] Capture actual current-plugin screenshots (desktop, mobile, editor, playlists, Settings, Waveforms) if used publicly. Label historical prototypes accurately; do not imply they are runtime screenshots.
+- [ ] Review public documentation, download location and support expectations; confirm the distribution target and verified WordPress.org contributor identity if submitting to that directory. Consult the current [plugin guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) and [readme guide](https://developer.wordpress.org/plugins/wordpress-org/how-your-readme-txt-works/).
+- [ ] Resolve all release-blocking defects and approve final candidate. Reserve 1.0.0 for the explicit stable decision.
+- [ ] Only after authorization, publish an exact immutable source tag and installable ZIP with checksum and honest release notes. Do not treat GitHub's auto-generated full-repository ZIP as the WordPress plugin.
+
+## Evidence recording
+
+For each manual scenario record date, candidate commit/version, environment, test data (only permitted or generated recordings), observed outcome, sanitized evidence, pass/fail/blocked, and issue/fix reference. Failures and unavailable environments remain open; a passed native installer is not a substitute.
+
+The [direct-demo policy](../CI-WORKFLOW.md) prohibits CI and automated acceptance gates during development. Any later change to that policy requires owner authorization. Stable release approval is separate from merge and demo deployment.
+
+## Distribution channels
+
+The repository is the source of truth. Development ZIPs may be available through successful GitHub Actions runs; artifacts are retained for 30 days under the existing workflow and may require a GitHub login. No permanent release asset or WordPress.org listing is created in RP-09.5. If the maintainer later chooses to distribute through WordPress.org, verify the current directory requirements and obtain approval before claiming a listing.

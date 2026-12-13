@@ -1,53 +1,103 @@
-# Roxy Player
+# RoxyPlayer Lite
 
-**Roxy Player Lite — Baseline 01 (12 December 2026)**
+**Give WordPress audio its own visual identity.**
 
-A self-contained, interactive HTML audio-player mockup with a single-track player, playlist player, and independent browser pop-out. Its visual identity is built around a rotating SVG vinyl record with interactive scratching.
+RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz Eristavi for DJs, musicians, podcasters, radio shows and anyone publishing recordings on the web. It combines native audio playback with a rotating record, seekable waveforms, playlists and an independent listening window.
 
-## Try the mockup
+<img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-1. Download [roxy-player-base.html](roxy-player-base.html) (use GitHub's raw/download control).
-2. Open it in a modern desktop browser, or serve the repository over HTTP.
-3. Choose **Load audio** or **Load playlist** and select local audio files.
-4. Use the vinyl, waveform, playback controls and appearance customizer. Click the pop-out icon to transfer the active player to its own window.
+**Development version: 0.0.24** · GPL-2.0-or-later WordPress distribution · First stable release pending
 
-The example tracks are silent visual demonstrations. Select actual audio files to hear music. Files remain on your device.
+[Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
-For a local HTTP test, run `python3 -m http.server 8000` from the repository root and open `http://localhost:8000/roxy-player-base.html`. No dependencies, build step or installation are required.
+> This is a pre-1.0 development project. The WordPress plugin is implemented and deployed to a development site, but its manual release acceptance is not complete. There is no stable public release or WordPress.org listing announced by this repository.
 
-## Included in this baseline
+## Why RoxyPlayer?
 
-- Single-track and playlist playback with native browser audio.
-- Seekable waveform, progress, volume, mute, repeat, track navigation and playlist shuffle.
-- Rotating vinyl, hold-to-pause, forward/reverse scratching and metadata-based cover art.
-- Independent pop-out with large centered vinyl, fixed player controls and an independently scrolling playlist.
-- Dark/light/automatic themes, custom accent colors, waveform styles and sizes, corner styles, optional artwork and player credit.
+An audio player should be part of a website's experience, not simply a file link. RoxyPlayer brings together the tactile feel of a record deck and the convenience of a native WordPress block. Website owners manage recordings in WordPress; listeners control playback without needing an external streaming account.
 
-This is the approved interactive mockup, not a production release. Browser codec support, autoplay rules and audio-decoding limits apply.
+The design prioritizes a lightweight, self-contained plugin, ordinary WordPress hosting, per-player customization, predictable media ownership and graceful fallback when optional audio-processing capabilities are unavailable.
 
-Read [HANDOVER.md](HANDOVER.md) for the approved behavior, source structure, current limitations and regression checklist.
+## Features
 
-The existing repository [LICENSE](LICENSE) is retained.
+| Feature | What it offers |
+| --- | --- |
+| Single Player | Play one Media Library recording or direct audio URL. |
+| Playlist Player | Reuse a saved playlist across pages without duplicating its entries. |
+| Pop-out Player | Launch a single recording or playlist from a button or artwork into an independent browser window. |
+| Vinyl interaction | Rotate the record to seek, with audible forward/reverse scratching where supported. |
+| Waveform engine | Seek by waveform, reuse saved 180-peak records and generate compatible MP3 waveforms in the administrator's browser. |
+| Playlist Manager | Select native media, reorder recordings, override titles, artists and artwork, duplicate and delete playlist references. |
+| Appearance Studio | Light/dark/automatic theme, accent, waveform styles and height, corners, artwork and optional branding. Individual blocks can inherit or override settings. |
+| Responsive controls | Adapt to actual embed width, including narrow columns; use the full independent player for controls omitted in compact views. |
 
-## WordPress plugin — approved design
+Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared player engine. Native audio codec support, device controls and autoplay policies still apply. Audible scratching and incremental waveform generation are optional capabilities, not promises for every recording or browser.
 
-All six WordPress architectural decisions have been approved. The repository contains the locked design references and the installable WordPress plugin in plugin/roxyplayer-lite.
+## Getting started
 
-- [WordPress development handover](WORDPRESS-HANDOVER.md) — consolidated approved architecture, data contract, administration, blocks, lifecycle and demo deployment requirements.
-- [Development plan](DEVELOPMENT-PLAN.md) — proposed implementation batches and verification gates.
-- [Gutenberg design approvals](GUTENBERG-DESIGN.md) — exact approved block designs.
-- [Playlists overview](roxy-playlists.html) and [playlist editor](roxy-playlist-editor.html) — approved interactive administration references.
-- [Single Player block](roxy-gutenberg-single-player.html), [Playlist Player block](roxy-gutenberg-playlist-player.html), [revised Pop-out Player block](roxy-gutenberg-popout-player-revised.html) — approved Gutenberg references.
-- [Original yellow vinyl logo](Vynil%20Yellow.svg) — official branding.
+### Requirements
 
-The original Baseline 01 also defines the approved global Settings Design Studio. All seven source assets and the original technical handover are preserved unchanged. The designated demo website is btcy.eu. RP-03 v0.0.3 was installed successfully; RP-04 v0.0.4 added the native Settings Design Studio and was installed successfully. RP-04.1 v0.0.5 addressed responsive administration and was deployed successfully. RP-05 v0.0.6 implemented the native Single Player Gutenberg block and was deployed successfully. RP-06 v0.0.7 implemented the native Playlist Player block and was deployed successfully. RP-06.1 v0.0.8 fixed track-title contrast and removed the receiver's Load audio control, and was deployed successfully. RP-06.2 v0.0.9 made the independent window header display the selected playlist name (or single track title) and was deployed successfully. RP-07 v0.0.10 completed the three-block implementation and was deployed successfully. RP-08 v0.0.11 hardens the integration, permission checks, media processing and pop-out transport; manual compatibility and functional review remains pending. The 0.0.11 demo installation was blocked by HTTP 403. RP-08.1 v0.0.12 corrected playlist multi-selection, single-source selection, removed local-file loaders from Settings and normalized playlist input fields; deployed successfully. RP-08.2 v0.0.13 added intrinsic compact/micro layouts and deployed successfully. RP-08.3 v0.0.14 isolated legacy optional analysis and deployed successfully. RP-08.4 v0.0.15 added Waveforms administration, compact peak imports and lazy signed reads and deployed successfully. RP-08.5 v0.0.16 added the bounded incremental MP3 generator and deployed successfully. RP-08.5.1 v0.0.17 adds automatic generation after native MP3 upload, durable pending state, a single renewable automatic lease per site, and a compact administrator progress panel with pause/resume and recovery. No server-side audio decoding or scheduled processing is introduced. See docs/RP-08-5-1-CONFORMANCE.md. RP-08.6 v0.0.18 adds an opt-in local WP-CLI waveform provider; browser generation remains the default. See [local processing and operator guidance](docs/RP-08-6-CONFORMANCE.md). No server job is scheduled or run by the plugin. RP-08.7 v0.0.19 adds experimental bounded rolling MP3 scratch windows on explicit vinyl gestures, preserving legacy scratching and silent jog fallback. See [rolling scratch conformance and limitations](docs/RP-08-7-CONFORMANCE.md). RP-09.1 v0.0.20 performs a targeted source audit, resource cleanup and optimization without new features or design changes. See [audit report](docs/RP-09-1-CONFORMANCE.md). RP-09.2 v0.0.21 reviews audio transport, waveform and scratch recovery, and independent-window handover, with targeted corrections and an explicit pending manual verification matrix. See [audio conformance and manual acceptance](docs/RP-09-2-CONFORMANCE.md). RP-09.3 v0.0.22 adds scoped responsive, keyboard/touch, focus, high-contrast and native-browser fallback corrections while retaining the approved layout. See [responsive and accessibility conformance](docs/RP-09-3-CONFORMANCE.md). RP-09.4 v0.0.23 adds targeted native WordPress permissions, schema protection, database failure handling, multisite and automatic queue safeguards. See [WordPress, security and hosting conformance](docs/RP-09-4-CONFORMANCE.md). The original repository license is unchanged.
+- WordPress 6.9 or later and PHP 8.3 or later (declared minimums, not an exhaustive compatibility certification).
+- Normal WordPress database permissions and InnoDB for plugin-owned playlist tables.
+- A modern JavaScript-enabled browser and media URLs the listener can access.
+- HTTPS/secure context and compatible browser MP3 decoding and HTTP byte-range support for incremental generation and experimental rolling scratching.
 
-**Design frozen:** [DESIGN-LOCK.md](DESIGN-LOCK.md) is mandatory for all development batches. No approved design decision may be changed without explicit owner approval.
+**No FFmpeg, WP-CLI, custom server service, Composer installation, external audio API or subscription is required for ordinary use.** The server-side FFmpeg provider is explicitly optional.
 
-**WordPress-native development:** [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) defines mandatory official WordPress API, inheritance, coding-standard and compatibility gates for every batch, without changing the approved design.
+### Install the development plugin
 
-**Asset isolation:** Production CSS and JavaScript must be scoped to RoxyPlayer, coexist with other plugins/themes, and pass the non-interference checks in section 6 of the native standard.
+1. Build the installable ZIP from the tagged or pinned source commit as described below, or obtain the matching ZIP from a successful [demo deployment artifact](https://github.com/eristavi/RoxyPlayer/actions/workflows/foundation-ci.yml). GitHub Actions artifacts can expire and may require sign-in.
+2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.24.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
+3. Go to **RoxyPlayer → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
+4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **RoxyPlayer → Playlists** to create and organize reusable collections.
+5. In the block editor, search for **RoxyPlayer**. Add the Single Player, Playlist Player or Pop-out Player block, select its source, and publish the page.
 
-**Continuous code quality and optimization:** Clean, maintainable production code, native APIs, measurable performance and regression-free implementation are mandatory throughout every batch. See section 7 of the native standard for quality and performance acceptance gates.
+Use staging and retain a backup before updating an existing installation. For detailed setup, privacy, troubleshooting, limitations and uninstall behavior, see the [user guide](docs/USER-GUIDE.md).
 
-**Direct demo deployment:** Follow [CI-WORKFLOW.md](CI-WORKFLOW.md). No CI tests or automated acceptance gates during development. Merge, build and install on btcy.eu; manual demo review and repair as needed.
+## Waveforms and hosting
+
+The native audio element handles listening independently of optional analysis. Newly uploaded eligible local MP3s enter a persistent queue; a compatible administrator browser on a supported screen can generate and save peaks. Closing the browser may interrupt the job; pending work is checked again on return. No server scheduler is created.
+
+For existing recordings, use **RoxyPlayer → Waveforms** to generate or import peaks. The incremental MP3 provider is limited to 1 GiB, eight hours and 30 minutes per generation, and reads the compressed source in two bounded passes. These are engineering limits, not guaranteed performance or playback limits. Unsupported media, inaccessible ranges or decoders fall back to bounded analysis or progress-only seeking.
+
+The optional local provider requires a separately configured 64-bit Linux site, WP-CLI and a trusted installed FFmpeg executable. It processes one pending local MP3 when explicitly invoked. It is not installed, enabled or scheduled automatically. See [operator guidance](docs/RP-08-6-CONFORMANCE.md).
+
+## Independent listening
+
+The pop-out is an ordinary browser window, not a PWA, sticky page player or picture-in-picture service. Once the receiving window owns playback, it can remain open while the original page is navigated or closed. Browser popup permissions and autoplay rules may require a manual Play action. Native window chrome is controlled by the browser.
+
+## Build from source
+
+The installable plugin lives in [plugin/roxyplayer-lite](plugin/roxyplayer-lite). The build uses Python 3's standard library; the WordPress site itself does not need Python, Node.js or a development dependency installation.
+
+```sh
+git clone https://github.com/eristavi/RoxyPlayer.git
+cd RoxyPlayer
+# Check out the exact reviewed commit when reproducing a package.
+python3 tools/build-package.py
+```
+
+The versioned ZIP and its SHA-256 checksum are written to `dist/`. Use the version matching the checked-out source. The build packages the production files and license notices, not the mockups, tests, development tools or Git history.
+
+The archive uses sorted paths, fixed metadata and maximum ZIP deflate compression. Identical byte-for-byte output is expected with identical sources and a consistent Python/zlib toolchain; reproducibility across environments has not yet been measured.
+
+## Design references and development
+
+The original interactive HTML prototypes are retained as locked design references, not the installable WordPress plugin. To explore the original player, download [roxy-player-base.html](roxy-player-base.html), open it in a modern browser and choose local audio. The standalone mockup's sample tracks are silent demonstrations.
+
+- [Approved behavior and original handover](HANDOVER.md)
+- [WordPress architecture](WORDPRESS-HANDOVER.md) and [native standard](WORDPRESS-NATIVE-STANDARD.md)
+- [Design lock](DESIGN-LOCK.md) and [Gutenberg approvals](GUTENBERG-DESIGN.md)
+- [Playlists overview](roxy-playlists.html) and [playlist editor](roxy-playlist-editor.html)
+- [Single Player](roxy-gutenberg-single-player.html), [Playlist Player](roxy-gutenberg-playlist-player.html) and [Pop-out Player](roxy-gutenberg-popout-player-revised.html) references
+- [Development plan](DEVELOPMENT-PLAN.md), [batch reports](docs/) and [direct demo deployment policy](CI-WORKFLOW.md)
+
+The design references are immutable without explicit owner approval. Development follows the direct demo deployment policy; an installer success is not a functional, security or accessibility certification.
+
+## Support and licensing
+
+For non-security bugs, open a [GitHub issue](https://github.com/eristavi/RoxyPlayer/issues) with the plugin/WordPress/PHP versions, browser, reproduction steps and sanitized logs. For sensitive reports see [SECURITY.md](SECURITY.md).
+
+The original repository [MIT license](LICENSE) is preserved. The WordPress package is declared [GPL-2.0-or-later](plugin/roxyplayer-lite/LICENSE.txt) and retains the [original MIT notice](plugin/roxyplayer-lite/LICENSE-MIT.txt). See [package license notices](plugin/roxyplayer-lite/LICENSE-NOTICES.txt). Copyright and license provenance still require final maintainer confirmation before stable distribution.
+
+RoxyPlayer does not distribute a music catalogue. Publish only recordings and artwork you have permission to use.
