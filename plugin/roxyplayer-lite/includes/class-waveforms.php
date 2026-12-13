@@ -35,7 +35,7 @@ final class Waveforms {
 	}
 
 	public static function invalidate_meta( mixed $meta_id, int $id, string $key ): void {
-		if ( in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata' ), true ) && 'attachment' === get_post_type( $id ) ) {
+		if ( Schema::available() && in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata' ), true ) && 'attachment' === get_post_type( $id ) ) {
 			delete_post_meta( $id, self::META );
 		}
 	}
@@ -151,7 +151,7 @@ final class Waveforms {
 
 	/** Check current media visibility and revision on every actual server read. */
 	public static function attachment_record( int $id, bool $preview = false, string $src = '' ): ?array {
-		if ( ! self::audio( $id, $preview ) ) {
+		if ( ! Schema::available() || ! self::audio( $id, $preview ) ) {
 			return null;
 		}
 		$record = self::record( get_post_meta( $id, self::META, true ) );
@@ -166,6 +166,9 @@ final class Waveforms {
 
 	private static function external_records(): array {
 		global $wpdb;
+		if ( ! Schema::available() ) {
+			return array();
+		}
 		$site = get_current_blog_id();
 		if ( ! array_key_exists( $site, self::$external_cache ) ) {
 			// A small request-local map avoids repeated work for long playlists.
@@ -192,6 +195,9 @@ final class Waveforms {
 	}
 
 	public static function is_mp3_attachment( int $id ): bool {
+		if ( $id < 1 ) {
+			return false;
+		}
 		$post = get_post( $id );
 		return $post && 'attachment' === $post->post_type &&
 			in_array( $post->post_mime_type, self::MP3_MIMES, true ) &&
@@ -200,7 +206,8 @@ final class Waveforms {
 
 	/** Shared permission gate for attachment imports and generation. */
 	public static function can_edit_attachment( int $id ): bool {
-		return current_user_can( 'manage_options' ) && current_user_can( 'edit_post', $id ) && (bool) self::audio( $id, true );
+		return $id > 0 && Schema::available() && current_user_can( 'manage_options' ) &&
+			current_user_can( 'edit_post', $id ) && (bool) self::audio( $id, true );
 	}
 
 	private static function make_record( array $parsed, string $revision, int $expires ): array {
@@ -260,7 +267,10 @@ final class Waveforms {
 		}
 		if ( null === $expected_pending ) {
 			Waveform_Queue::clear_pending( $id, $pending );
-			delete_post_meta( $id, Waveform_Queue::FAILED );
+			wp_cache_delete( $id, 'post_meta' );
+			if ( ! Waveform_Queue::pending( $id ) ) {
+				delete_post_meta( $id, Waveform_Queue::FAILED );
+			}
 		}
 		return true;
 	}
@@ -286,6 +296,9 @@ final class Waveforms {
 		global $wpdb;
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return self::error( __( 'You cannot modify waveform data.', 'roxyplayer-lite' ) );
+		}
+		if ( ! Schema::available() ) {
+			return self::error( __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) );
 		}
 		// Atomic insert-if-absent avoids a first-writer race resetting the map.
 		// The site-scoped native options table owns this non-autoloaded record.
@@ -370,6 +383,9 @@ final class Waveforms {
 	private static function generation_source( string $kind, int $id, string $url ): array|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return self::error( __( 'You cannot generate waveforms.', 'roxyplayer-lite' ) );
+		}
+		if ( ! Schema::available() ) {
+			return self::error( __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) );
 		}
 		if ( 'media' === $kind ) {
 			if ( ! self::is_mp3_attachment( $id ) || ! self::can_edit_attachment( $id ) ) {

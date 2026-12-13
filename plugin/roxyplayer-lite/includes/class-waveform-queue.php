@@ -30,7 +30,7 @@ final class Waveform_Queue {
 	}
 
 	public static function touch( int $id ): void {
-		if ( Waveforms::is_mp3_attachment( $id ) ) {
+		if ( Schema::available() && Waveforms::is_mp3_attachment( $id ) ) {
 			self::$touched[ get_current_blog_id() ][ $id ] = true;
 		}
 	}
@@ -54,6 +54,9 @@ final class Waveform_Queue {
 				continue;
 			}
 			try {
+				if ( ! Schema::available() ) {
+					continue;
+				}
 				foreach ( array_keys( $ids ) as $id ) {
 					if ( Waveforms::is_mp3_attachment( (int) $id ) ) {
 						update_post_meta( (int) $id, self::PENDING, wp_generate_uuid4() );
@@ -138,7 +141,7 @@ final class Waveform_Queue {
 		global $wpdb;
 		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LEASE ) );
 		$value = is_string( $raw ) && strlen( $raw ) <= 1024 ? json_decode( $raw, true, 4 ) : null;
-		return array( 'raw' => is_string( $raw ) ? $raw : null, 'value' => is_array( $value ) ? $value : array() );
+		return array( 'raw' => is_string( $raw ) ? $raw : null, 'value' => is_array( $value ) ? $value : array(), 'error' => (bool) $wpdb->last_error );
 	}
 
 	private static function write_lease( ?string $old, array $value ): bool {
@@ -163,6 +166,12 @@ final class Waveform_Queue {
 		}
 		wp_cache_delete( self::LEASE, 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
+		// Avoid flushing all autoloaded options on every heartbeat. Only
+		// invalidate that cache if it still contains this owned option.
+		$alloptions = wp_cache_get( 'alloptions', 'options' );
+		if ( is_array( $alloptions ) && array_key_exists( self::LEASE, $alloptions ) ) {
+			wp_cache_delete( 'alloptions', 'options' );
+		}
 		return true;
 	}
 
@@ -174,15 +183,32 @@ final class Waveform_Queue {
 	}
 
 	private static function owned( string $token, bool $require_live = true ): ?array {
+		if ( ! Schema::available() ) {
+			return null;
+		}
 		$lease = self::lease();
 		$value = $lease['value'];
-		if ( ! preg_match( '/^[a-f0-9-]{36}$/D', $token ) ||
+		if ( $lease['error'] || ! preg_match( '/^[a-f0-9-]{36}$/D', $token ) ||
 			( $require_live && ! self::live( $value ) ) ||
 			get_current_user_id() !== ( $value['user'] ?? null ) ||
 			! is_string( $value['token'] ?? null ) || ! hash_equals( $value['token'], $token ) ) {
 			return null;
 		}
 		return $lease;
+	}
+
+	/** Renew at most three minutes from now, never accumulate time by
+	 * repeatedly renewing in the same second. An unchanged expiry needs
+	 * no write; callers have already verified the live owner and marker.
+	 */
+	private static function renew_lease( array $lease ): bool {
+		$value = $lease['value'];
+		$expires = time() + self::LEASE_SECONDS;
+		if ( $value['expires'] === $expires ) {
+			return true;
+		}
+		$value['expires'] = $expires;
+		return self::write_lease( $lease['raw'], $value );
 	}
 
 	private static function release( string $token ): void {
@@ -209,7 +235,7 @@ final class Waveform_Queue {
 	/** Only bounded candidate lookups, no historical library scan. */
 	private static function claim(): array {
 		$lease = self::lease();
-		if ( self::live( $lease['value'] ) ) {
+		if ( $lease['error'] || self::live( $lease['value'] ) ) {
 			return array( 'state' => 'busy' );
 		}
 		foreach ( self::ids( self::PENDING, 20 ) as $raw_id ) {
@@ -223,7 +249,10 @@ final class Waveform_Queue {
 			}
 			if ( Waveforms::attachment_record( $id, true ) ) {
 				self::clear_pending( $id, $marker );
-				delete_post_meta( $id, self::FAILED );
+				wp_cache_delete( $id, 'post_meta' );
+				if ( ! self::pending( $id ) ) {
+					delete_post_meta( $id, self::FAILED );
+				}
 				continue;
 			}
 			$token = wp_generate_uuid4();
@@ -268,7 +297,7 @@ final class Waveform_Queue {
 	 */
 	public static function process_local( callable $generate ): array {
 		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
-			! get_current_user_id() || ! current_user_can( 'manage_options' ) ) {
+			! get_current_user_id() || ! current_user_can( 'manage_options' ) || ! Schema::available() ) {
 			throw new \RuntimeException( 'An authorized WordPress CLI administrator is required.' );
 		}
 		$job = self::claim();
@@ -290,9 +319,7 @@ final class Waveform_Queue {
 					! self::is_pending( $id, $marker ) ) {
 					throw new \RuntimeException( 'The waveform job, source or permission changed.' );
 				}
-				$value = $lease['value'];
-				$value['expires'] = max( $value['expires'] + 1, time() + self::LEASE_SECONDS );
-				if ( ! self::write_lease( $lease['raw'], $value ) ) {
+				if ( ! self::renew_lease( $lease ) ) {
 					throw new \RuntimeException( 'The waveform lease changed.' );
 				}
 			};
@@ -322,6 +349,9 @@ final class Waveform_Queue {
 			! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
 			wp_send_json_error( array( 'code' => 'authorization' ), 403 );
 		}
+		if ( ! Schema::available() ) {
+			wp_send_json_error( array( 'code' => 'authorization' ), 403 );
+		}
 		$operation = self::posted( 'operation' );
 		if ( 'claim' === $operation ) {
 			wp_send_json_success( self::claim() );
@@ -346,8 +376,7 @@ final class Waveform_Queue {
 			wp_send_json_error( array( 'code' => 'changed' ), 409 );
 		}
 		if ( 'renew' === $operation ) {
-			$value['expires'] = max( $value['expires'] + 1, time() + self::LEASE_SECONDS );
-			if ( ! self::write_lease( $lease['raw'], $value ) ) {
+			if ( ! self::renew_lease( $lease ) ) {
 				wp_send_json_error( array( 'code' => 'changed' ), 409 );
 			}
 			wp_send_json_success( array( 'state' => 'running' ) );
@@ -393,7 +422,7 @@ final class Waveform_Queue {
 	}
 
 	public static function assets( string $hook, string $plugin_file ): void {
-		if ( is_network_admin() || is_user_admin() || ! current_user_can( 'manage_options' ) ||
+		if ( is_network_admin() || is_user_admin() || ! current_user_can( 'manage_options' ) || ! Schema::available() ||
 			! in_array( $hook, array( 'index.php', 'upload.php', 'media-new.php', 'post.php', 'post-new.php',
 				'toplevel_page_roxyplayer', 'roxyplayer_page_roxyplayer-settings', 'roxyplayer_page_roxyplayer-waveforms' ), true ) ) {
 			return;

@@ -184,6 +184,10 @@ final class Playlist_Writer {
 	public function save( int $id, array $input ): int|WP_Error {
 		global $wpdb;
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'roxyplayer_permission', __( 'You cannot modify playlists.', 'roxyplayer-lite' ) );
+		}
+
 		if ( $id < 0 || ! Schema::transactional() ) {
 			return self::storage_error();
 		}
@@ -267,6 +271,9 @@ final class Playlist_Writer {
 					return self::failure();
 				}
 				$id = (int) $wpdb->insert_id;
+				if ( $id < 1 || $id > self::MAX_ID ) {
+					return self::failure();
+				}
 			}
 
 			foreach ( $normalized as list( $track_id, $row ) ) {
@@ -324,6 +331,10 @@ final class Playlist_Writer {
 	public function duplicate( int $id ): int|WP_Error {
 		global $wpdb;
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'roxyplayer_permission', __( 'You cannot modify playlists.', 'roxyplayer-lite' ) );
+		}
+
 		if ( $id < 1 || ! Schema::transactional() ) {
 			return self::storage_error();
 		}
@@ -360,6 +371,9 @@ final class Playlist_Writer {
 				return self::failure();
 			}
 			$new_id = (int) $wpdb->insert_id;
+			if ( $new_id < 1 || $new_id > self::MAX_ID ) {
+				return self::failure();
+			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Copy references in one bounded-table operation; media untouched.
 			if ( false === $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist) SELECT %d, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order, id', $tables['tracks'], $new_id, $tables['tracks'], $id ) ) ) {
 				return self::failure();
@@ -383,6 +397,10 @@ final class Playlist_Writer {
 	 */
 	public function delete( int $id ): true|WP_Error {
 		global $wpdb;
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'roxyplayer_permission', __( 'You cannot modify playlists.', 'roxyplayer-lite' ) );
+		}
 
 		if ( $id < 1 || ! Schema::transactional() ) {
 			return self::storage_error();
@@ -438,6 +456,8 @@ final class Playlist_Writer {
 	 * @return WP_Error Error.
 	 */
 	private static function failure(): WP_Error {
-		return new WP_Error( 'roxyplayer_playlist_write', __( 'RoxyPlayer could not save the requested change. No partial change was saved.', 'roxyplayer-lite' ) );
+		// A connection failure at COMMIT can leave the result unknown.
+		// Do not claim a rollback was confirmed when it was only attempted.
+		return new WP_Error( 'roxyplayer_playlist_write', __( 'RoxyPlayer could not confirm the requested change. Reload the playlist and check its saved state before trying again.', 'roxyplayer-lite' ) );
 	}
 }

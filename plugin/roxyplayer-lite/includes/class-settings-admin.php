@@ -19,6 +19,11 @@ final class Settings_Admin {
 
 	/** Native options.php supplies the nonce, capability gate and save redirect. */
 	public static function register_options(): void {
+		// Native options.php rejects an unregistered settings group. Keep
+		// newer shared settings and the uninstall preference untouched.
+		if ( Schema::newer() ) {
+			return;
+		}
 		register_setting(
 			self::GROUP,
 			Settings::OPTION,
