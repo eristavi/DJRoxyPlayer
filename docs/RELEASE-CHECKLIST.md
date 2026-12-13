@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.39 development build (RP-11.6); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v1.0.0 — first public GitHub release, explicitly authorized on 13 December 2026 after full development-candidate CI acceptance. Publication requires all nine exact-candidate jobs and merged-tree package verification.
 
 ## Evidence and remaining work
 
@@ -15,7 +15,7 @@ RP-01 through RP-09 have source implementations. The owner has authorized the ad
 | WordPress/security/database/hosting | [RP-09.4](RP-09-4-CONFORMANCE.md) | 14 manual cases pending |
 | Public documentation and package | [RP-09.5](RP-09-5-CONFORMANCE.md), [user guide](USER-GUIDE.md), [readme.txt](../plugin/roxyplayer-lite/readme.txt) | Drafted in source; inspect actual resulting artifact |
 | Licensing | [GPL text](../plugin/roxyplayer-lite/LICENSE.txt), [MIT notice](../plugin/roxyplayer-lite/LICENSE-MIT.txt), [scope](../plugin/roxyplayer-lite/LICENSE-NOTICES.txt) | Declared licenses retained; maintainer provenance confirmation pending |
-| Stable publication | Owner authorization | Not authorized |
+| Stable publication | Owner authorization, 13 December 2026 | GitHub release authorized; v1.0.0 CI and exact-package promotion required |
 
 The three runtime matrices total **43 open manual scenarios**. Their existing IDs and acceptance descriptions remain authoritative. Do not mark scenarios passed without actual version-specific evidence.
 
@@ -45,7 +45,7 @@ The three runtime matrices total **43 open manual scenarios**. Their existing ID
 
 For each manual scenario record date, candidate commit/version, environment, test data (only permitted or generated recordings), observed outcome, sanitized evidence, pass/fail/blocked, and issue/fix reference. Failures and unavailable environments remain open; a passed native installer is not a substitute.
 
-The [direct-demo policy](../CI-WORKFLOW.md) prohibits CI and automated acceptance gates during development. Any later change to that policy requires owner authorization. Stable release approval is separate from merge and demo deployment.
+The [restored CI policy](../CI-WORKFLOW.md) requires all nine automated jobs and exact merged-tree promotion. Stable release approval remains separate from demo deployment. Earlier no-CI statements are historical.
 
 ## Distribution channels
 
@@ -75,3 +75,9 @@ RP-11.5 v0.0.38 native installation and activation were confirmed in [run 491292
 Final candidate evidence: v0.0.39 active on btcy.eu, native WordPress 7.2 confirmed. [Final static verification run 49131024862](https://github.com/eristavi/RoxyPlayer/actions/runs/49131024862): 29/29 completed, 0 errors, 0 warnings, exact reviewed archive 201355 compressed bytes, 681522 source bytes, 68 files, SHA-256 `d187b210e371db9e486ff2fe8a528afa0257057fe37b9a04538204907d497a3a`. RP-11 source/verified static scope complete. The separate runtime, release and contributor-account gates remain open. No stable publication.
 
 Owner decision 13 December 2026: restore the historical CI suite on the v0.0.39 candidate before stable release. The previous no-CI policy is superseded by CI-WORKFLOW.md. Manual acceptance remains separate; actual CI evidence must be recorded before passing automated gates.
+
+## First public release decision (RP-13.1)
+
+The owner explicitly approved merging PR #46 and creating the first public release. The corrected v0.0.39 candidate completed all nine required jobs in [run 49141527457, attempt 2](https://github.com/eristavi/RoxyPlayer/actions/runs/49141527457), including full WPCS with zero findings, four WordPress/PHP/database combinations and all three browser engines. Firefox and WebKit passed on retry after intermittent playlist-manager failures; causes were not established. Merge `bf2ea954c946255d3997d3738ba880304af89b7a` has exact accepted tree `d0a5047157888c19af3a0d8dbb5f436f9eff4b77`; [promotion 49142539539](https://github.com/eristavi/RoxyPlayer/actions/runs/49142539539) verified the package byte-for-byte. The earlier official Plugin Check 2.2.0 result (29/29 static checks, zero findings, v0.0.39 before RP-12.2) is historical evidence, not a fresh 1.0.0 scan.
+
+The 1.0.0 candidate synchronizes version metadata/cache stamps, public documentation and narrowly gated publication. All nine jobs and exact-package promotion must pass before publishing ZIP and SHA-256 checksum. No live demo or production installation and no WordPress.org submission are authorized. Do not mark the 43 open manual scenarios, independent license/provenance review, contributor identity, translated packs or unmeasured hosting environments as passed. Release on verified automated scope and explicit owner distribution decision, with these limitations retained. Existing declared GPL and MIT notices are preserved.

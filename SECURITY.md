@@ -1,6 +1,6 @@
 # Security and responsible reporting
 
-RoxyPlayer Lite is a pre-1.0 development project. No stable support window or security certification is promised.
+RoxyPlayer Lite 1.0.0 is the first public GitHub release. No fixed support window, response-time commitment or independent security certification is promised.
 
 ## Report privately
 
@@ -18,4 +18,4 @@ For ordinary non-security bugs, use the [issue tracker](https://github.com/erist
 - Lite performs no server-side audio decoding or process execution. The former optional FFmpeg provider is preserved only as a future Pro development baseline; it is not supported against Lite v0.0.37 or later. Operators of previous development versions must stop external invocations and review their own require/scheduler configuration before updating. No OS executable or external configuration is managed by this plugin.
 - Source-review hardening and successful demo installation do not establish security certification. See the [release checklist](docs/RELEASE-CHECKLIST.md).
 
-Stable support and disclosure arrangements must be confirmed by the maintainer before the first public release.
+Use the existing private reporting guidance above. No additional security mailbox or service-level commitment has been established.

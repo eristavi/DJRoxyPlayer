@@ -277,3 +277,62 @@ jobs:
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
         run: python3 tools/demo-deploy.py --target verified-dist/roxyplayer-lite-0.0.39.zip
+
+  public-release:
+    name: Publish explicitly authorized v1.0.0
+    if: >-
+      github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'RP-13.1: publish approved RoxyPlayer Lite v1.0.0')
+    needs: promotion
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-merged-package
+          path: release-dist
+      - name: Verify and publish the exact accepted package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "eristavi/RoxyPlayer"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
+          test "$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')" = 1.0.0
+          tag=v1.0.0
+          zip=roxyplayer-lite-1.0.0.zip
+          test -f "release-dist/$zip"
+          test -f "release-dist/$zip.sha256"
+          (cd release-dist && sha256sum -c "$zip.sha256")
+          # Never move an existing tag. A retry may resume the exact same tag.
+          if target="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null)"; then
+            test "$target" = "$GITHUB_SHA"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq .ref
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          # Publish only once both uploaded assets have been independently downloaded and matched.
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft >/dev/null 2>&1; then
+            gh release create "$tag" "release-dist/$zip" "release-dist/$zip.sha256" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "RoxyPlayer Lite v1.0.0" --notes-file docs/RELEASE-1.0.0.md
+          fi
+          mkdir -p release-check
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release-check --pattern "$zip" --pattern "$zip.sha256"
+          cmp "release-dist/$zip" "release-check/$zip"
+          cmp "release-dist/$zip.sha256" "release-check/$zip.sha256"
+          (cd release-check && sha256sum -c "$zip.sha256")
+          if [ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          fi
+          test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,url,isDraft,isPrerelease,assets --jq '{tagName,url,isDraft,isPrerelease,assets:[.assets[]|{name,size}]}'
+          echo "PUBLIC RELEASE COMPLETE: $tag; exact accepted ZIP and checksum."

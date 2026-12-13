@@ -1,6 +1,13 @@
-# RoxyPlayer Lite — Development changelog
+# RoxyPlayer Lite — Changelog
 
-Development history is retained here; these are not stable publication announcements.
+## 1.0.0
+
+* First public GitHub release, authorized by the maintainer after full v0.0.39 CI and exact-package merge verification.
+* Restored compatibility and three-browser CI, complete WordPress Coding Standards remediation, and versioned installable package with SHA-256 checksum.
+* No change to approved visual design, database schema, audio algorithms, or free-without-compromise philosophy.
+* Publication requires full CI and byte-identical merged package verification of the exact 1.0.0 source. See [release notes](RELEASE-1.0.0.md).
+
+The following entries retain earlier development history; they are not public release announcements.
 
 ## 0.0.39
 * RP-11.6: prepare the WordPress directory description, creator attribution, accurate requirements and tested WordPress version.
