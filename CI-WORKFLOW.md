@@ -11,3 +11,7 @@ All database/browser fixtures run on fresh runner-local installations using synt
 ## First public GitHub release (RP-13.1)
 
 The owner separately authorized v1.0.0 publication on 13 December 2026. A trusted main push whose merge title authorizes this exact version may run the public-release job only after successful exact-tree/ZIP promotion. The job verifies the public repository, fixed version, checksum, tag target and draft asset bytes before making the release public. No existing tag or uploaded release asset is overwritten. No site credentials or demo/production installation. Ordinary PRs and main pushes cannot publish releases. Unperformed manual checks and independent provenance review remain open and are disclosed; public GitHub distribution is not WordPress.org approval.
+
+## v1.0.1 maintenance release (RP-13.2)
+
+Owner authorized merge and public publication on 13 December 2026. The same full exact-tree acceptance, verified ZIP/checksum, immutable tag and downloaded draft-asset verification gates apply. The authorized publication title is `RP-13.2: publish approved RoxyPlayer Lite v1.0.1`. Only the version-specific release job changes; previous releases remain immutable and no live site installation is authorized.

@@ -6,7 +6,7 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 
 <img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-**Development candidate 1.0.1** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/RoxyPlayer/releases/latest)
+**Version 1.0.1** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/RoxyPlayer/releases/latest)
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
@@ -50,8 +50,8 @@ Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared play
 
 ### Install RoxyPlayer Lite
 
-1. Download the [installable plugin ZIP and SHA-256 checksum](https://github.com/eristavi/RoxyPlayer/releases/tag/v1.0.0) from GitHub Releases. Alternatively, build from the exact version tag as described below.
-2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-1.0.0.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
+1. Download the [installable plugin ZIP and SHA-256 checksum](https://github.com/eristavi/RoxyPlayer/releases/tag/v1.0.1) from GitHub Releases. Alternatively, build from the exact version tag as described below.
+2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-1.0.1.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
 3. Go to **RoxyPlayer → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
 4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **RoxyPlayer → Playlists** to create and organize reusable collections.
 5. In the block editor, search for **RoxyPlayer**. Add the Single Player, Playlist Player or Pop-out Player block, select its source, and publish the page.

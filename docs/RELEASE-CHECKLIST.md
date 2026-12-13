@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v1.0.0 — first public GitHub release, explicitly authorized on 13 December 2026 after full development-candidate CI acceptance. Publication requires all nine exact-candidate jobs and merged-tree package verification.
+**Candidate:** v1.0.1 — native playlist title correction, explicitly authorized for public GitHub release on 13 December 2026. Publication requires all nine exact-candidate jobs and merged-tree package verification.
 
 ## Evidence and remaining work
 
@@ -15,7 +15,7 @@ RP-01 through RP-09 have source implementations. The owner has authorized the ad
 | WordPress/security/database/hosting | [RP-09.4](RP-09-4-CONFORMANCE.md) | 14 manual cases pending |
 | Public documentation and package | [RP-09.5](RP-09-5-CONFORMANCE.md), [user guide](USER-GUIDE.md), [readme.txt](../plugin/roxyplayer-lite/readme.txt) | Drafted in source; inspect actual resulting artifact |
 | Licensing | [GPL text](../plugin/roxyplayer-lite/LICENSE.txt), [MIT notice](../plugin/roxyplayer-lite/LICENSE-MIT.txt), [scope](../plugin/roxyplayer-lite/LICENSE-NOTICES.txt) | Declared licenses retained; maintainer provenance confirmation pending |
-| Stable publication | Owner authorization, 13 December 2026 | GitHub release authorized; v1.0.0 CI and exact-package promotion required |
+| Stable publication | Owner authorization, 13 December 2026 | v1.0.1 GitHub release authorized; exact-candidate CI and package promotion required |
 
 The three runtime matrices total **43 open manual scenarios**. Their existing IDs and acceptance descriptions remain authoritative. Do not mark scenarios passed without actual version-specific evidence.
 
@@ -84,4 +84,4 @@ The 1.0.0 candidate synchronizes version metadata/cache stamps, public documenta
 
 ## RP-13.2 — Native playlist default title (v1.0.1 candidate)
 
-Owner reported that imported MP3s showed filenames in the playlist editor rather than embedded song titles. WordPress's native media-picker ID3 field list omits the title key; the top-level attachment title is a post field, not necessarily an embedded tag. Supply a namespaced field from already extracted metadata only for readable audio in authorized admin responses, and prefer the current nonblank native tag in the editor and source adapter. Manual overrides remain authoritative; untagged files use the filename. No metadata extraction, database migration, file rewrite, extra audio request, or UI redesign. Verify real native selection, persistence, tagless fallback, legacy automatic snapshot precedence, explicit override and full CI. Candidate only; public v1.0.0 tag remains unchanged.
+Owner reported that imported MP3s showed filenames in the playlist editor rather than embedded song titles. WordPress's native media-picker ID3 field list omits the title key; the top-level attachment title is a post field, not necessarily an embedded tag. Supply a namespaced field from already extracted metadata only for readable audio in authorized admin responses, and prefer the current nonblank native tag in the editor and source adapter. Manual overrides remain authoritative; untagged files use the filename. No metadata extraction, database migration, file rewrite, extra audio request, or UI redesign. Verify real native selection, persistence, tagless fallback, legacy automatic snapshot precedence, explicit override and full CI. All nine initial fix-candidate jobs passed on the first attempt in [run 49154817446](https://github.com/eristavi/RoxyPlayer/actions/runs/49154817446), including native tagged/tagless MP3 selection, persistence and manual overrides in all three browser engines. The owner subsequently authorized merge and public v1.0.1 publication. Recheck the exact release tree after updating release documentation and the version-specific publication gate. Preserve the existing v1.0.0 tag and assets. No live demo or production install or WordPress.org submission authorized.
