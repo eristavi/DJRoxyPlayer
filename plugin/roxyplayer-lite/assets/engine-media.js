@@ -12,7 +12,6 @@ export const MAX_WAVE_SECONDS = 900;
 export const MAX_SCRATCH_SECONDS = 360;
 export const SCRATCH_MAX_BYTES = 128 * 1024 * 1024;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-export const scratchEligible = (file, duration) => !!file && file.size <= MAX_INPUT && Number.isFinite(duration) && duration > 0 && duration <= MAX_SCRATCH_SECONDS;
 
 // Read only the ID3 tag, independently of waveform analysis and file length.
 // Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.
@@ -93,7 +92,7 @@ export async function readMP3Metadata(file){
 export class ScratchVoice{
  constructor(ctx){this.ctx=ctx;this.voices=new Set();this.next=0}
  play(buffer,from,to,dt,volume){
-  const ctx=this.ctx;if(ctx.state!=='running'||volume<=0||Math.abs(to-from)<0.00015)return;
+  const ctx=this.ctx;if(ctx.state!=='running'||volume<=0||Math.abs(to-from)<0.00015||this.voices.size>=8)return;
   const seconds=clamp(dt,.010,.055),n=Math.max(32,Math.round(seconds*ctx.sampleRate));
   // Do not build an audible backlog on devices with slow event delivery.
   const now=ctx.currentTime;if(this.next>now+.045)this.stop();
@@ -206,8 +205,53 @@ async function rangeBytes(url, start, end, signal) {
 	return { data, total: Number(match[3]), type: data.type };
 }
 
-/** The baseline parser reads a virtual file backed by strictly bounded ranges. */
+/**
+ * Bounded, cancellable waiting queue for optional work. Aborting a running
+ * operation does not free its slot until the underlying operation settles.
+ * A null result means the job was not admitted, not that playback failed.
+ */
+export function createOptionalQueue(maxWaiting) {
+	let active = false;
+	const waiting = [];
+	function pump() {
+		if (active || !waiting.length) return;
+		const item = waiting.shift();
+		item.signal?.removeEventListener('abort', item.cancel);
+		if (item.signal?.aborted) { item.resolve(null); pump(); return; }
+		active = true;
+		Promise.resolve().then(() => item.signal?.aborted ? null : item.work())
+			.then(item.resolve, item.reject).finally(() => { active = false; pump(); });
+	}
+	return (signal, work) => new Promise((resolve, reject) => {
+		if (signal?.aborted || (active && waiting.length >= maxWaiting)) { resolve(null); return; }
+		const item = { signal, work, resolve, reject, cancel: null };
+		item.cancel = () => {
+			const index = waiting.indexOf(item);
+			if (index < 0) return;
+			waiting.splice(index, 1);
+			signal?.removeEventListener('abort', item.cancel);
+			resolve(null);
+		};
+		waiting.push(item);
+		signal?.addEventListener('abort', item.cancel, { once: true });
+		pump();
+	});
+}
+
+const metadataQueue = createOptionalQueue(16);
+
+/** One remote metadata reader per document, with a bounded waiting queue. */
 export async function readRemoteMetadata(url, signal) {
+	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
+	if (!signal || signal.aborted || !canProbeUrl(url)) return empty;
+	try {
+		return await metadataQueue(signal, () => readRemoteMetadataNow(url, signal)) ||
+			{ ...empty, deferred: true };
+	} catch { return empty; }
+}
+
+/** The baseline parser reads a virtual file backed by strictly bounded ranges. */
+async function readRemoteMetadataNow(url, signal) {
 	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
 	try {
 		return await withTimeout(signal, 7000, async (active) => {
@@ -252,43 +296,6 @@ export async function analysisFile(track, signal) {
 	} catch { return null; }
 }
 
-let context = null;
-let queue = Promise.resolve();
-let scratchCache = null;
-const pending = new Map();
-
-export function audioContext() {
-	const Ctx = window.AudioContext || window.webkitAudioContext;
-	if (!Ctx) throw new Error('Web Audio unavailable');
-	return context ||= new Ctx();
-}
-
-export function forgetFile(key) {
-	if (scratchCache?.key === key) scratchCache = null;
-}
-
-/** Serial decode prevents a collection from decoding all tracks concurrently. */
-export function decodeFile(file, duration, signal, key = file) {
-	if (!file || file.size > MAX_INPUT || !Number.isFinite(duration) || duration <= 0 || duration > MAX_WAVE_SECONDS) return Promise.reject(new Error('Audio outside analysis limits'));
-	if (scratchCache?.key === key) return Promise.resolve(scratchCache.buffer);
-	if (pending.has(file)) return pending.get(file);
-	const job = queue.then(async () => {
-		if (signal?.aborted) throw new Error('Analysis canceled');
-		if (scratchCache?.key === key) return scratchCache.buffer;
-		const buffer = await audioContext().decodeAudioData(await file.arrayBuffer());
-		if (signal?.aborted) throw new Error('Analysis canceled');
-		if (scratchEligible(file, duration) && buffer.length * buffer.numberOfChannels * 4 <= SCRATCH_MAX_BYTES) scratchCache = { key, buffer };
-		return buffer;
-	});
-	pending.set(file, job);
-	queue = job.then(() => pending.delete(file), () => pending.delete(file));
-	return job;
-}
-
-export function cachedScratch(key) {
-	return scratchCache?.key === key ? scratchCache.buffer : null;
-}
-
 /** 180 normalized peak bins, using the original baseline sampling algorithm. */
 export function wavePeaks(buffer) {
 	const peaks = new Array(N).fill(0);
@@ -306,14 +313,4 @@ export function wavePeaks(buffer) {
 	}
 	const max = Math.max(...peaks, .001);
 	return peaks.map(p => Math.max(.015, p / max));
-}
-
-/** Release document-owned decode resources when the final player is disposed. */
-export function releaseAnalysis() {
-	scratchCache = null;
-	if (context) {
-		const old = context;
-		context = null;
-		queue.then(() => old.close()).catch(() => {});
-	}
 }

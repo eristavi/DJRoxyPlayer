@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.13
+Stable tag: 0.0.14
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,11 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.14 =
+* RP-08.3: isolate optional legacy waveform and scratch analysis behind a bounded, cancellable provider. Native audio starts independently, without a live Web Audio context.
+* Pre-admission PCM estimates, strict MP3/PCM WAV structure checks, fixed-rate offline decode, bounded waiting queues, and a single leased scratch cache. Unsupported or over-budget analysis retains native playback and plain seek/silent jog.
+* No persistent waveform storage or incremental decoding yet. Actual browser memory usage is not guaranteed by the admission estimates.
 
 = 0.0.13 =
 * RP-08.2: intrinsic compact and micro layouts for narrow Single and Playlist embeds, including narrow desktop columns. The full independent window retains its approved layout.
