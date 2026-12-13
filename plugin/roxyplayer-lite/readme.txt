@@ -3,7 +3,7 @@ Contributors: eristavi
 Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.35
+Stable tag: 0.0.36
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ Vinyl-inspired WordPress audio player with playlists, seekable waveforms, indepe
 
 == Description ==
 
-RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.35; stable release acceptance remains pending.
+RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.36; stable release acceptance remains pending.
 
 * Single Player: one Media Library recording or direct audio URL.
 * Playlist Player: a reusable saved collection managed centrally in RoxyPlayer > Playlists.
@@ -62,6 +62,10 @@ No. This development build has not completed manual audio, responsive, accessibi
 The plugin stores playlists, appearance preferences, compact waveform records and queue state in the native WordPress database. It does not store copies of decoded audio in waveform records. Browser playback and optional analysis request the configured audio and artwork URLs, including external hosts selected by the site owner; those hosts may receive normal request information. Same-site REST/AJAX is used for authorized preview, management and signed waveform reads. The plugin requires no external audio account or telemetry service and does not download remote recordings in PHP. WordPress media URLs remain subject to the site's own file-access policies. Use media you have permission to publish.
 
 == Changelog ==
+
+= 0.0.36 =
+* RP-11.4: retain live transaction, compare-and-swap, lease, queue and schema reads with individually documented cache exceptions. Reuse bounded native attachment cache warming in playlist views, invalidate request-local collection and external waveform caches on changes and bound external map reuse across sites.
+* No persistent playlist cache, stale lock caching, schema migration or cache dependency. Targets 36 database/cache warnings; fresh scan and runtime verification pending.
 
 = 0.0.35 =
 * RP-11.3: move optional FFmpeg execution and native file/process streams to a separate, manually loaded WP-CLI companion outside the WordPress plugin distribution. Retain the same queue, signed ticket, verified file identity and bounded decoder pipeline.

@@ -97,6 +97,7 @@ final class Waveforms {
 		if ( ! Schema::available() ) {
 			return self::error( __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) );
 		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the current CAS guard bytes; a cached lease could authorize a stale owner.
 		$old = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::WRITE_LOCK ) );
 		$busy = static fn() => new \WP_Error( 'roxyplayer_waveform_busy', __( 'Another waveform change is being saved. Check the saved status and try again.', 'roxyplayer-lite' ) );
 		if ( $wpdb->last_error ) {
@@ -112,13 +113,16 @@ final class Waveforms {
 			return $busy();
 		}
 		$count = null === $old ?
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic first-owner acquisition; clear_lock_cache invalidates native option caches.
 			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $wpdb->options, self::WRITE_LOCK, $value ) ) :
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Exact byte CAS cannot use update_option; native option caches are invalidated after acquisition.
 			$wpdb->query( $wpdb->prepare( "UPDATE %i SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s", $wpdb->options, $value, self::WRITE_LOCK, $old ) );
 		if ( 1 !== $count ) {
 			return $busy();
 		}
 		self::clear_lock_cache();
 		$owns = static function () use ( $wpdb, $value, $expires ): bool {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Ownership and expiry must be checked against the current database value, not any cache.
 			$current = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::WRITE_LOCK ) );
 			return ! $wpdb->last_error && time() < $expires && is_string( $current ) && hash_equals( $value, $current );
 		};
@@ -126,6 +130,7 @@ final class Waveforms {
 			return $owns() ? $operation( $owns ) : $busy();
 		} finally {
 			// Never release a later owner's guard.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release only this exact guard owner; clear_lock_cache follows.
 			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s AND BINARY option_value = %s', $wpdb->options, self::WRITE_LOCK, $value ) );
 			self::clear_lock_cache();
 		}
@@ -271,6 +276,7 @@ final class Waveforms {
 		return $revision && hash_equals( $record['revision'], $revision ) ? $record : null;
 	}
 
+	private const EXTERNAL_CACHE_SITE_LIMIT = 4;
 	private static array $external_cache = array();
 
 	private static function external_records(): array {
@@ -283,9 +289,19 @@ final class Waveforms {
 			// A small request-local map avoids repeated work for long playlists.
 			// Read the current owned option directly so revocation does not rely
 			// on a potentially stale persistent object-cache value.
-			$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::EXTERNAL_OPTION ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh per-site read on first use; bounded request-local cache below avoids persistent revocation races.
+			$raw = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::EXTERNAL_OPTION ) );
+			if ( $wpdb->last_error ) {
+				// Do not memoize a database failure as an absent waveform map.
+				return array();
+			}
 			$records = is_string( $raw ) && strlen( $raw ) <= 256 * 1024 ? maybe_unserialize( $raw ) : array();
-			self::$external_cache[ $site ] = is_array( $records ) && count( $records ) <= self::EXTERNAL_LIMIT ? $records : array();
+			$records = is_array( $records ) && count( $records ) <= self::EXTERNAL_LIMIT ? $records : array();
+			if ( count( self::$external_cache ) >= self::EXTERNAL_CACHE_SITE_LIMIT ) {
+				// FIFO eviction retains efficient reuse when a request visits many sites.
+				unset( self::$external_cache[ array_key_first( self::$external_cache ) ] );
+			}
+			self::$external_cache[ $site ] = $records;
 		}
 		return self::$external_cache[ $site ];
 	}
@@ -439,18 +455,32 @@ final class Waveforms {
 	 * overwriting unrelated waveform records. Only this owned option is written.
 	 */
 	private static function change_external( string $key, ?array $record, ?string $expected_state = null ): true|\WP_Error {
-		global $wpdb;
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return self::error( __( 'You cannot modify waveform data.', 'roxyplayer-lite' ) );
 		}
 		if ( ! Schema::available() ) {
 			return self::error( __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) );
 		}
+		$site = get_current_blog_id();
+		unset( self::$external_cache[ $site ] );
+		Engine_Source::invalidate_caches();
+		try {
+			return self::write_external( $key, $record, $expected_state );
+		} finally {
+			// An uncertain database result may still have changed stored data.
+			unset( self::$external_cache[ $site ] );
+			Engine_Source::invalidate_caches();
+		}
+	}
+
+	private static function write_external( string $key, ?array $record, ?string $expected_state ): true|\WP_Error {
+		global $wpdb;
 		// Atomic insert-if-absent avoids a first-writer race resetting the map.
 		// The site-scoped native options table owns this non-autoloaded record.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomic initialization; native option caches invalidated on insertion.
 		$created = $wpdb->query( $wpdb->prepare(
-			"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
-			self::EXTERNAL_OPTION, maybe_serialize( array() )
+			"INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+			$wpdb->options, self::EXTERNAL_OPTION, maybe_serialize( array() )
 		) );
 		if ( false === $created ) {
 			return self::error( __( 'The external waveform cache could not be initialized.', 'roxyplayer-lite' ) );
@@ -461,8 +491,9 @@ final class Waveforms {
 		}
 		for ( $attempt = 0; $attempt < 3; ++$attempt ) {
 			// Read the actual stored value, not a possibly outdated object-cache copy.
-			$old = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::EXTERNAL_OPTION ) );
-			if ( ! is_string( $old ) || strlen( $old ) > 256 * 1024 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare-and-swap needs the actual stored bytes, never the request-local or native option cache.
+			$old = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::EXTERNAL_OPTION ) );
+			if ( $wpdb->last_error || ! is_string( $old ) || strlen( $old ) > 256 * 1024 ) {
 				break;
 			}
 			$map = maybe_unserialize( $old );
@@ -489,19 +520,18 @@ final class Waveforms {
 			}
 			$next = maybe_serialize( $map );
 			if ( $next === $old ) {
-				unset( self::$external_cache[ get_current_blog_id() ] );
 				return true;
 			}
 			// Binary equality is deliberate: this is a byte-for-byte optimistic write.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomic exact-value update prevents lost writes; invalidate native options on confirmed success.
 			$updated = $wpdb->query( $wpdb->prepare(
-				"UPDATE {$wpdb->options} SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s",
-				$next, self::EXTERNAL_OPTION, $old
+				"UPDATE %i SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s",
+				$wpdb->options, $next, self::EXTERNAL_OPTION, $old
 			) );
 			if ( 1 === $updated ) {
 				wp_cache_delete( self::EXTERNAL_OPTION, 'options' );
 				wp_cache_delete( 'notoptions', 'options' );
 				wp_cache_delete( 'alloptions', 'options' );
-				unset( self::$external_cache[ get_current_blog_id() ] );
 				return true;
 			}
 			if ( false === $updated ) {

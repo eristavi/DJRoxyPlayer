@@ -152,6 +152,7 @@ final class Playlist_Admin {
 			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
 		}
 		$counts = array_column( $counts, null, 'playlist_id' );
+		Engine_Source::prime_attachments( array_column( $rows, 'cover_attachment_id' ) );
 		foreach ( $rows as &$row ) {
 			$row['summary'] = $counts[ $row['id'] ] ?? array(
 				'track_count'   => 0,
@@ -191,6 +192,8 @@ final class Playlist_Admin {
 		}
 		$tracks = $row['tracks'];
 
+		// The editor transaction is already complete; prime only bounded native media caches.
+		Engine_Source::prime_attachments( array_merge( array( $row['cover_attachment_id'] ), array_column( $tracks, 'attachment_id' ), array_column( $tracks, 'artwork_attachment_id' ) ) );
 		$media = array();
 		foreach ( $tracks as &$track ) {
 			foreach ( array( 'attachment_id', 'artwork_attachment_id' ) as $key ) {

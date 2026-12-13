@@ -23,6 +23,70 @@ final class Engine_Source {
 	private static array $collections = array();
 	private const COLLECTION_CACHE_LIMIT = 4;
 	private static int $cached_track_count = 0;
+	private static int $cache_generation = 0;
+	private int $attachment_generation = -1;
+
+	/** Request-local caches must never outlive a cooperating mutation. */
+	public static function invalidate_caches(): void {
+		self::$collections = array();
+		self::$cached_track_count = 0;
+		++self::$cache_generation;
+	}
+
+	/** Native post/parent/attachment changes can change visibility or a signed reference. */
+	public static function register_cache_hooks(): void {
+		add_action( 'clean_post_cache', array( self::class, 'invalidate_caches' ), 10, 0 );
+		add_action( 'set_current_user', array( self::class, 'invalidate_caches' ), 10, 0 );
+		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
+			add_action( $hook, array( self::class, 'invalidate_media_cache' ), 10, 3 );
+		}
+	}
+
+	public static function invalidate_media_cache( mixed $meta_id, int $id, string $key ): void {
+		if ( in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata', '_thumbnail_id', Waveforms::META, Waveforms::EPOCH_META ), true ) ) {
+			self::invalidate_caches();
+		}
+	}
+
+	/** Warm native post and metadata caches in bounded groups; never grant access. */
+	public static function prime_attachments( array $ids ): void {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
+		foreach ( array_chunk( $ids, Playlist_Repository::TRACK_BATCH_SIZE ) as $group ) {
+			// Skip already cached post objects; prime metadata only for the known
+			// cached or newly fetched attachments. Visibility is checked later.
+			$cached = wp_cache_get_multiple( $group, 'posts' );
+			$missing = array();
+			$present = array();
+			foreach ( $group as $id ) {
+				$post = $cached[ $id ] ?? false;
+				if ( is_object( $post ) && 'attachment' === ( $post->post_type ?? '' ) ) {
+					$present[] = $id;
+				} elseif ( false === $post ) {
+					$missing[] = $id;
+				}
+			}
+			if ( $missing ) {
+				$posts = get_posts( array(
+					'post_type'              => 'attachment',
+					'post_status'            => array( 'inherit', 'publish', 'private' ),
+					'post__in'               => $missing,
+					'numberposts'            => count( $missing ),
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+				) );
+				foreach ( $posts as $post ) {
+					// A query filter can change the returned fields; skip anything
+					// other than the requested attachment objects.
+					if ( $post instanceof \WP_Post && 'attachment' === $post->post_type && in_array( (int) $post->ID, $missing, true ) ) {
+						$present[] = (int) $post->ID;
+					}
+				}
+			}
+			if ( $present ) {
+				update_meta_cache( 'post', $present );
+			}
+		}
+	}
 
 	/**
 	 * Resolve readable attachment data.
@@ -32,6 +96,10 @@ final class Engine_Source {
 	 * @return \WP_Post|null Attachment or unavailable.
 	 */
 	private function attachment( int $id, bool $preview ): ?\WP_Post {
+		if ( $this->attachment_generation !== self::$cache_generation ) {
+			$this->attachments = array();
+			$this->attachment_generation = self::$cache_generation;
+		}
 		$key = get_current_blog_id() . ':' . ( $preview ? get_current_user_id() : 'public' ) . ':' . $id;
 		if ( ! array_key_exists( $key, $this->attachments ) ) {
 			$this->attachments[ $key ] = self::readable_attachment( $id, $preview );
@@ -162,6 +230,10 @@ final class Engine_Source {
 	 * @return array|\WP_Error Collection or error.
 	 */
 	public function playlist( int $id, bool $preview = false ): array|\WP_Error {
+		if ( ! Schema::available() ) {
+			return new \WP_Error( 'roxyplayer_database_read', __( 'RoxyPlayer could not read its playlist data.', 'roxyplayer-lite' ) );
+		}
+		$generation = self::$cache_generation;
 		$key = get_current_blog_id() . ':' . ( $preview ? get_current_user_id() : 'public' ) . ':' . $id;
 		if ( isset( self::$collections[ $key ] ) ) {
 			return self::$collections[ $key ];
@@ -178,20 +250,8 @@ final class Engine_Source {
 		$rows = $snapshot['tracks'];
 		$summary = $snapshot['summary'];
 
-		// Prime core post and metadata caches in bounded groups, not per track.
-		$ids = array_unique( array_filter( array_merge( array( (int) $row['cover_attachment_id'] ), array_map( 'intval', array_column( $rows, 'attachment_id' ) ), array_map( 'intval', array_column( $rows, 'artwork_attachment_id' ) ) ) ) );
-		foreach ( array_chunk( $ids, Playlist_Repository::TRACK_BATCH_SIZE ) as $group ) {
-			get_posts(
-				array(
-					'post_type'              => 'attachment',
-					'post_status'            => array( 'inherit', 'publish', 'private' ),
-					'post__in'               => $group,
-					'numberposts'            => count( $group ),
-					'update_post_meta_cache' => true,
-					'update_post_term_cache' => false,
-				)
-			);
-		}
+		// Prime the native cache before resolving individual media permissions.
+		self::prime_attachments( array_merge( array( (int) $row['cover_attachment_id'] ), array_column( $rows, 'attachment_id' ), array_column( $rows, 'artwork_attachment_id' ) ) );
 
 		$tracks = array();
 		foreach ( $rows as $track ) {
@@ -208,7 +268,7 @@ final class Engine_Source {
 			'tracks'      => $tracks,
 		);
 		// Bounded request-local reuse; no persistent cache or stale cross-site entries.
-		if ( count( self::$collections ) < self::COLLECTION_CACHE_LIMIT && self::$cached_track_count + count( $tracks ) <= Playlist_Writer::MAX_TRACKS ) {
+		if ( $generation === self::$cache_generation && count( self::$collections ) < self::COLLECTION_CACHE_LIMIT && self::$cached_track_count + count( $tracks ) <= Playlist_Writer::MAX_TRACKS ) {
 			self::$collections[ $key ] = $collection;
 			self::$cached_track_count += count( $tracks );
 		}

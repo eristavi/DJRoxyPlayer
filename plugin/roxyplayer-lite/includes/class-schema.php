@@ -120,6 +120,7 @@ KEY attachment_id (attachment_id)
 	private static function transactional_tables(): bool {
 		global $wpdb;
 		foreach ( self::tables() as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual InnoDB storage immediately before a transaction; stale schema data could permit non-atomic writes.
 			$row = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $table ) ), ARRAY_A );
 			if ( $wpdb->last_error || ! is_array( $row ) || 0 !== strcasecmp( (string) ( $row['Engine'] ?? '' ), 'InnoDB' ) ) {
 				return false;

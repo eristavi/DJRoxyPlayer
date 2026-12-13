@@ -58,10 +58,12 @@ final class Playlist_Repository {
 			return $this->error();
 		}
 		$tables = Schema::tables();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live parent row lock in the caller's transaction; a cached row cannot acquire a lock.
 		$parent = $wpdb->get_row( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE id = %d FOR UPDATE', $tables['playlists'], $playlist_id ), ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $parent ) ) {
 			return new WP_Error( 'roxyplayer_playlist_conflict', __( 'The playlist no longer exists or could not be read. Reload the page before editing.', 'roxyplayer-lite' ) );
 		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live ordered locked snapshot; the revision must describe persisted data, not cached tracks.
 		$tracks = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d FOR UPDATE', $tables['tracks'], $playlist_id, Playlist_Writer::MAX_TRACKS + 1 ), ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $tracks ) ) {
 			return $this->error();
@@ -78,6 +80,7 @@ final class Playlist_Repository {
 
 	public function editor_snapshot( int $playlist_id ): array|WP_Error {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required native transaction boundary for the consistent editor snapshot; not a cacheable read.
 		if ( ! Schema::transactional() || false === $wpdb->query( 'START TRANSACTION' ) ) {
 			return $this->error();
 		}
@@ -87,10 +90,12 @@ final class Playlist_Repository {
 			if ( is_wp_error( $snapshot ) ) {
 				return $snapshot;
 			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the consistent read transaction; no cacheable result.
 			$committed = false !== $wpdb->query( 'COMMIT' );
 			return $committed ? $snapshot : $this->error();
 		} finally {
 			if ( ! $committed ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release locks and discard failed transaction; no cacheable result.
 				$wpdb->query( 'ROLLBACK' );
 			}
 		}
@@ -168,6 +173,7 @@ final class Playlist_Repository {
 			return $this->error();
 		}
 		$tables = Schema::tables();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded owned-table read; Engine_Source already caches resolved collections within the request and invalidates on mutations. No persistent stale playlist cache.
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d', $tables['tracks'], $playlist_id, Playlist_Writer::MAX_TRACKS + 1 ), ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $rows ) ) {
 			return $this->error();

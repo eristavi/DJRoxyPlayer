@@ -352,6 +352,8 @@ final class Playlist_Writer {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Roll back all partial writes.
 				$wpdb->query( 'ROLLBACK' );
 			}
+			// Also invalidate after an uncertain commit or rollback; never reuse an old collection in this request.
+			Engine_Source::invalidate_caches();
 		}
 	}
 
@@ -419,6 +421,8 @@ final class Playlist_Writer {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Roll back partial duplication.
 				$wpdb->query( 'ROLLBACK' );
 			}
+			// Also invalidate after an uncertain commit or rollback; never reuse an old collection in this request.
+			Engine_Source::invalidate_caches();
 		}
 	}
 
@@ -467,6 +471,8 @@ final class Playlist_Writer {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Restore partial deletion.
 				$wpdb->query( 'ROLLBACK' );
 			}
+			// Also invalidate after an uncertain commit or rollback; never reuse an old collection in this request.
+			Engine_Source::invalidate_caches();
 		}
 	}
 
