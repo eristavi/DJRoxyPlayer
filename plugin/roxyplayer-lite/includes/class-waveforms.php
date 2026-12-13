@@ -1,0 +1,413 @@
+<?php
+/**
+ * Site-scoped, source-bound persistent waveform records.
+ * Only compact peaks are stored; never audio, PCM or external response bodies.
+ *
+ * @package RoxyPlayer
+ */
+
+namespace RoxyPlayer;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Waveforms {
+	public const META = '_roxyplayer_waveform_v1';
+	public const EXTERNAL_OPTION = 'roxyplayer_external_waveforms_v1';
+	public const VERSION = 1;
+	public const POINTS = 180;
+	public const ALGORITHM = 'normalized-peak-180-v1';
+	public const MAX_IMPORT_BYTES = 8192;
+	public const EXTERNAL_LIMIT = 128;
+	public const EXTERNAL_TTL = 7 * DAY_IN_SECONDS;
+	private const ROUTE = '/waveform';
+
+	/** Metadata changes in the normal WordPress media replacement lifecycle invalidate peaks. */
+	public static function register(): void {
+		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
+			add_action( $hook, array( self::class, 'invalidate_meta' ), 10, 3 );
+		}
+		add_action( 'rest_api_init', array( self::class, 'rest_routes' ) );
+	}
+
+	public static function invalidate_meta( mixed $meta_id, int $id, string $key ): void {
+		if ( in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata' ), true ) && 'attachment' === get_post_type( $id ) ) {
+			delete_post_meta( $id, self::META );
+		}
+	}
+
+	private static function error( string $message ): \WP_Error {
+		return new \WP_Error( 'roxyplayer_waveform', $message );
+	}
+
+	private static function positive_duration( mixed $value ): bool {
+		return ( is_int( $value ) || is_float( $value ) ) && is_finite( (float) $value ) && $value > 0;
+	}
+
+	/** Native metadata can be rounded; the browser independently checks its actual duration. */
+	private static function duration_matches( float $expected, float $actual ): bool {
+		return abs( $expected - $actual ) <= max( 2.0, min( 5.0, $actual * 0.005 ) );
+	}
+
+	/** Explicit JSON import format shared with future analysis providers. */
+	public static function parse_import( string $json ): array|\WP_Error {
+		if ( '' === $json || strlen( $json ) > self::MAX_IMPORT_BYTES ) {
+			return self::error( __( 'Choose a waveform JSON file or paste valid JSON (maximum 8 KiB).', 'roxyplayer-lite' ) );
+		}
+		$data = json_decode( $json, true, 8 );
+		if ( ! is_array( $data ) || self::VERSION !== ( $data['version'] ?? null ) ||
+			! self::positive_duration( $data['duration'] ?? null ) ||
+			! is_array( $data['peaks'] ?? null ) || ! array_is_list( $data['peaks'] ) ||
+			self::POINTS !== count( $data['peaks'] ) ||
+			( array_key_exists( 'algorithm', $data ) && self::ALGORITHM !== $data['algorithm'] ) ) {
+			return self::error( __( 'Waveform JSON must contain version 1, a positive duration in seconds, and exactly 180 normalized peaks.', 'roxyplayer-lite' ) );
+		}
+		$bytes = '';
+		foreach ( $data['peaks'] as $value ) {
+			if ( ( ! is_int( $value ) && ! is_float( $value ) ) || ! is_finite( (float) $value ) || $value < 0 || $value > 1 ) {
+				return self::error( __( 'Every waveform peak must be a finite number between 0 and 1.', 'roxyplayer-lite' ) );
+			}
+			$bytes .= chr( (int) round( $value * 255 ) );
+		}
+		return array( 'duration' => (float) $data['duration'], 'data' => base64_encode( $bytes ) );
+	}
+
+	/** Validate persisted data again before creating a reference or exposing peaks. */
+	private static function record( mixed $value ): ?array {
+		if ( ! is_array( $value ) || self::VERSION !== ( $value['version'] ?? null ) ||
+			self::ALGORITHM !== ( $value['algorithm'] ?? null ) ||
+			! self::positive_duration( $value['duration'] ?? null ) ||
+			! is_string( $value['data'] ?? null ) || strlen( $value['data'] ) !== 240 ||
+			! is_string( $value['revision'] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $value['revision'] ) ||
+			! is_int( $value['created'] ?? null ) || $value['created'] < 1 ||
+			! is_int( $value['expires'] ?? null ) || $value['expires'] < 0 ) {
+			return null;
+		}
+		$bytes = base64_decode( $value['data'], true );
+		if ( false === $bytes || self::POINTS !== strlen( $bytes ) || base64_encode( $bytes ) !== $value['data'] ) {
+			return null;
+		}
+		return array(
+			'version'   => self::VERSION,
+			'algorithm' => self::ALGORITHM,
+			'duration'  => (float) $value['duration'],
+			'data'      => $value['data'],
+			'revision'  => $value['revision'],
+			'created'   => $value['created'],
+			'expires'   => $value['expires'],
+		);
+	}
+
+	/** No network access or whole-file hash. Only a native local uploads file may be fingerprinted. */
+	private static function revision( int $id, string $src ): ?string {
+		$attached = get_attached_file( $id, true );
+		$uploads = wp_get_upload_dir();
+		if ( ! is_string( $attached ) || '' === $attached || str_contains( $attached, '://' ) || empty( $uploads['basedir'] ) || '' === $src ) {
+			return null;
+		}
+		clearstatcache( true, $attached );
+		$path = realpath( $attached );
+		$base = realpath( $uploads['basedir'] );
+		if ( false === $path || false === $base ||
+			! str_starts_with( wp_normalize_path( $path ), trailingslashit( wp_normalize_path( $base ) ) ) ||
+			! is_file( $path ) || ! is_readable( $path ) ) {
+			return null;
+		}
+		clearstatcache( true, $path );
+		$stat = @stat( $path );
+		if ( ! is_array( $stat ) || $stat['size'] < 1 ) {
+			return null;
+		}
+		return hash( 'sha256', (string) wp_json_encode( array(
+			get_current_blog_id(), $id, wp_normalize_path( $path ), $src,
+			$stat['size'], $stat['mtime'], $stat['ctime'], $stat['ino'], $stat['dev'],
+			get_post_mime_type( $id ),
+		) ) );
+	}
+
+	private static function audio( int $id, bool $preview ): ?\WP_Post {
+		$post = Engine_Source::readable_attachment( $id, $preview );
+		return $post && str_starts_with( (string) $post->post_mime_type, 'audio/' ) ? $post : null;
+	}
+
+	private static function attachment_url( int $id ): string {
+		$url = Playlist_Writer::url( wp_get_attachment_url( $id ) );
+		return is_wp_error( $url ) ? '' : $url;
+	}
+
+	/** Check current media visibility and revision on every actual server read. */
+	public static function attachment_record( int $id, bool $preview = false, string $src = '' ): ?array {
+		if ( ! self::audio( $id, $preview ) ) {
+			return null;
+		}
+		$record = self::record( get_post_meta( $id, self::META, true ) );
+		if ( ! $record || 0 !== $record['expires'] ) {
+			return null;
+		}
+		$revision = self::revision( $id, $src ?: self::attachment_url( $id ) );
+		return $revision && hash_equals( $record['revision'], $revision ) ? $record : null;
+	}
+
+	private static array $external_cache = array();
+
+	private static function external_records(): array {
+		global $wpdb;
+		$site = get_current_blog_id();
+		if ( ! array_key_exists( $site, self::$external_cache ) ) {
+			// A small request-local map avoids repeated work for long playlists.
+			// Read the current owned option directly so revocation does not rely
+			// on a potentially stale persistent object-cache value.
+			$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::EXTERNAL_OPTION ) );
+			$records = is_string( $raw ) && strlen( $raw ) <= 256 * 1024 ? maybe_unserialize( $raw ) : array();
+			self::$external_cache[ $site ] = is_array( $records ) && count( $records ) <= self::EXTERNAL_LIMIT ? $records : array();
+		}
+		return self::$external_cache[ $site ];
+	}
+
+	private static function external_key( string $url ): string {
+		return hash( 'sha256', $url );
+	}
+
+	private static function external_by_key( string $key ): ?array {
+		$record = self::record( self::external_records()[ $key ] ?? null );
+		return $record && $record['expires'] > time() && hash_equals( $key, $record['revision'] ) ? $record : null;
+	}
+
+	public static function external_record( string $url ): ?array {
+		return self::external_by_key( self::external_key( $url ) );
+	}
+
+	/** Shared permission gate for attachment imports and future admin generation. */
+	public static function can_edit_attachment( int $id ): bool {
+		return current_user_can( 'manage_options' ) && current_user_can( 'edit_post', $id ) && (bool) self::audio( $id, true );
+	}
+
+	private static function make_record( array $parsed, string $revision, int $expires ): array {
+		return array(
+			'version'   => self::VERSION,
+			'algorithm' => self::ALGORITHM,
+			'duration'  => (float) ( $parsed['duration'] ?? 0 ),
+			'data'      => $parsed['data'] ?? '',
+			'revision'  => $revision,
+			'created'   => time(),
+			'expires'   => $expires,
+		);
+	}
+
+	public static function save_attachment( int $id, array $parsed ): true|\WP_Error {
+		if ( ! self::can_edit_attachment( $id ) ) {
+			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
+		}
+		$revision = self::revision( $id, self::attachment_url( $id ) );
+		if ( ! $revision ) {
+			return self::error( __( 'A readable local audio file in WordPress uploads is required to verify this attachment revision. For offloaded audio, use a versioned direct URL.', 'roxyplayer-lite' ) );
+		}
+		$record = self::record( self::make_record( $parsed, $revision, 0 ) );
+		if ( ! $record ) {
+			return self::error( __( 'Invalid waveform data.', 'roxyplayer-lite' ) );
+		}
+		$meta = wp_get_attachment_metadata( $id );
+		if ( is_array( $meta ) && is_numeric( $meta['length'] ?? null ) && (float) $meta['length'] > 0 &&
+			! self::duration_matches( $record['duration'], (float) $meta['length'] ) ) {
+			return self::error( __( 'The waveform duration does not match the attachment duration.', 'roxyplayer-lite' ) );
+		}
+		update_post_meta( $id, self::META, $record );
+		return self::attachment_record( $id, true ) === $record ? true : self::error( __( 'The waveform could not be saved or the source changed. Please try again.', 'roxyplayer-lite' ) );
+	}
+
+	public static function remove_attachment( int $id ): true|\WP_Error {
+		if ( ! self::can_edit_attachment( $id ) ) {
+			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
+		}
+		delete_post_meta( $id, self::META );
+		return ! metadata_exists( 'post', $id, self::META ) ? true : self::error( __( 'The waveform could not be removed.', 'roxyplayer-lite' ) );
+	}
+
+	/**
+	 * Bounded external records share one non-autoloaded native option.
+	 * Compare-and-swap prevents simultaneous admin requests from silently
+	 * overwriting unrelated waveform records. Only this owned option is written.
+	 */
+	private static function change_external( string $key, ?array $record ): true|\WP_Error {
+		global $wpdb;
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return self::error( __( 'You cannot modify waveform data.', 'roxyplayer-lite' ) );
+		}
+		// Atomic insert-if-absent avoids a first-writer race resetting the map.
+		// The site-scoped native options table owns this non-autoloaded record.
+		$created = $wpdb->query( $wpdb->prepare(
+			"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+			self::EXTERNAL_OPTION, maybe_serialize( array() )
+		) );
+		if ( false === $created ) {
+			return self::error( __( 'The external waveform cache could not be initialized.', 'roxyplayer-lite' ) );
+		}
+		if ( 1 === $created ) {
+			wp_cache_delete( self::EXTERNAL_OPTION, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+		}
+		for ( $attempt = 0; $attempt < 3; ++$attempt ) {
+			// Read the actual stored value, not a possibly outdated object-cache copy.
+			$old = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::EXTERNAL_OPTION ) );
+			if ( ! is_string( $old ) || strlen( $old ) > 256 * 1024 ) {
+				break;
+			}
+			$map = maybe_unserialize( $old );
+			if ( ! is_array( $map ) || count( $map ) > self::EXTERNAL_LIMIT ) {
+				break;
+			}
+			// Prune expired records only when an administrator explicitly writes.
+			foreach ( $map as $index => $value ) {
+				$valid = self::record( $value );
+				if ( ! $valid || $valid['expires'] <= time() ) {
+					unset( $map[ $index ] );
+				}
+			}
+			if ( null === $record ) {
+				unset( $map[ $key ] );
+			} else {
+				if ( ! isset( $map[ $key ] ) && count( $map ) >= self::EXTERNAL_LIMIT ) {
+					return self::error( __( 'The external waveform cache is full. Remove an existing record before importing another.', 'roxyplayer-lite' ) );
+				}
+				$map[ $key ] = $record;
+			}
+			$next = maybe_serialize( $map );
+			if ( $next === $old ) {
+				unset( self::$external_cache[ get_current_blog_id() ] );
+				return true;
+			}
+			// Binary equality is deliberate: this is a byte-for-byte optimistic write.
+			$updated = $wpdb->query( $wpdb->prepare(
+				"UPDATE {$wpdb->options} SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s",
+				$next, self::EXTERNAL_OPTION, $old
+			) );
+			if ( 1 === $updated ) {
+				wp_cache_delete( self::EXTERNAL_OPTION, 'options' );
+				wp_cache_delete( 'notoptions', 'options' );
+				wp_cache_delete( 'alloptions', 'options' );
+				unset( self::$external_cache[ get_current_blog_id() ] );
+				return true;
+			}
+			if ( false === $updated ) {
+				break;
+			}
+		}
+		return self::error( __( 'The external waveform cache could not be updated safely. Please try again.', 'roxyplayer-lite' ) );
+	}
+
+	public static function save_external( string $url, array $parsed ): true|\WP_Error {
+		$normalized = Playlist_Writer::url( $url );
+		if ( is_wp_error( $normalized ) || '' === $normalized ) {
+			return self::error( __( 'Enter a valid direct audio URL.', 'roxyplayer-lite' ) );
+		}
+		$key = self::external_key( $normalized );
+		$record = self::record( self::make_record( $parsed, $key, time() + self::EXTERNAL_TTL ) );
+		return $record ? self::change_external( $key, $record ) : self::error( __( 'Invalid waveform data.', 'roxyplayer-lite' ) );
+	}
+
+	public static function remove_external( string $url ): true|\WP_Error {
+		$normalized = Playlist_Writer::url( $url );
+		return is_wp_error( $normalized ) ? self::error( __( 'Enter a valid direct audio URL.', 'roxyplayer-lite' ) ) : self::change_external( self::external_key( $normalized ), null );
+	}
+
+	private static function digest( array $record ): string {
+		return hash( 'sha256', (string) wp_json_encode( $record ) );
+	}
+
+	private static function sign( string $payload ): string {
+		return hash_hmac( 'sha256', get_current_blog_id() . ':' . $payload, wp_salt( 'auth' ) );
+	}
+
+	/**
+	 * A rendered source gets only a signed reference, not 180 peaks per row.
+	 * Private previews are bound to the current editor and use a REST nonce.
+	 */
+	public static function reference( string $kind, int $id, string $src, bool $preview ): ?array {
+		if ( '' === $src ) {
+			return null;
+		}
+		if ( 'media' === $kind ) {
+			$record = self::attachment_record( $id, $preview, $src );
+			if ( ! $record ) {
+				return null;
+			}
+			$type = 'a';
+			$key = (string) $id;
+			$private = ! self::audio( $id, false );
+		} elseif ( 'url' === $kind ) {
+			$key = self::external_key( $src );
+			$record = self::external_by_key( $key );
+			$type = 'u';
+			$private = $preview;
+		} else {
+			return null;
+		}
+		if ( ! $record || ( $private && ( ! $preview || ! is_user_logged_in() ) ) ) {
+			return null;
+		}
+		$scope = $private ? 'e' . get_current_user_id() : 'p';
+		$payload = implode( '.', array( $type, $key, self::digest( $record ), $scope ) );
+		$token = $payload . '.' . self::sign( $payload );
+		return array(
+			'url' => add_query_arg( 'token', $token, rest_url( 'roxyplayer/v1' . self::ROUTE ) ),
+			'nonce' => $private ? wp_create_nonce( 'wp_rest' ) : '',
+		);
+	}
+
+	private static function token( mixed $value ): ?array {
+		if ( ! is_string( $value ) || strlen( $value ) > 240 ||
+			! preg_match( '/^([au])\.([a-f0-9]{1,64})\.([a-f0-9]{64})\.(p|e[1-9][0-9]{0,15})\.([a-f0-9]{64})$/D', $value, $parts ) ) {
+			return null;
+		}
+		list( , $type, $key, $digest, $scope, $signature ) = $parts;
+		$payload = implode( '.', array( $type, $key, $digest, $scope ) );
+		if ( ! hash_equals( self::sign( $payload ), $signature ) ||
+			( 'a' === $type && ( ! preg_match( '/^[1-9][0-9]{0,15}$/D', $key ) || ! Playlist_Writer::id( $key ) ) ) ||
+			( 'u' === $type && strlen( $key ) !== 64 ) ||
+			( 'p' !== $scope && ( ! is_user_logged_in() || $scope !== 'e' . get_current_user_id() ) ) ) {
+			return null;
+		}
+		return array( $type, $key, $digest, $scope );
+	}
+
+	public static function rest_routes(): void {
+		register_rest_route(
+			'roxyplayer/v1',
+			self::ROUTE,
+			array(
+				'methods' => \WP_REST_Server::READABLE,
+				'permission_callback' => static function ( \WP_REST_Request $request ): bool|\WP_Error {
+					return self::token( $request->get_param( 'token' ) ) ? true :
+						new \WP_Error( 'roxyplayer_waveform_unavailable', __( 'Waveform unavailable.', 'roxyplayer-lite' ), array( 'status' => 404 ) );
+				},
+				'callback' => array( self::class, 'read' ),
+			)
+		);
+	}
+
+	/** Read-only peak response; no URL, post metadata, playlist or admin data. */
+	public static function read( \WP_REST_Request $request ): \WP_REST_Response {
+		$token = self::token( $request->get_param( 'token' ) );
+		$record = null;
+		if ( $token ) {
+			list( $type, $key, $digest, $scope ) = $token;
+			$record = 'a' === $type ? self::attachment_record( (int) $key, 'p' !== $scope ) : self::external_by_key( $key );
+			if ( $record && ! hash_equals( self::digest( $record ), $digest ) ) {
+				$record = null;
+			}
+		}
+		$response = $record ? new \WP_REST_Response(
+			array( 'version' => self::VERSION, 'duration' => $record['duration'], 'peaks' => array_values( unpack( 'C*', base64_decode( $record['data'], true ) ) ) ),
+			200
+		) : new \WP_REST_Response( array( 'code' => 'roxyplayer_waveform_unavailable' ), 404 );
+		$response->header( 'Cache-Control', 'private, no-store, max-age=0' );
+		$response->header( 'X-Content-Type-Options', 'nosniff' );
+		return $response;
+	}
+
+	/** Explicit opted-in uninstall only; no source media is affected. */
+	public static function delete_owned_data(): void {
+		delete_post_meta_by_key( self::META );
+		delete_option( self::EXTERNAL_OPTION );
+		unset( self::$external_cache[ get_current_blog_id() ] );
+	}
+}

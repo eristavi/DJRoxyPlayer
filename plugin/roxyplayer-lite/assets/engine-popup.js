@@ -2,7 +2,7 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS, N } from './engine-media.js?ver=0.0.14';
+import { safeUrl, clamp, MAX_TRACKS, N, normalizeWaveformRef } from './engine-media.js?ver=0.0.15';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -203,6 +203,7 @@ function validState(state) {
 		bounded(track.autoTitle,512)&&bounded(track.autoArtist,512)&&bounded(track.fallbackTitle,512)&&
 		bounded(track.format,12)&&url(track.customArtwork)&&url(track.embeddedArtwork)&&
 		(track.duration===null||Number.isFinite(track.duration)&&track.duration>=0)&&
+		(track.waveformRef===undefined||track.waveformRef===null||!!normalizeWaveformRef(track.waveformRef))&&
 		(track.peaks===null||Array.isArray(track.peaks)&&track.peaks.length===N&&track.peaks.every(v=>Number.isFinite(v)&&v>=0&&v<=1))
 	)&&!!(state.tracks[state.index].file||state.tracks[state.index].src);
 }

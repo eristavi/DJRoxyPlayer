@@ -2,7 +2,7 @@
  * Shared presentation from Baseline 01. Static approved markup and SVGs only.
  * Dynamic strings are escaped or set through textContent.
  */
-import { N } from './engine-media.js?ver=0.0.14';
+import { N } from './engine-media.js?ver=0.0.15';
 export const $ = (selector, root) => root.querySelector(selector);
 export const esc = (x) => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const fmt=(n)=>{if(!Number.isFinite(n))return'--:--';n=Math.max(0,Math.floor(n));const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};

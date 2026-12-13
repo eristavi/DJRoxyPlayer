@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoxyPlayer Lite
  * Description: WordPress-native audio playlists, shared player engine, global appearance settings and native Single, Playlist and Pop-out Player blocks.
- * Version: 0.0.14
+ * Version: 0.0.15
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Author: Revaz Eristavi
@@ -27,11 +27,14 @@ require_once __DIR__ . '/includes/class-admin-menu.php';
 require_once __DIR__ . '/includes/class-settings-admin.php';
 
 require_once __DIR__ . '/includes/class-engine-source.php';
+require_once __DIR__ . '/includes/class-waveforms.php';
+require_once __DIR__ . '/includes/class-waveform-admin.php';
 require_once __DIR__ . '/includes/class-engine.php';
 require_once __DIR__ . '/includes/class-blocks.php';
 
 Playlist_Admin::register();
 Settings_Admin::register();
+Waveforms::register();
 add_action( 'init', array( Blocks::class, 'register' ) );
 add_action( 'rest_api_init', array( Blocks::class, 'rest_routes' ) );
 add_filter( 'query_vars', array( Engine::class, 'query_vars' ) );

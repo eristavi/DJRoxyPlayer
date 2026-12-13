@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.14
+Stable tag: 0.0.15
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,13 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.15 =
+* RP-08.4: native Waveforms administration screen with bounded JSON import, source selection, saved status and explicit removal; no audio upload or generation.
+* Persist one versioned, quantized 180-peak record per local audio attachment. Bound external URL records to 128 per site with seven-day expiry and concurrency-safe updates.
+* Reuse saved waveforms through a signed, permission-checked same-origin selected-track read; validate source revisions, record format and native playback duration. Private previews require the current editor and a REST nonce. No audio or decoded PCM is persisted.
+* Saved peaks avoid automatic legacy full-file decoding; eligible audible scratching is prepared on explicit interaction. Unavailable saved data falls back to bounded legacy analysis or plain progress/silent jog. All three blocks and the independent window share this provider.
+* Local attachment changes invalidate waveform records; external mutable URLs require explicit reimport/removal or expiry. Already-open or cached pages may require refresh; no guaranteed remote-content verification.
 
 = 0.0.14 =
 * RP-08.3: isolate optional legacy waveform and scratch analysis behind a lazy-loaded, bounded, cancellable provider. Native audio starts independently, without a live Web Audio context.

@@ -109,13 +109,14 @@ final class Engine_Source {
 	 * @return array Normalized track; unavailable sources stay in their original order.
 	 */
 	public function track( array $row, bool $preview = false ): array {
-		$kind    = $row['source_type'] ?? '';
+		$kind    = is_string( $row['source_type'] ?? null ) ? $row['source_type'] : '';
 		$src     = '';
 		$meta    = array();
 		$artwork = '';
 		$title   = self::text( $row['auto_title'] ?? null );
 		$artist  = self::text( $row['auto_artist'] ?? null );
 		$length  = $row['duration_seconds'] ?? null;
+		$id = 0;
 
 		if ( 'media' === $kind ) {
 			$id   = absint( $row['attachment_id'] ?? 0 );
@@ -149,6 +150,7 @@ final class Engine_Source {
 			'embeddedArtwork' => $src ? $artwork : '',
 			'duration'        => $src && is_numeric( $length ) && is_finite( (float) $length ) && (float) $length >= 0 ? (float) $length : null,
 			'format'          => $src ? mb_substr( sanitize_text_field( $format ), 0, 12 ) : '',
+			'waveformRef'     => Waveforms::reference( $kind, $id, $src, $preview ),
 		);
 	}
 

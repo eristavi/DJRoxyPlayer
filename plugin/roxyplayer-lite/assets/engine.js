@@ -5,10 +5,11 @@
 import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
-} from './engine-media.js?ver=0.0.14';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.14';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.14';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.14';
+	normalizeWaveformRef, waveformDurationMatches,
+} from './engine-media.js?ver=0.0.15';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.15';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.15';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.15';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -21,9 +22,13 @@ const clean = value => typeof value === 'string' ? value.slice(0,512) : '';
 const optional = value => typeof value === 'string' ? clean(value) : null;
 const knownDuration = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : NaN;
 let sequence = 0;
+let waveformProviderPromise;
+function loadWaveformProvider() {
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.15').catch(error=>{waveformProviderPromise=null;throw error;});
+}
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.14').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.15').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -52,6 +57,8 @@ function normalizeTrack(raw) {
 		duration: knownDuration(raw.duration),
 		format: clean(raw.format).slice(0,12) || (file ? file.name.split('.').pop().toUpperCase().slice(0,12) : ''),
 		peaks: Array.isArray(raw.peaks) && raw.peaks.length === N && raw.peaks.every(v => Number.isFinite(v) && v >= 0 && v <= 1) ? raw.peaks.slice() : null,
+		waveformRef: file?null:normalizeWaveformRef(raw.waveformRef),
+		waveformChecked:false,savedWaveformDuration:null,
 		metadataChecked: false, metadataPending: false, legacyUnavailable: false, scratchUnavailable: false,
 	};
 	displayMetadata(track);
@@ -74,7 +81,10 @@ function transferTrack(track) {
 		fallbackTitle: track.fallbackTitle, customArtwork: track.customArtwork,
 		embeddedArtwork: track.embeddedArtwork,
 		duration: Number.isFinite(track.duration) ? track.duration : null,
-		format: track.format, peaks: track.peaks,
+		format: track.format, waveformRef: track.waveformRef,
+		// Saved peaks are revalidated in a new receiving window. Keep legacy
+		// and demo peak transfer exactly as before.
+		peaks: track.savedWaveformDuration===null?track.peaks:null,
 	};
 }
 
@@ -219,13 +229,25 @@ class Player {
 			this.audio.volume=Number(this.volumeInput.value);
 			this.audio.muted=false; this.updateVolume();
 		});
-		this.on(this.audio,'loadedmetadata',()=>{
-			if (this.disposed || !this.track?.url) return;
-			this.track.duration=knownDuration(this.audio.duration);
+		const syncDuration=()=>{
+			if(this.disposed||!this.track?.url||this.audio.readyState<1)return;
+			const duration=knownDuration(this.audio.duration),track=this.track;
+			track.duration=duration;
+			if(this.analysisTask&&!waveformDurationMatches(this.analysisDuration,duration))this.cancelAnalysis();
+			if(track.savedWaveformDuration!==null&&!waveformDurationMatches(track.savedWaveformDuration,duration)) {
+				track.savedWaveformDuration=null;
+				track.peaks=null;
+				track.waveformChecked=true;
+				this.analysisComplete=false;
+				this.status.textContent='Progress only';
+				this.redraw();
+			}
 			this.updateRow(this.index);
 			this.refreshTime();
 			this.prepare();
-		});
+		};
+		this.on(this.audio,'loadedmetadata',syncDuration);
+		this.on(this.audio,'durationchange',syncDuration);
 		this.on(this.audio,'timeupdate',()=>this.refreshTime());
 		this.on(this.audio,'play',()=>{ this.playing=true; this.refreshPlay(); this.startFrame(); });
 		this.on(this.audio,'playing',()=>{ this.playing=true; this.refreshPlay(); this.transport?.playing?.(this); });
@@ -594,42 +616,84 @@ class Player {
 		if(this.analysisTrack)forgetFile(this.analysisTrack);
 		this.analysisController=null;
 		this.analysisTrack=null;
+		this.analysisDuration=null;
 		this.analysisComplete=false;
+		this.analysisWantsScratch=false;
 		this.analysisTask=null;
 		if(this.status?.textContent==='Analyzing…')this.status.textContent=this.track?.peaks?'Audio':'Progress only';
 	}
 
+	legacyEligible(track,duration,forceScratch) {
+		if(!canAnalyzeDuration(duration)||track.legacyUnavailable||
+			(track.file&&track.file.size>MAX_INPUT))return false;
+		if(forceScratch) {
+			if(track.scratchUnavailable||duration>MAX_SCRATCH_SECONDS)return false;
+		} else if(this.analysisComplete||track.savedWaveformDuration!==null||
+			(track.peaks&&duration>MAX_SCRATCH_SECONDS))return false;
+		return !(hasScratch(track)&&track.peaks);
+	}
+
 	prepare(forceScratch=false) {
 		const track=this.track;
-		if(this.disposed||!track?.url||track.demo||!this.visible) return null;
+		if(this.disposed||!track?.url||track.demo||!this.visible)return null;
 		this.readMetadata(track);
-		// Stored track duration is display metadata, not trusted analysis admission.
+		// Native metadata is authoritative, but saved peaks do not need the
+		// legacy PCM duration/size admission. Long recordings remain eligible.
 		const duration=this.audio?.duration;
-		if(this.audio?.readyState<1||!canAnalyzeDuration(duration))return null;
-		if(this.analysisTask) return this.analysisTask;
-		if(track.legacyUnavailable||(forceScratch&&track.scratchUnavailable))return null;
-		if(this.analysisComplete&&!forceScratch)return null;
-		if(track.peaks&&!forceScratch&&duration>MAX_SCRATCH_SECONDS)return null;
-		if(track.file&&track.file.size>MAX_INPUT)return null;
-		if(hasScratch(track)&&track.peaks)return null;
+		if(this.audio?.readyState<1||!Number.isFinite(duration)||duration<=0)return null;
+		if(this.analysisTask) {
+			if(forceScratch)this.analysisWantsScratch=true;
+			return this.analysisTask;
+		}
+		const wantsSaved=!!track.waveformRef&&!track.waveformChecked;
+		if(!wantsSaved&&!this.legacyEligible(track,duration,forceScratch))return null;
 		const controller=new AbortController(),signal=controller.signal;
 		this.analysisController=controller;
 		this.analysisTrack=track;
+		this.analysisDuration=duration;
+		this.analysisWantsScratch=forceScratch;
+		const current=()=>!signal.aborted&&!this.disposed&&this.track===track&&this.analysisController===controller;
 		if(!track.peaks)this.status.textContent='Analyzing…';
 		this.analysisTask=Promise.resolve().then(async()=>{
-			if(signal.aborted)return {state:'cancelled'};
-			const provider=await loadLegacyProvider();
-			return signal.aborted?{state:'cancelled'}:provider.analyzeTrack(track,signal,duration);
+			if(!current())return {state:'cancelled'};
+			if(wantsSaved) {
+				let saved;
+				try {
+					const provider=await loadWaveformProvider();
+					saved=current()?await provider.readSavedWaveform(track.waveformRef,signal):{state:'cancelled'};
+				} catch {saved={state:'unavailable'};}
+				if(!current())return {state:'cancelled'};
+				if(saved.state==='deferred'||saved.state==='cancelled')return saved;
+				track.waveformChecked=true;
+				if(saved.state==='ready'&&waveformDurationMatches(saved.duration,this.audio.duration)) {
+					track.peaks=saved.peaks;
+					track.savedWaveformDuration=saved.duration;
+					this.status.textContent='Audio';
+					this.redraw();
+					// No automatic full-file decoding just to prewarm scratching.
+					// An explicit vinyl gesture may still request eligible PCM.
+					if(!this.analysisWantsScratch)return {state:'saved'};
+				}
+			}
+			if(!current())return {state:'cancelled'};
+			const actual=this.audio.duration;
+			if(!this.legacyEligible(track,actual,this.analysisWantsScratch))return {state:'skipped'};
+			try {
+				const provider=await loadLegacyProvider();
+				return current()?await provider.analyzeTrack(track,signal,actual):{state:'cancelled'};
+			} catch {return {state:'unavailable',reason:'decoder'};}
 		}).then(result=>{
-			if(signal.aborted||this.disposed||this.track!==track)return;
+			if(!current())return;
 			if(result.tags)this.applyTags(track,result.tags);
 			if(result.state==='ready') {
-				track.peaks=result.peaks;
+				// Keep an authoritative saved waveform even when explicit scratch
+				// preparation also computes legacy peaks from decoded PCM.
+				if(track.savedWaveformDuration===null)track.peaks=result.peaks;
 				track.scratchUnavailable=!result.scratchEligible;
 				this.analysisComplete=true;
 				this.status.textContent='Audio';
 				this.redraw();
-			} else {
+			} else if(result.state!=='saved') {
 				if(result.state==='unavailable') {
 					track.legacyUnavailable=true;
 					this.analysisComplete=true;
@@ -641,14 +705,12 @@ class Player {
 				}
 			}
 		}).catch(()=>{
-			if(!signal.aborted&&!this.disposed&&this.track===track) {
-				track.legacyUnavailable=true;
-				this.analysisComplete=true;
-				if(!track.peaks)this.status.textContent='Progress only';
-				if(!this.message?.textContent)this.setMessage('Optional audio analysis unavailable. Playback is still supported.');
-			}
+			if(current()&&!track.peaks)this.status.textContent='Progress only';
 		}).finally(()=>{
-			if(this.analysisController===controller)this.analysisTask=null;
+			if(this.analysisController===controller) {
+				this.analysisTask=null;
+				this.analysisWantsScratch=false;
+			}
 		});
 		return this.analysisTask;
 	}
@@ -895,7 +957,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.14';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.15';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
