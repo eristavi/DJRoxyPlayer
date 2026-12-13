@@ -18,7 +18,7 @@ final class Waveform_Admin {
 
 	private static function authorize_generation(): void {
 		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) || ! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
-			wp_send_json_error( array( 'message' => __( 'Waveform generation is not authorized. Refresh this page.', 'roxyplayer-lite' ) ), 403 );
+			wp_send_json_error( array( 'code' => 'roxyplayer_authorization', 'message' => __( 'Waveform generation is not authorized. Refresh this page.', 'roxyplayer-lite' ) ), 403 );
 		}
 	}
 
@@ -26,7 +26,10 @@ final class Waveform_Admin {
 		self::authorize_generation();
 		$result = Waveforms::prepare_generation( self::posted( 'waveform_source' ), Playlist_Writer::id( self::posted( 'attachment_id' ) ) ?? 0, self::posted( 'audio_url' ) );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+			wp_send_json_error(
+				array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() ),
+				'roxyplayer_waveform_busy' === $result->get_error_code() ? 409 : 400
+			);
 		}
 		wp_send_json_success( $result );
 	}
@@ -35,7 +38,10 @@ final class Waveform_Admin {
 		self::authorize_generation();
 		$result = Waveforms::save_generated( self::posted( 'waveform_source' ), Playlist_Writer::id( self::posted( 'attachment_id' ) ) ?? 0, self::posted( 'audio_url' ), self::posted( 'ticket' ), self::posted( 'waveform_json' ) );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+			wp_send_json_error(
+				array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() ),
+				'roxyplayer_waveform_busy' === $result->get_error_code() ? 409 : 400
+			);
 		}
 		wp_send_json_success( array( 'message' => __( 'Waveform generated and saved. Refresh pages using this recording to see the saved waveform.', 'roxyplayer-lite' ) ) );
 	}

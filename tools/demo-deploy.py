@@ -20,10 +20,11 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.29"
-PREVIOUS = "0.0.28"
-# Owner reported successful native manual update to 0.0.28. Retain the exact installed-version guard.
-ALLOWED_PRIOR = (PREVIOUS,)
+TARGET = "0.0.30"
+PREVIOUS = "0.0.29"
+# Owner reported successful manual v0.0.28 update; v0.0.29 ZIP was supplied
+# after HTTP 403. Allow only these two exact compatible development versions.
+ALLOWED_PRIOR = ("0.0.28", PREVIOUS)
 PREVIOUS_SHA = "38cd908a0735369d8438a17612c1b8ccbaf38925756fd34a8fbf6745678a2bbb"
 ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js","engine-analysis.js","engine-waveform.js","waveform-mp3-worker.js"]
 ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"

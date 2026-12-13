@@ -37,51 +37,53 @@ final class Waveform_Local {
 		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
 			'Linux' !== PHP_OS_FAMILY || PHP_INT_SIZE < 8 || ! get_current_user_id() ||
 			! current_user_can( 'manage_options' ) ) {
-			\WP_CLI::error( 'Use 64-bit Linux WP-CLI with an explicit authorized WordPress administrator (--user).' );
+			\WP_CLI::error( __( 'Use 64-bit Linux WP-CLI with an explicit authorized WordPress administrator (--user).', 'roxyplayer-lite' ) );
 		}
 		if ( ! function_exists( 'posix_geteuid' ) || 0 === posix_geteuid() ) {
-			\WP_CLI::error( 'Run as an unprivileged site user with PHP POSIX support, not root.' );
+			\WP_CLI::error( __( 'Run as an unprivileged site user with PHP POSIX support, not root.', 'roxyplayer-lite' ) );
 		}
 		foreach ( array( 'proc_open', 'proc_get_status', 'proc_terminate', 'proc_close', 'stream_select' ) as $function ) {
 			if ( ! is_callable( $function ) ) {
-				\WP_CLI::error( 'Local process support is unavailable; the browser provider remains available.' );
+				\WP_CLI::error( __( 'Local process support is unavailable; the browser provider remains available.', 'roxyplayer-lite' ) );
 			}
 		}
 		$requested = $assoc['ffmpeg'] ?? '';
 		$binary = is_string( $requested ) && str_starts_with( $requested, '/' ) && ! str_contains( $requested, "\0" ) ?
 			realpath( $requested ) : false;
 		if ( $args || ! $binary || ! is_file( $binary ) || ! is_executable( $binary ) ) {
-			\WP_CLI::error( 'Supply the absolute path to a trusted installed FFmpeg executable with --ffmpeg.' );
+			\WP_CLI::error( __( 'Supply the absolute path to a trusted installed FFmpeg executable with --ffmpeg.', 'roxyplayer-lite' ) );
 		}
 
 		try {
 			$result = Waveform_Queue::process_local(
 				static function ( array $source, callable $renew ) use ( $binary ): string {
-					\WP_CLI::log( 'Generating waveform for attachment ' . $source['id'] . '…' );
+					/* translators: %d: WordPress attachment ID. */
+					\WP_CLI::log( sprintf( __( 'Generating waveform for attachment %d…', 'roxyplayer-lite' ), $source['id'] ) );
 					return self::generate( $binary, $source, $renew );
 				}
 			);
 		} catch ( \Throwable $error ) {
 			// Do not expose decoder stderr, file paths or environment details.
-			\WP_CLI::error( 'Local waveform generation did not finish. Check the source, provider and WordPress Waveforms screen. No retry loop was started.' );
+			\WP_CLI::error( __( 'Local waveform generation did not finish. Check the source, provider and WordPress Waveforms screen. No retry loop was started.', 'roxyplayer-lite' ) );
 			return;
 		}
 
 		switch ( $result['state'] ) {
 			case 'saved':
-				\WP_CLI::success( 'Waveform saved for attachment ' . $result['id'] . '.' );
+				/* translators: %d: WordPress attachment ID. */
+				\WP_CLI::success( sprintf( __( 'Waveform saved for attachment %d.', 'roxyplayer-lite' ), $result['id'] ) );
 				break;
 			case 'busy':
-				\WP_CLI::log( 'Another waveform job or write is active; no work started.' );
+				\WP_CLI::log( __( 'Another waveform job or write is active; no work started.', 'roxyplayer-lite' ) );
 				break;
 			case 'scanning':
-				\WP_CLI::log( 'The bounded queue scan advanced. A later explicit invocation can check the next batch; no work started.' );
+				\WP_CLI::log( __( 'The bounded queue scan advanced. A later explicit invocation can check the next batch; no work started.', 'roxyplayer-lite' ) );
 				break;
 			case 'failed':
-				\WP_CLI::warning( 'A recording requires manual recovery in RoxyPlayer > Waveforms; no failed job was automatically retried.' );
+				\WP_CLI::warning( __( 'A recording requires manual recovery in RoxyPlayer > Waveforms; no failed job was automatically retried.', 'roxyplayer-lite' ) );
 				break;
 			default:
-				\WP_CLI::log( 'No eligible pending MP3 waveform job.' );
+				\WP_CLI::log( __( 'No eligible pending MP3 waveform job.', 'roxyplayer-lite' ) );
 		}
 	}
 

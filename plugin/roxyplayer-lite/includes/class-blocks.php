@@ -50,6 +50,7 @@ final class Blocks {
 		}
 		$plugin = dirname( __DIR__ ) . '/roxyplayer-lite.php';
 
+		Messages::enqueue();
 		// Native server metadata is the source of the editor attributes and supports.
 		$config = array(
 			'blockName'  => self::SINGLE,

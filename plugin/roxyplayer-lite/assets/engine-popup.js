@@ -2,8 +2,8 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS, N, normalizeWaveformRef } from './engine-media.js?ver=0.0.29';
-import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.29';
+import { safeUrl, clamp, MAX_TRACKS, N, normalizeWaveformRef } from './engine-media.js?ver=0.0.30';
+import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.30';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -52,7 +52,7 @@ export class Sender {
 		if((!player.audio&&!player.launchOnly)||!player.track?.url||player.disposed)return;
 		const target=safeUrl(player.popupUrl);
 		if(!target||new URL(target).origin!==origin||new URL(target).searchParams.get('roxyplayer_window')!=='1') {
-			player.setMessage('Independent player address is unavailable.');return;
+			player.setMessage('popupAddress');return;
 		}
 		this.cancel(true);
 		const features='popup=yes,width=460,height='+Math.min(player.playlist?930:670,Math.max(350,screen.availHeight-80))+',resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no';
@@ -60,7 +60,7 @@ export class Sender {
 		const path=new URL(target).pathname;
 		const name=WINDOW_NAME+(path==='/'?'':':'+encodeURIComponent(path));
 		try { popup=window.open('',name,features); } catch {}
-		if(!popup) { player.setMessage('Your browser blocked the pop-out. Allow pop-ups and try again.');return; }
+		if(!popup) { player.setMessage('popupBlocked');return; }
 		try {
 			const existing=popup.location.href;
 			if(existing==='about:blank'||existing==='')popup.location.replace(target);
@@ -74,22 +74,22 @@ export class Sender {
 			}
 			popup.focus();
 		} catch {
-			player.setMessage('Could not access the RoxyPlayer window. Close it and try again.');return;
+			player.setMessage('popupAccess');return;
 		}
 		this.popup=popup;
 		const pending={id:id(),player,track:player.track,started:Date.now(),phase:'hello'};
 		this.pending=pending;
-		player.setMessage(player.launchOnly?'Opening the independent player…':'Opening track in Roxy Player…');
+		player.setMessage(player.launchOnly?'popupOpeningLauncher':'popupOpening');
 		const tick=()=>{
 			if(this.pending!==pending)return;
 			if(popup.closed||player.disposed||player.track!==pending.track) {
 				this.cancel(true);
-				if(popup.closed&&!player.disposed)player.setMessage('The independent window was closed. Open it again to listen.');
+				if(popup.closed&&!player.disposed)player.setMessage('popupClosed');
 				return;
 			}
 			if(Date.now()-pending.started>(pending.blocked?300000:15000)) {
 				this.cancel(true);
-				player.setMessage(player.launchOnly?'The independent player did not confirm playback. Open it again or press Play in the window.':'The pop-out did not confirm the transfer. Your original audio is unaffected.');
+				player.setMessage(player.launchOnly?'popupUnconfirmedLauncher':'popupUnconfirmed');
 				return;
 			}
 			if(pending.phase==='hello')send(popup,'hello',pending.id);
@@ -127,27 +127,27 @@ export class Sender {
 			} else if(m.type==='focused'&&p.phase==='focus') {
 				this.last={id:p.id,player,track:p.track};
 				this.cancel(false);
-				player.setMessage('Opened in Roxy Player. Audio is controlled in the independent window.');
+				player.setMessage('popupOpened');
 			} else if(m.type==='received'&&p.phase==='transfer') {
 				p.phase='received';
 				this.position(p,'activate');
 				if(!playbackIntent(player)&&!player.launchOnly) {
 					this.last={id:p.id,player,track:p.track};
 					this.cancel(false);
-					player.setMessage('Opened in Roxy Player. Audio is controlled in the independent window.');
+					player.setMessage('popupOpened');
 				}
 			} else if(m.type==='blocked'&&p.phase==='received'&&!p.blocked) {
 				p.blocked=true;p.started=Date.now();
 				this.position(p,'position');
-				player.setMessage(player.launchOnly?'Automatic playback was blocked. Press Play in the independent window.':'Automatic playback was blocked. Press Play in the pop-out to continue; this player stays active until then.');
+				player.setMessage(player.launchOnly?'popupAutoplayLauncher':'popupAutoplay');
 			} else if(m.type==='playing'&&p.phase==='received') {
 				this.last={id:p.id,player,track:p.track};
 				this.cancel(false);
 				this.players.forEach(item=>item.pause());
-				player.setMessage('Opened in Roxy Player. Audio is controlled in the independent window.');
+				player.setMessage('popupOpened');
 			} else if(m.type==='error') {
 				this.cancel(true);
-				player.setMessage(player.launchOnly?'Could not open this audio in the independent window. Check the source and try again.':'Could not transfer the audio. Your original player is still available.');
+				player.setMessage(player.launchOnly?'popupFailedLauncher':'popupFailed');
 			}
 		} else if(m.type==='playing'&&this.last?.id===m.id&&!this.pending) {
 			this.players.forEach(item=>item.pause());
@@ -311,7 +311,7 @@ export class Receiver {
 	blocked(player) {
 		const p=this.pending;
 		if(!p||p.player!==player)return false;
-		player.setMessage(p.state.launchOnly?'Press Play to start listening here.':'Press Play to continue here. The original player will keep playing until then.');
+		player.setMessage(p.state.launchOnly?'receiverPlay':'receiverContinue');
 		send(p.source,'blocked',p.id);
 		return true;
 	}

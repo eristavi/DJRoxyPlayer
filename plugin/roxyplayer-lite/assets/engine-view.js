@@ -2,7 +2,8 @@
  * Shared presentation from Baseline 01. Static approved markup and SVGs only.
  * Dynamic strings are escaped or set through textContent.
  */
-import { N } from './engine-media.js?ver=0.0.29';
+import { t } from './engine-messages.js?ver=0.0.30';
+import { N } from './engine-media.js?ver=0.0.30';
 export const WAVEFORM_VIEW_WIDTH = 720;
 export const cls = name => 'roxyplayer-' + name;
 export const sel = name => '.' + cls(name);
@@ -46,7 +47,7 @@ export function markup(id, playlist, popup = false) {
 		`<div class="roxyplayer-player-main">`,
 		`<div class="roxyplayer-track-header">`,
 		`<div class="roxyplayer-art" role="slider" tabindex="0"`,
-		` aria-label="Vinyl jog wheel: hold to pause, turn clockwise or counterclockwise to scratch; arrow keys seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Hold and turn the vinyl to scratch. Release to resume playback.">`,
+		` aria-label="${esc(t('jogLabel'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="${esc(t('jogTitle'))}">`,
 		`<svg class="roxyplayer-vinyl-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>`,
 		`<radialGradient id="${id}-vinylCore" cx="50%" cy="50%" r="58%"><stop offset="0%" stop-color="#484d58"/>`,
 		`<stop offset="7%" stop-color="#0e1014"/><stop offset="30%" stop-color="#181b22"/>`,
@@ -56,23 +57,23 @@ export function markup(id, playlist, popup = false) {
 		`<circle cx="50" cy="50" r="23" fill="none" stroke="#ffffff10" stroke-width="1.5"/><circle cx="50" cy="50" r="7" fill="#d9dbe0"/><circle cx="50" cy="50" r="2.2" fill="#090b0f"/>`,
 		`</svg><span class="roxyplayer-art-disc"></span>`,
 		`<span class="roxyplayer-art-cover"><span class="roxyplayer-art-label"></span></span><span class="roxyplayer-art-index"></span></div>`,
-		`<div class="roxyplayer-track-info"><div class="roxyplayer-track-kicker">${playlist?'From the collection':'Featured recording'}</div>`,
+		`<div class="roxyplayer-track-info"><div class="roxyplayer-track-kicker">${esc(t(playlist?'collectionKicker':'featuredKicker'))}</div>`,
 		`<h3 class="roxyplayer-track-title"></h3><div class="roxyplayer-track-artist"></div></div>`,
-		`<button type="button" class="roxyplayer-play-primary" data-roxyplayer-action="play" aria-label="Play" title="Play">${icon('play',22)}</button></div>`,
+		`<button type="button" class="roxyplayer-play-primary" data-roxyplayer-action="play" aria-label="${esc(t('play'))}" title="${esc(t('play'))}">${icon('play',22)}</button></div>`,
 		`<div class="roxyplayer-wave-wrap"><svg class="roxyplayer-wave-svg" viewBox="0 0 ${WAVEFORM_VIEW_WIDTH} 100" preserveAspectRatio="none" aria-hidden="true"></svg>`,
 		`<span class="roxyplayer-playhead"></span>`,
-		`<input class="roxyplayer-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Playback position"></div>`,
+		`<input class="roxyplayer-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="${esc(t('position'))}"></div>`,
 		`<div class="roxyplayer-times"><span class="roxyplayer-elapsed">0:00</span><span class="roxyplayer-duration">0:00</span></div></div>`,
 		`<div class="roxyplayer-live-message" role="status" aria-live="polite"></div>`,
 		`<div class="roxyplayer-control-bar"><div class="roxyplayer-control-group">`,
-		`${playlist?button('prev','Previous track'):button('back','Back 10 seconds','jump-btn')}${playlist?button('next','Next track'):button('forward','Forward 10 seconds','jump-btn')}`,
+		`${playlist?button('prev',t('previous')):button('back',t('back'),'jump-btn')}${playlist?button('next',t('next')):button('forward',t('forward'),'jump-btn')}`,
 		`<span class="roxyplayer-tiny-divider"></span>`,
-		`<div class="roxyplayer-volume-group">${button('volume','Mute')}`,
-		`<input class="roxyplayer-volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></div></div>`,
-		`<div class="roxyplayer-control-group"><span class="roxyplayer-status"></span>${playlist?button('shuffle','Shuffle'):''}`,
-		`${button('repeat','Repeat')}${!popup?button('popout','Open in separate window','popout-icon'):''}`,
+		`<div class="roxyplayer-volume-group">${button('volume',t('mute'))}`,
+		`<input class="roxyplayer-volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="${esc(t('volume'))}"></div></div>`,
+		`<div class="roxyplayer-control-group"><span class="roxyplayer-status"></span>${playlist?button('shuffle',t('shuffle')):''}`,
+		`${button('repeat',t('repeat'))}${!popup?button('popout',t('popout'),'popout-icon'):''}`,
 		`<span class="roxyplayer-format"></span><span class="roxyplayer-credit">${icon('logo',15)} Roxy Player</span></div></div>`,
-		`${playlist?'<div class="roxyplayer-playlist-head"><span class="roxyplayer-collection-record" aria-hidden="true" hidden><img class="roxyplayer-collection-label" alt="" decoding="async" hidden></span><span class="roxyplayer-collection-name">Playlist</span><span class="roxyplayer-collection-count"></span></div><div class="roxyplayer-track-list" aria-label="Playlist tracks"></div>':''}`,
+		`${playlist?`<div class="roxyplayer-playlist-head"><span class="roxyplayer-collection-record" aria-hidden="true" hidden><img class="roxyplayer-collection-label" alt="" decoding="async" hidden></span><span class="roxyplayer-collection-name">${esc(t('playlist'))}</span><span class="roxyplayer-collection-count"></span></div><div class="roxyplayer-track-list" aria-label="${esc(t('playlistTracks'))}"></div>`:''}`,
 		`<audio preload="metadata"></audio>`,
 	].join('');
 }
@@ -91,7 +92,7 @@ export function rowMarkup(t, i) {
 	].join('');
 }
 
-export { paintCover } from './engine-artwork.js?ver=0.0.29';
+export { paintCover } from './engine-artwork.js?ver=0.0.30';
 
 export function drawWave(wave, t, id, waveStyle) {
 	const uid = id + '-clip';
@@ -122,4 +123,4 @@ export function drawWave(wave, t, id, waveStyle) {
 	].join('');
 }
 
-export { palettes, defaults, appearanceOverrides, resolveAppearance, appearance, paintAppearance } from './engine-appearance.js?ver=0.0.29';
+export { palettes, defaults, appearanceOverrides, resolveAppearance, appearance, paintAppearance } from './engine-appearance.js?ver=0.0.30';

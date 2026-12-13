@@ -50,6 +50,7 @@ final class Engine {
 	 */
 	public static function enqueue(): void {
 		self::register();
+		Messages::enqueue();
 		wp_enqueue_style( self::STYLE );
 		wp_enqueue_script_module( self::MODULE );
 	}

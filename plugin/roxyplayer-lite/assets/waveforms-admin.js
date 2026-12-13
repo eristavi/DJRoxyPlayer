@@ -19,7 +19,11 @@
 	const status=root.querySelector('[data-roxyplayer-generation-status]');
 	const previousStatus=root.querySelector('[data-roxyplayer-saved-status]');
 	const clearStatus=()=>{if(previousStatus)previousStatus.hidden=true;if(status)status.textContent='';if(progress)progress.hidden=true;};
-	const tr=key=>config?.strings?.[key]||config?.strings?.error||'Waveform generation failed.';
+	const tr=key=>Object.prototype.hasOwnProperty.call(config?.strings||{},key)?config.strings[key]:config?.strings?.error||'Waveform generation failed.';
+	class RequestError extends Error {
+		constructor(code,message,serverRejected=false) {super(message);this.code=code;this.serverRejected=serverRejected;}
+	}
+	const failure=code=>new RequestError(code,tr(code));
 	let active=null,frame=null;
 	const sync=()=>{
 		const media=source.value==='media';
@@ -64,31 +68,34 @@
 		Array.isArray(data.peaks)&&data.peaks.length===config.generation.points&&data.peaks.every(v=>Number.isFinite(v)&&v>=0&&v<=1);
 	async function request(job,action,fields) {
 		const endpoint=new URL(config.ajaxUrl,location.href);
-		if(endpoint.origin!==location.origin)throw Error(tr('request'));
+		if(endpoint.origin!==location.origin)throw failure('request');
 		const body=new URLSearchParams({action,_ajax_nonce:job.nonce,...fields});
 		const controller=new AbortController();
 		const abort=()=>controller.abort();
-		if(job.controller.signal.aborted)throw Error(tr('cancel'));
+		if(job.controller.signal.aborted)throw failure('cancel');
 		job.controller.signal.addEventListener('abort',abort,{once:true});
 		const timer=setTimeout(abort,20000);
 		try {
 			const response=await fetch(endpoint.href,{method:'POST',body,signal:controller.signal,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'same-origin'});
-			if(!response.body)throw Error(tr('request'));
+			if(!response.body)throw failure('request');
 			const reader=response.body.getReader(),bytes=new Uint8Array(16384);
 			let used=0;
 			try {
 				while(true) {
 					const {done,value}=await reader.read();
 					if(done)break;
-					if(used+value.byteLength>bytes.length)throw Error(tr('request'));
+					if(used+value.byteLength>bytes.length)throw failure('request');
 					bytes.set(value,used);used+=value.byteLength;
 				}
-			} finally {await reader.cancel().catch(()=>{});}
+			} finally {await reader.cancel().catch(()=>{});reader.releaseLock();}
 			const data=JSON.parse(new TextDecoder().decode(bytes.subarray(0,used)));
 			if(!response.ok||data?.success!==true) {
-				const failure=Error(typeof data?.data?.message==='string'?data.data.message.slice(0,600):tr('request'));
-				failure.serverRejected=data?.success===false&&typeof data?.data?.message==='string';
-				throw failure;
+				const code=data?.data?.code;
+				if(data?.success===false&&typeof data.data?.message==='string'&&
+					typeof code==='string'&&/^roxyplayer_[a-z_]+$/.test(code)&&response.status<500) {
+					throw new RequestError(code,data.data.message.slice(0,1000),code!=='roxyplayer_waveform_uncertain');
+				}
+				throw failure('request');
 			}
 			return data.data;
 		} finally {
@@ -126,9 +133,9 @@
 		try {
 			const details=await request(job,'roxyplayer_waveform_prepare',selection);
 			if(active!==job)return;
-			if(!details||typeof details.url!=='string'||typeof details.ticket!=='string')throw Error(tr('request'));
+			if(!details||typeof details.url!=='string'||typeof details.ticket!=='string')throw failure('request');
 			const workerUrl=new URL(config.workerUrl,location.href);
-			if(workerUrl.origin!==location.origin)throw Error(tr('unsupported'));
+			if(workerUrl.origin!==location.origin)throw failure('unsupported');
 			job.worker=new Worker(workerUrl.href,{type:'module',name:'roxyplayer-waveform'});
 			job.worker.onerror=()=>{if(!job.saving)finish(job,tr('unsupported'));};
 			job.worker.onmessageerror=()=>{if(!job.saving)finish(job,tr('error'));};
@@ -157,13 +164,13 @@
 						else finish(job,tr('saveUnknown'));
 					}
 				} catch(error) {
-					if(active===job)finish(job,error?.serverRejected?error.message:tr('saveUnknown'));
+					if(active===job)finish(job,error instanceof RequestError&&error.serverRejected?error.message:tr('saveUnknown'));
 				}
 			};
 			// Only the resolved source is sent to the worker, never the admin nonce or ticket.
 			job.worker.postMessage({url:details.url,kind:details.kind,size:details.size,modified:details.modified,duration:details.duration});
 		} catch(error) {
-			if(active===job)finish(job,error?.message||tr('error'));
+			if(active===job)finish(job,error instanceof RequestError?error.message:tr('error'));
 		}
 	});
 	lock(false);

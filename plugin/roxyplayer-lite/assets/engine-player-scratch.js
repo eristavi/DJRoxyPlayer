@@ -1,13 +1,13 @@
 /** Vinyl gesture, native seek handoff and bounded scratch resource lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { DISC_PERIOD, MAX_INPUT, MAX_SCRATCH_SECONDS, clamp, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile } from './engine-media.js?ver=0.0.29';
-import { awaitWithTimeout } from './media-io.js?ver=0.0.29';
-import { cls } from './engine-view.js?ver=0.0.29';
+import { DISC_PERIOD, MAX_INPUT, MAX_SCRATCH_SECONDS, clamp, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile } from './engine-media.js?ver=0.0.30';
+import { awaitWithTimeout } from './media-io.js?ver=0.0.30';
+import { cls } from './engine-view.js?ver=0.0.30';
 
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.29').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.30').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 export function attachScratch(player, gesture) {
@@ -37,7 +37,7 @@ export function beginRollingScratch(player, gesture) {
 	const duration=player.audio.duration;
 	const unavailable=()=>{if(player.scratch===gesture) {
 		player.releaseScratchGesture(gesture);
-		player.setMessage('Scratch audio unavailable. Vinyl seeking still works.');
+		player.setMessage('scratchUnavailable');
 	}};
 	if(player.audio.readyState<1||!Number.isFinite(duration)||duration<=0) {unavailable();return;}
 	gesture.rollingMode=true;
@@ -45,7 +45,7 @@ export function beginRollingScratch(player, gesture) {
 	try {
 		const ctx=audioContext();
 		gesture.voice=new ScratchVoice(ctx);
-		player.setMessage('Preparing scratch audio...');
+		player.setMessage('scratchPreparing');
 		const ready=ctx.state==='running'?Promise.resolve():
 			awaitWithTimeout(ctx.resume(),5000,'Audio context unavailable');
 		Promise.all([ready,loadRollingProvider()]).then(([,provider])=>{
@@ -57,7 +57,7 @@ export function beginRollingScratch(player, gesture) {
 				// Keep exactly one currently usable window. Never clamp a
 				// scratch gesture into PCM from a different time interval.
 				gesture.rollingWindow=window;
-				player.setMessage(gesture.position>=window.start&&gesture.position<=window.end?'':'Preparing scratch audio...');
+				player.setMessage(gesture.position>=window.start&&gesture.position<=window.end?'':'scratchPreparing');
 			},unavailable);
 			if(!gesture.rolling)unavailable();
 		}).catch(unavailable);
@@ -99,13 +99,13 @@ export function beginScratch(player, event, pauseOthers) {
 		player.beginRollingScratch(gesture);return;
 	}
 	if(player.audio.readyState<1||!canAnalyzeDuration(player.audio.duration)||player.audio.duration>MAX_SCRATCH_SECONDS) {
-		player.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
+		player.setMessage('scratchUnavailable'); return;
 	}
 	try {
 		const ctx=audioContext();
 		gesture.voice=new ScratchVoice(ctx);
 		if(ctx.state==='running'&&player.attachScratch(gesture)) { player.setMessage(''); return; }
-		player.setMessage('Preparing scratch audio...');
+		player.setMessage('scratchPreparing');
 		// Resume in the trusted pointer event, but do not declare audible
 		// scratching ready until both the context and decoded PCM are ready.
 		// A blocked resume must leave the approved silent jog available.
@@ -124,13 +124,13 @@ export function beginScratch(player, event, pauseOthers) {
 					player.beginRollingScratch(gesture);
 				} else {
 					player.releaseScratchGesture(gesture);
-					player.setMessage('Scratch audio unavailable. Vinyl seeking still works.');
+					player.setMessage('scratchUnavailable');
 				}
 				return;
 			}
 			player.setMessage('');
-		}).catch(()=>{if(player.scratch===gesture)player.setMessage('Scratch audio unavailable. Vinyl seeking still works.');});
-	} catch { player.setMessage('Scratch audio unavailable in this browser. Vinyl seeking still works.'); }
+		}).catch(()=>{if(player.scratch===gesture)player.setMessage('scratchUnavailable');});
+	} catch { player.setMessage('scratchBrowser'); }
 }
 export function moveScratch(player, event) {
 	const g=player.scratch;
@@ -151,23 +151,23 @@ export function moveScratch(player, event) {
 	} else player.vinyl.style.transform='rotate('+g.rotation+'deg)';
 	if(g.buffer&&g.voice) {
 		try {g.voice.play(g.buffer,from,to,dt,player.audio.muted?0:player.audio.volume);}
-		catch {player.releaseScratchGesture(g);player.setMessage('Scratch audio unavailable. Vinyl seeking still works.');}
+		catch {player.releaseScratchGesture(g);player.setMessage('scratchUnavailable');}
 	} else if(g.rolling&&g.voice) {
 		const w=g.rollingWindow;
 		try {
 			const covered=w&&Math.min(from,to)>=w.start&&Math.max(from,to)<=w.end;
 			if(covered) {
 				g.voice.play(w.buffer,from-w.start,to-w.start,dt,player.audio.muted?0:player.audio.volume);
-				if(player.message?.textContent==='Preparing scratch audio...')player.setMessage('');
+				if(player.messageCode==='scratchPreparing')player.setMessage('');
 			}
 			else g.voice.stop();
 			// Refill in the direction of travel before reaching a window
 			// boundary. At most one outstanding worker request.
 			const nearEdge=w&&(to>from?(w.end-to<2&&w.end<g.rollingDuration-.25):(to-w.start<2&&w.start>.25));
 			if(!covered||nearEdge) {
-				if(g.rolling.request(to)&&!covered)player.setMessage('Preparing scratch audio...');
+				if(g.rolling.request(to)&&!covered)player.setMessage('scratchPreparing');
 			}
-		} catch {player.releaseScratchGesture(g);player.setMessage('Scratch audio unavailable. Vinyl seeking still works.');}
+		} catch {player.releaseScratchGesture(g);player.setMessage('scratchUnavailable');}
 	}
 	player.refreshTime();
 }
@@ -182,7 +182,7 @@ export function finishScratch(player, resume) {
 	const g=player.scratch;
 	if(!g)return;
 	player.scratch=null;g.events?.abort();player.releaseScratchGesture(g);player.el.classList.remove(cls('is-scratching'));
-	if(player.message?.textContent==='Preparing scratch audio...')player.setMessage('');
+	if(player.messageCode==='scratchPreparing')player.setMessage('');
 	if(player.vinyl.hasPointerCapture?.(g.pointer))try{player.vinyl.releasePointerCapture(g.pointer);}catch{}
 	if(player.track===g.track) {player.seek(g.position);if(resume&&g.resume)player.play();}
 }
