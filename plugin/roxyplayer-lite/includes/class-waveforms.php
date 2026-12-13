@@ -11,6 +11,7 @@ namespace RoxyPlayer;
 defined( 'ABSPATH' ) || exit;
 
 final class Waveforms {
+	public const LOCAL_PROVIDER_API = 1;
 	public const META = '_roxyplayer_waveform_v1';
 	public const EXTERNAL_OPTION = 'roxyplayer_external_waveforms_v1';
 	public const VERSION = Contract::WAVEFORM_VERSION;
@@ -597,12 +598,13 @@ final class Waveforms {
 		return $source;
 	}
 
-	/** Open only a locally verified uploads file for the explicit CLI worker.
+	/** Verify the local source for the separately installed WP-CLI companion.
 	 * The browser ticket, REST response and admin AJAX payload never contain a path.
-	 * @return resource|\WP_Error
+	 * @return array|\WP_Error Local path/stat identity, only for an authorized CLI caller.
 	 */
-	public static function open_local_input( int $id, string $ticket ): mixed {
+	public static function local_input_details( int $id, string $ticket ): array|\WP_Error {
 		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
+			! get_current_user_id() || ! current_user_can( 'manage_options' ) ||
 			! self::is_mp3_attachment( $id ) ) {
 			return self::error( __( 'Local generation is only available to the authorized MP3 CLI worker.', 'roxyplayer-lite' ) );
 		}
@@ -616,20 +618,7 @@ final class Waveforms {
 		if ( ! $details || ! hash_equals( $source['revision'], $details['revision'] ) ) {
 			return self::error( __( 'The local recording changed before generation.', 'roxyplayer-lite' ) );
 		}
-		$input = @fopen( $details['path'], 'rb' );
-		if ( ! is_resource( $input ) ) {
-			return self::error( __( 'The local recording could not be opened.', 'roxyplayer-lite' ) );
-		}
-		$opened = fstat( $input );
-		$valid = is_array( $opened ) && 0100000 === ( $opened['mode'] & 0170000 );
-		foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime' ) as $key ) {
-			$valid = $valid && $opened[ $key ] === $details['stat'][ $key ];
-		}
-		if ( ! $valid ) {
-			fclose( $input );
-			return self::error( __( 'The local recording changed while opening it.', 'roxyplayer-lite' ) );
-		}
-		return $input;
+		return array( 'path' => $details['path'], 'stat' => $details['stat'] );
 	}
 
 	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null, ?string $lease_token = null ): true|\WP_Error {

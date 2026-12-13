@@ -15,7 +15,7 @@ For ordinary non-security bugs, use the [issue tracker](https://github.com/erist
 - Follow native WordPress authentication, update and backup practices.
 - Keep WordPress, PHP, browser and hosting components patched.
 - Only use media and artwork you are permitted to publish. Native WordPress media URLs are not automatically private.
-- The optional local FFmpeg provider must be invoked explicitly by an unprivileged authorized site operator, with a trusted patched decoder and appropriate host isolation. It is not required for normal playback.
+- The separate optional [FFmpeg CLI companion](extras/ffmpeg-cli/README.md) must be obtained from reviewed source and explicitly loaded by an unprivileged authorized site operator, with a trusted patched decoder and appropriate host isolation. Keep its file outside the web document root and protect it from untrusted writes. The core neither includes nor automatically loads it; normal playback and browser waveforms do not require it.
 - Source-review hardening and successful demo installation do not establish security certification. See the [release checklist](docs/RELEASE-CHECKLIST.md).
 
 Stable support and disclosure arrangements must be confirmed by the maintainer before the first public release.

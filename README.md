@@ -6,7 +6,7 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 
 <img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-**Development version: 0.0.34** · GPL-2.0-or-later WordPress distribution · First stable release pending
+**Development version: 0.0.35** · GPL-2.0-or-later WordPress distribution · First stable release pending
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
@@ -47,7 +47,7 @@ Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared play
 ### Install the development plugin
 
 1. Build the installable ZIP from the tagged or pinned source commit as described below, or obtain the matching ZIP from a successful [demo deployment artifact](https://github.com/eristavi/RoxyPlayer/actions/workflows/foundation-ci.yml). GitHub Actions artifacts can expire and may require sign-in.
-2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.34.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
+2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.35.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
 3. Go to **RoxyPlayer → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
 4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **RoxyPlayer → Playlists** to create and organize reusable collections.
 5. In the block editor, search for **RoxyPlayer**. Add the Single Player, Playlist Player or Pop-out Player block, select its source, and publish the page.
@@ -60,7 +60,7 @@ The native audio element handles listening independently of optional analysis. N
 
 For existing recordings, use **RoxyPlayer → Waveforms** to generate or import peaks. The incremental MP3 provider is limited to 1 GiB, eight hours and 30 minutes per generation, and reads the compressed source in two bounded passes. These are engineering limits, not guaranteed performance or playback limits. Unsupported media, inaccessible ranges or decoders fall back to bounded analysis or progress-only seeking.
 
-The optional local provider requires a separately configured 64-bit Linux site, WP-CLI and a trusted installed FFmpeg executable. It processes one pending local MP3 when explicitly invoked. It is not installed, enabled or scheduled automatically. See [operator guidance](docs/RP-08-6-CONFORMANCE.md).
+The optional local provider is now a separate, manually loaded [WP-CLI companion](extras/ffmpeg-cli/README.md), not part of the installable WordPress plugin. It requires a separately configured 64-bit Linux site, WP-CLI and a trusted installed FFmpeg executable. It processes one pending local MP3 when explicitly invoked. Existing CLI operators must add the companion's local path with `--require` (or explicitly configure WP-CLI to require it). The plugin never downloads, loads, installs, updates or schedules the companion.
 
 ## Independent listening
 
@@ -75,6 +75,8 @@ git clone https://github.com/eristavi/RoxyPlayer.git
 cd RoxyPlayer
 # Check out the exact reviewed commit when reproducing a package.
 python3 tools/build-package.py
+# Optional standalone CLI companion (not a WordPress plugin ZIP):
+python3 tools/build-ffmpeg-companion.py
 ```
 
 The versioned ZIP and its SHA-256 checksum are written to `dist/`. The version and shared configuration are maintained in [`config/contract.json`](config/contract.json), and scoped design tokens plus the light/dark palette in [`config/design-tokens.json`](config/design-tokens.json). Player messages and their generated English fallback are maintained in [`config/messages.json`](config/messages.json). After changing any of these sources, run `python3 tools/sync-contract.py` to regenerate the committed PHP/JavaScript constants, header, module cache stamps, scoped CSS tokens, palette and initial CSS fallback before building. No generator is needed on the WordPress site. Use the version matching the checked-out source. The build and native demo installer share the exact production inventory in [`config/runtime-files.json`](config/runtime-files.json). When intentionally adding/removing a production file, update that manifest. The build packages only these production files and license notices, not the mockups, tests, development tools or Git history.

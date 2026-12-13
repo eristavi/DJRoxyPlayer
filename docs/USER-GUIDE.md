@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — User guide
 
-This guide describes development version 0.0.34. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
+This guide describes development version 0.0.35. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
 
 ## 1. Install and configure
 
@@ -49,11 +49,11 @@ Playback does not wait for waveform generation. Saved peaks are small and reused
 | Legacy audible scratching | Same optional resource admission, maximum six-minute recording and stricter decoded timing/memory checks. Otherwise silent vinyl seeking or eligible rolling scratch. |
 | Incremental MP3 generation | Secure compatible browser with WebCodecs MP3 support and consistent readable byte ranges. Up to 1 GiB, eight hours and 30 minutes per generation; approximately twice the compressed bytes in two passes. External URLs require suitable CORS and strong exposed validators. |
 | Rolling-buffer scratch | Experimental, eligible same-origin MP3 only, strong stable ETag and valid 206 responses. Up to 12 seconds of PCM per window, 16 MiB requested per gesture. Distant positions may be silent when exact indexing exceeds the budget. |
-| Optional local provider | Explicit non-root 64-bit Linux WP-CLI process, authorized WP administrator, existing trusted FFmpeg binary and suitable PHP process support. One pending local MP3 per invocation. |
+| Optional local provider | Separately obtained and manually loaded WP-CLI companion, non-root 64-bit Linux, authorized WP administrator, trusted FFmpeg binary and PHP process support. One pending local MP3 per invocation. |
 
 These are optional-processing admission limits, not maximum native listening duration or guarantees of browser/host memory or speed. The browser and media host may refuse a range, codec or playback request. Native playback remains independent.
 
-For advanced operators only: [local processing setup and safety guidance](RP-08-6-CONFORMANCE.md). The plugin does not install or activate FFmpeg, create cron jobs, or start a web-request decoder.
+For advanced operators only: [standalone FFmpeg companion setup and safety guidance](../extras/ffmpeg-cli/README.md). Since v0.0.35, use the separately distributed CLI file with `wp --require=/absolute/path/roxyplayer-ffmpeg-cli.php roxyplayer waveform process --user=admin --ffmpeg=/usr/bin/ffmpeg`. The WordPress plugin does not include or load the companion, install or activate FFmpeg, create cron jobs, or start a web-request decoder.
 
 ## 5. Listen in the pop-out
 
