@@ -19,14 +19,14 @@ final class Engine_Source {
 	 *
 	 * @var array
 	 */
-	private array $attachments             = array();
+	private array $attachments = array();
 	/**
 	 * Bounded request-local collections keyed by site and visibility context.
 	 *
 	 * @var array
 	 */
-	private static array $collections      = array();
-	private const COLLECTION_CACHE_LIMIT   = 4;
+	private static array $collections    = array();
+	private const COLLECTION_CACHE_LIMIT = 4;
 	/**
 	 * Number of tracks held in the request-local collection cache.
 	 *
@@ -38,13 +38,13 @@ final class Engine_Source {
 	 *
 	 * @var int
 	 */
-	private static int $cache_generation   = 0;
+	private static int $cache_generation = 0;
 	/**
 	 * Generation observed by this adapter's local attachment cache.
 	 *
 	 * @var int
 	 */
-	private int $attachment_generation     = -1;
+	private int $attachment_generation = -1;
 
 	/** Request-local caches must never outlive a cooperating mutation. */
 	public static function invalidate_caches(): void {

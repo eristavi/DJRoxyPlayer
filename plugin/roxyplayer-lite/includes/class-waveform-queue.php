@@ -11,13 +11,13 @@ defined( 'ABSPATH' ) || exit;
 
 /** Coordinate durable browser waveform jobs with bounded site-local leases. */
 final class Waveform_Queue {
-	public const PENDING          = '_roxyplayer_waveform_pending_v1';
-	public const FAILED           = '_roxyplayer_waveform_failed_v1';
-	private const LEASE           = 'roxyplayer_waveform_auto_lease_v1';
-	private const LEASE_SECONDS   = 180;
-	private const PENDING_BATCH   = 20;
-	private const FAILED_BATCH    = 8;
-	private const NONCE           = 'roxyplayer_waveform_queue';
+	public const PENDING        = '_roxyplayer_waveform_pending_v1';
+	public const FAILED         = '_roxyplayer_waveform_failed_v1';
+	private const LEASE         = 'roxyplayer_waveform_auto_lease_v1';
+	private const LEASE_SECONDS = 180;
+	private const PENDING_BATCH = 20;
+	private const FAILED_BATCH  = 8;
+	private const NONCE         = 'roxyplayer_waveform_queue';
 	/**
 	 * Touched attachment source epochs indexed by site and attachment.
 	 *

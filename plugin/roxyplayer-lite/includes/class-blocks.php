@@ -11,16 +11,16 @@ defined( 'ABSPATH' ) || exit;
 
 /** Register and render native player blocks and authorized editor previews. */
 final class Blocks {
-	public const EDITOR                      = 'roxyplayer-block-editor';
-	public const STYLE                       = 'roxyplayer-block-style';
-	public const SINGLE                      = 'roxyplayer/single-player';
-	public const PLAYLIST                    = 'roxyplayer/playlist-player';
-	public const POPOUT                      = 'roxyplayer/popout-player';
-	public const REST_NS                     = Contract::REST_NAMESPACE;
-	public const SINGLE_PATH                 = '/single-preview';
-	public const PLAYLIST_PATH               = '/playlist-preview';
-	public const SEARCH_PATH                 = '/playlist-search';
-	private const MAX_PREVIEW_BYTES          = 16384;
+	public const EDITOR             = 'roxyplayer-block-editor';
+	public const STYLE              = 'roxyplayer-block-style';
+	public const SINGLE             = 'roxyplayer/single-player';
+	public const PLAYLIST           = 'roxyplayer/playlist-player';
+	public const POPOUT             = 'roxyplayer/popout-player';
+	public const REST_NS            = Contract::REST_NAMESPACE;
+	public const SINGLE_PATH        = '/single-preview';
+	public const PLAYLIST_PATH      = '/playlist-preview';
+	public const SEARCH_PATH        = '/playlist-search';
+	private const MAX_PREVIEW_BYTES = 16384;
 	/**
 	 * Whether the current editor has already received its configuration.
 	 *

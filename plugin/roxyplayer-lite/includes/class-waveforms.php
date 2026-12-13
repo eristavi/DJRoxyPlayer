@@ -395,7 +395,7 @@ final class Waveforms {
 	 *
 	 * @var array
 	 */
-	private static array $external_cache    = array();
+	private static array $external_cache = array();
 
 	/**
 	 * Read bounded external waveform records with a site-scoped request-local cache.
