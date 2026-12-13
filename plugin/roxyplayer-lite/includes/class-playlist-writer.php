@@ -340,6 +340,17 @@ final class Playlist_Writer {
 			if ( ! is_array( $source ) ) {
 				return self::failure();
 			}
+			// Guard the same supported track limit used by saves and rendering.
+			// The parent lock serializes plugin writes; read at most one row
+			// beyond the existing limit instead of loading the whole playlist.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded check inside the copy transaction.
+			$overflow = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT 1 OFFSET %d', $tables['tracks'], $id, self::MAX_TRACKS ) );
+			if ( $wpdb->last_error ) {
+				return self::failure();
+			}
+			if ( null !== $overflow ) {
+				return new WP_Error( 'roxyplayer_playlist_limit', __( 'Playlist exceeds the supported size.', 'roxyplayer-lite' ) );
+			}
 			/* translators: %s: original playlist name. */
 			$source['name']       = mb_substr( sprintf( __( '%s (copy)', 'roxyplayer-lite' ), mb_substr( $source['name'], 0, 160 ) ), 0, 180 );
 			$source['created_at'] = current_time( 'mysql', true );

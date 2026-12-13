@@ -3,13 +3,13 @@
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
 import {
-	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readMP3Metadata,
+	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readLocalMetadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 	normalizeWaveformRef, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.19';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.19';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.19';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.19';
+} from './engine-media.js?ver=0.0.20';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.20';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.20';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.20';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -24,16 +24,16 @@ const knownDuration = value => typeof value === 'number' && Number.isFinite(valu
 let sequence = 0;
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.19').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.20').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.19').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.20').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.19').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.20').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -262,6 +262,8 @@ class Player {
 		this.on(this.audio,'pause',()=>{ this.playing=false; this.stopFrame(); this.refreshPlay(); });
 		this.on(this.audio,'ended',()=>this.ended());
 		this.on(this.audio,'error',()=>{
+			this.finishScratch(false);
+			this.cancelAnalysis();
 			this.playing=false; this.stopFrame(); this.refreshPlay();
 			if (this.track?.url) this.setMessage('This audio file cannot be played by your browser. Try MP3 or WAV.');
 			this.transport?.failed?.(this);
@@ -438,8 +440,15 @@ class Player {
 	}
 
 	redraw() {
-		drawWave(this.wave,this.track,this.id,this.appearance.waveStyle);
-		this.progressClip=$(sel('progress-clip'),this.wave);
+		// Theme, accent, height and corner adjustments use CSS. Rebuild the
+		// waveform SVG only when its actual geometry or signal data changes.
+		const peaks=this.track.peaks,style=this.appearance.waveStyle;
+		if(!this.progressClip||this.drawnPeaks!==peaks||this.drawnWaveStyle!==style) {
+			drawWave(this.wave,this.track,this.id,style);
+			this.progressClip=$(sel('progress-clip'),this.wave);
+			this.drawnPeaks=peaks;this.drawnWaveStyle=style;
+			this.lastProgress=null;
+		}
 		this.refreshTime();
 	}
 
@@ -458,8 +467,11 @@ class Player {
 		if(this.seekInput.value!==seekValue)this.seekInput.value=seekValue;
 		this.seekInput.disabled=!Number.isFinite(dur)||!this.track.url;
 		if(this.seekInput.getAttribute('aria-valuetext')!==description) this.seekInput.setAttribute('aria-valuetext',description);
-		this.progressClip?.setAttribute('width',String(pct*720));
-		this.playhead.style.left=(pct*100)+'%';
+		if(this.lastProgress!==pct) {
+			this.progressClip?.setAttribute('width',String(pct*720));
+			this.playhead.style.left=(pct*100)+'%';
+			this.lastProgress=pct;
+		}
 	}
 
 	refreshPlay() {
@@ -579,7 +591,7 @@ class Player {
 		const signal=this.lifetime.signal;
 		Promise.resolve().then(async()=>{
 			if(signal.aborted) return;
-			const tags=track.file?await readMP3Metadata(track.file):await readRemoteMetadata(track.src,signal);
+			const tags=track.file?await readLocalMetadata(track.file,signal):await readRemoteMetadata(track.src,signal);
 			if(!signal.aborted&&!tags.deferred) { track.metadataChecked=true; this.applyTags(track,tags); }
 		}).catch(()=>{}).finally(()=>{ track.metadataPending=false; });
 	}
@@ -811,7 +823,7 @@ class Player {
 			this.visible=true;
 			const task=hasScratch(track)?Promise.resolve():this.prepare(true);
 			Promise.all([ready,task]).then(()=>{
-				if(this.scratch!==gesture) return;
+				if(this.scratch!==gesture||!gesture.voice) return;
 				if(ctx.state!=='running'||!this.attachScratch(gesture)) {
 					this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
 				}
@@ -866,6 +878,7 @@ class Player {
 		const g=this.scratch;
 		if(!g)return;
 		this.scratch=null;this.releaseScratchGesture(g);this.el.classList.remove(cls('is-scratching'));
+		if(this.message?.textContent==='Preparing scratch audio...')this.setMessage('');
 		if(this.vinyl.hasPointerCapture?.(g.pointer))try{this.vinyl.releasePointerCapture(g.pointer);}catch{}
 		if(this.track===g.track) {this.seek(g.position);if(resume&&g.resume)this.play();}
 	}
@@ -887,9 +900,12 @@ class Player {
 		this.lifetime.abort();
 		this.observer?.disconnect();
 		this.cancelAnalysis();
+		// Detach native playback before revoking its owned object URL.
+		if(this.audio) {this.audio.removeAttribute('src');this.audio.load();}
 		this.tracks.forEach(releaseTrack);
 		this.coverCache.clear();
-		if(this.audio) {this.audio.removeAttribute('src');this.audio.load();}
+		this.coverBytes=0;
+		this.drawnPeaks=null;this.progressClip=null;
 		this.el.replaceChildren();
 		players.delete(this);
 		mounted.delete(this.root);
@@ -905,7 +921,7 @@ export async function probeLauncherMetadata(track, signal) {
 	try {
 		if (signal?.aborted || !track || track.demo) return empty;
 		const url = safeUrl(track.src);
-		const tags = track.file instanceof File ? await readMP3Metadata(track.file) :
+		const tags = track.file instanceof File ? await readLocalMetadata(track.file,signal) :
 			url ? await readRemoteMetadata(url, signal) : empty;
 		return signal?.aborted ? empty : tags;
 	} catch { return empty; }
@@ -1017,7 +1033,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.19';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.20';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

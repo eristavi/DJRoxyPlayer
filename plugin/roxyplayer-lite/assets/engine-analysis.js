@@ -4,13 +4,13 @@
  * structurally understood MP3 and PCM/IEEE-float RIFF WAV files.
  *
  * The estimates below bound admitted PCM, not browser-internal allocations.
- * Incremental decoding and persistent peaks are separate future providers.
+ * Incremental decoding and persistent peaks are separate optional providers.
  */
 import {
 	MAX_INPUT, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS,
 	analysisFile, createOptionalQueue, readMP3Metadata, wavePeaks,
 	ANALYSIS_LIMITS, pcmBytes, finiteDuration, canAnalyzeDuration, cachedPeaks, reserveLegacyDecode, retainScratch,
-} from './engine-media.js?ver=0.0.19';
+} from './engine-media.js?ver=0.0.20';
 
 const L = ANALYSIS_LIMITS;
 const schedule = createOptionalQueue(L.waitingJobs);

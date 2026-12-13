@@ -29,15 +29,8 @@ final class Waveform_Queue {
 		add_action( 'wp_ajax_roxyplayer_waveform_queue', array( self::class, 'ajax' ) );
 	}
 
-	private static function mp3( int $id ): bool {
-		$post = get_post( $id );
-		return $post && 'attachment' === $post->post_type &&
-			in_array( $post->post_mime_type, array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' ), true ) &&
-			! in_array( $post->post_status, array( 'trash', 'auto-draft' ), true );
-	}
-
 	public static function touch( int $id ): void {
-		if ( self::mp3( $id ) ) {
+		if ( Waveforms::is_mp3_attachment( $id ) ) {
 			self::$touched[ get_current_blog_id() ][ $id ] = true;
 		}
 	}
@@ -62,7 +55,7 @@ final class Waveform_Queue {
 			}
 			try {
 				foreach ( array_keys( $ids ) as $id ) {
-					if ( self::mp3( (int) $id ) ) {
+					if ( Waveforms::is_mp3_attachment( (int) $id ) ) {
 						update_post_meta( (int) $id, self::PENDING, wp_generate_uuid4() );
 						delete_post_meta( (int) $id, self::FAILED );
 					}
@@ -108,19 +101,26 @@ final class Waveform_Queue {
 		$query = new \WP_Query( array(
 			'post_type' => 'attachment',
 			'post_status' => array( 'inherit', 'publish', 'private' ),
-			'post_mime_type' => array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' ),
+			'post_mime_type' => Waveforms::MP3_MIMES,
 			'meta_key' => $key,
 			'posts_per_page' => $limit,
 			'orderby' => 'ID',
 			'order' => self::FAILED === $key ? 'DESC' : 'ASC',
-			'fields' => 'ids',
 			'no_found_rows' => true,
 			'ignore_sticky_posts' => true,
 			'update_post_meta_cache' => false,
 			'update_post_term_cache' => false,
 			'cache_results' => false,
 		) );
-		return $query->posts;
+		// Prime only the bounded candidate set. Avoid one post/meta query per
+		// queued recording while leaving this mutable query uncached.
+		if ( ! $query->posts ) {
+			return array();
+		}
+		update_post_cache( $query->posts );
+		$ids = array_map( 'intval', wp_list_pluck( $query->posts, 'ID' ) );
+		update_meta_cache( 'post', $ids );
+		return $ids;
 	}
 
 	private static function label( int $id ): string {
@@ -186,9 +186,13 @@ final class Waveform_Queue {
 	}
 
 	private static function release( string $token ): void {
-		$lease = self::owned( $token, false );
-		if ( $lease ) {
-			self::write_lease( $lease['raw'], array() );
+		// A concurrent heartbeat may win the first compare-and-swap.
+		// Retry only while the same user/token still owns this exact lease.
+		for ( $attempt = 0; $attempt < 3; ++$attempt ) {
+			$lease = self::owned( $token, false );
+			if ( ! $lease || self::write_lease( $lease['raw'], array() ) ) {
+				return;
+			}
 		}
 	}
 
@@ -210,7 +214,7 @@ final class Waveform_Queue {
 		}
 		foreach ( self::ids( self::PENDING, 20 ) as $raw_id ) {
 			$id = (int) $raw_id;
-			if ( ! Waveforms::can_edit_attachment( $id ) || ! self::mp3( $id ) ) {
+			if ( ! Waveforms::can_edit_attachment( $id ) || ! Waveforms::is_mp3_attachment( $id ) ) {
 				continue;
 			}
 			$marker = self::pending( $id );
@@ -381,7 +385,9 @@ final class Waveform_Queue {
 			wp_send_json_error( array( 'code' => 'source' ), 409 );
 		}
 		self::clear_pending( $id, $marker );
-		delete_post_meta( $id, self::FAILED );
+		if ( ! self::pending( $id ) ) {
+			delete_post_meta( $id, self::FAILED );
+		}
 		self::release( $token );
 		wp_send_json_success( array( 'state' => 'saved' ) );
 	}

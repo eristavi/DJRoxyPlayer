@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.19
+Stable tag: 0.0.20
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,12 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.20 =
+* RP-09.1: source audit and targeted cleanup. Reuse unchanged waveform SVG geometry and skip unchanged progress writes; correct cover loading callbacks when metadata changes while artwork loads.
+* Deterministically disconnect scratch grains on stop/failure, clear transient scratch preparation text on release, cancel optional work on native audio error, and detach audio before revoking owned media URLs.
+* Share bounded local/remote metadata scheduling, bound unusual ID3 text/frame processing, and reject inconsistent optional range metadata when a source validator is available.
+* Centralize MP3 generation admission for automatic/manual/CLI paths, batch-prime bounded queue candidates, retry same-owner lease release on heartbeat races, and enforce the existing track cap during playlist duplication. No new dependencies, schema, designs or public features.
 
 = 0.0.19 =
 * RP-08.7: experimental, gesture-triggered rolling scratch PCM windows for eligible same-origin MP3 recordings outside the legacy full-file scratch limits. No playback prefetch or required server capability.

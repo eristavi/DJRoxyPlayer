@@ -16,6 +16,7 @@ export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 // Read only the ID3 tag, independently of waveform analysis and file length.
 // Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.
 const MAX_ID3_BYTES=16*1024*1024, MAX_COVER_BYTES=8*1024*1024;
+const MAX_ID3_FRAMES=16384, MAX_TAG_TEXT_BYTES=16*1024;
 const syncSafe=(b,o)=>{if(o+4>b.length||((b[o]|b[o+1]|b[o+2]|b[o+3])&128))return -1;return b[o]*2097152+b[o+1]*16384+b[o+2]*128+b[o+3]};
 const bigEndian=(b,o,n)=>{let v=0;for(let i=0;i<n;i++)v=v*256+b[o+i];return v};
 const ascii=(b,o,n)=>String.fromCharCode(...b.subarray(o,o+n));
@@ -45,7 +46,7 @@ function parsePicture(b,version){
 // Extract the embedded title and cover together; never use the filename as an artwork title.
 function decodeTagText(data){
  if(data.length<2)return '';
- const enc=data[0];let bytes=data.subarray(1),codec;
+ const enc=data[0];let bytes=data.subarray(1,1+MAX_TAG_TEXT_BYTES),codec;
  if(enc===0)codec='iso-8859-1';else if(enc===3)codec='utf-8';else if(enc===2)codec='utf-16be';else if(enc===1){codec=bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-16le';if((bytes[0]===254&&bytes[1]===255)||(bytes[0]===255&&bytes[1]===254))bytes=bytes.subarray(2)}else return '';
  try{return new TextDecoder(codec).decode(bytes).split('\0').map(x=>x.replace(/[\x00-\x1f\x7f]/g,' ').trim()).find(Boolean)?.slice(0,512)||''}catch(e){return ''}
 }
@@ -58,10 +59,10 @@ export async function readMP3Metadata(file){
    if(version>=2&&version<=4&&size>0&&size<=MAX_ID3_BYTES&&size+10<=file.size&&!(version===2&&(flags&64))){
     let b=new Uint8Array(await file.slice(10,10+size).arrayBuffer());
     if(version<4&&(flags&128))b=deunsync(b);
-    let pos=0,score=-1;
+    let pos=0,score=-1,frames=0;
     if(version>2&&(flags&64)){const length=b.length>=4?(version===3?4+bigEndian(b,0,4):syncSafe(b,0)):-1;pos=length>=4&&length<=b.length?length:b.length}
     const headerSize=version===2?6:10,idSize=version===2?3:4;
-    while(pos+headerSize<=b.length){
+    while(pos+headerSize<=b.length&&frames++<MAX_ID3_FRAMES){
      const id=ascii(b,pos,idSize);if(!/^[A-Z0-9]+$/.test(id))break;
      const length=version===2?bigEndian(b,pos+3,3):version===3?bigEndian(b,pos+4,4):syncSafe(b,pos+4);
      const frameFlags=version===2?0:b[pos+9];pos+=headerSize;
@@ -108,10 +109,25 @@ export class ScratchVoice{
   const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=grain;source.connect(gain);gain.connect(ctx.destination);
   const start=Math.max(now+.004,this.next),fade=Math.min(.003,seconds*.25),end=start+n/ctx.sampleRate;
   gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(volume*.85,start+fade);gain.gain.setValueAtTime(volume*.85,end-fade);gain.gain.linearRampToValueAtTime(0,end);
-  const voice={source,gain,start};this.voices.add(voice);source.onended=()=>{this.voices.delete(voice);source.disconnect();gain.disconnect()};
-  this.next=end-fade;source.start(start);
+  const voice={source,gain};this.voices.add(voice);
+  source.onended=()=>this.release(voice);
+  try{source.start(start);this.next=end-fade;}catch(error){this.release(voice);throw error;}
  }
- stop(){const now=this.ctx.currentTime;for(const {source,gain,start} of this.voices){try{gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(0,now);source.stop(now)}catch(e){}}this.next=0}
+ release(voice){
+  this.voices.delete(voice);
+  voice.source.onended=null;
+  try{voice.source.disconnect()}catch{}
+  try{voice.gain.disconnect()}catch{}
+ }
+ stop(){
+  const now=this.ctx.currentTime;
+  for(const voice of this.voices){
+   try{voice.gain.gain.cancelScheduledValues(now);voice.gain.gain.setValueAtTime(0,now)}catch{}
+   try{voice.source.stop(now)}catch{}
+   this.release(voice);
+  }
+  this.next=0;
+ }
 }
 
 /**
@@ -212,13 +228,14 @@ async function withTimeout(signal, milliseconds, fn) {
 	else signal.addEventListener('abort', abort, { once: true });
 	const timer = setTimeout(abort, milliseconds);
 	try { return await fn(controller.signal); }
-	finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
+	finally { clearTimeout(timer); controller.abort(); signal.removeEventListener('abort', abort); }
 }
 
 async function rangeBytes(url, start, end, signal) {
 	const response = await request(url, signal, 'bytes=' + start + '-' + end);
 	const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') || '');
-	if (response.status !== 206 || !match || Number(match[1]) !== start ||
+	const encoding=response.headers.get('content-encoding');
+	if (response.status !== 206 || (encoding&&encoding.toLowerCase()!=='identity') || !match || Number(match[1]) !== start ||
 		Number(match[2]) !== Math.min(end, Number(match[3]) - 1) || !Number.isSafeInteger(Number(match[3]))) {
 		await response.body?.cancel();
 		throw new Error('Bounded byte range unavailable');
@@ -230,7 +247,10 @@ async function rangeBytes(url, start, end, signal) {
 	}
 	const data = await boundedBody(response, size);
 	if (data.size !== size) throw new Error('Incomplete audio range');
-	return { data, total: Number(match[3]), type: data.type };
+	const etag=response.headers.get('etag'),modified=response.headers.get('last-modified');
+	const validator=etag&&etag.length<=256&&/^"[^"\r\n]*"$/.test(etag)?'etag:'+etag:
+		modified&&modified.length<=128&&Number.isFinite(Date.parse(modified))?'modified:'+modified:null;
+	return { data, total: Number(match[3]), type: data.type, validator };
 }
 
 /**
@@ -268,6 +288,19 @@ export function createOptionalQueue(maxWaiting) {
 
 const metadataQueue = createOptionalQueue(16);
 
+/** Local File metadata shares the same optional queue; no concurrent
+ * unbounded tag reads when a playlist contains many local preview files. */
+export async function readLocalMetadata(file,signal) {
+	const empty={coverBlob:null,metadataTitle:'',metadataArtist:''};
+	if(!file||!signal||signal.aborted)return empty;
+	try {
+		return await metadataQueue(signal,async()=>{
+			const result=await readMP3Metadata(file);
+			return signal.aborted?empty:result;
+		})||{...empty,deferred:true};
+	} catch {return empty;}
+}
+
 /** One remote metadata reader per document, with a bounded waiting queue. */
 export async function readRemoteMetadata(url, signal) {
 	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
@@ -284,6 +317,7 @@ async function readRemoteMetadataNow(url, signal) {
 	try {
 		return await withTimeout(signal, 7000, async (active) => {
 			const first = await rangeBytes(url, 0, 9, active);
+			let changed=false;
 			const file = {
 				size: first.total,
 				name: new URL(url).pathname,
@@ -296,13 +330,17 @@ async function readRemoteMetadataNow(url, signal) {
 							if (from === 0 && to === 10) return first.data.arrayBuffer();
 							if (to <= from) return new ArrayBuffer(0);
 							const result = await rangeBytes(url, from, to - 1, active);
-							if (result.total !== first.total) throw new Error('Audio changed during metadata read');
+							if (result.total !== first.total || (first.validator&&result.validator!==first.validator)) {
+									changed=true;
+									throw new Error('Audio changed during metadata read');
+								}
 							return result.data.arrayBuffer();
 						},
 					};
 				},
 			};
-			return readMP3Metadata(file);
+			const tags=await readMP3Metadata(file);
+			return changed?empty:tags;
 		});
 	} catch { return empty; }
 }
