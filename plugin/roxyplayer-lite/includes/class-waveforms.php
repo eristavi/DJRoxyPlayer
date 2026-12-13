@@ -11,7 +11,6 @@ namespace RoxyPlayer;
 defined( 'ABSPATH' ) || exit;
 
 final class Waveforms {
-	public const LOCAL_PROVIDER_API = 1;
 	public const META = '_roxyplayer_waveform_v1';
 	public const EXTERNAL_OPTION = 'roxyplayer_external_waveforms_v1';
 	public const VERSION = Contract::WAVEFORM_VERSION;
@@ -209,7 +208,7 @@ final class Waveforms {
 	}
 
 	/** No network access or whole-file hash. Only a native local uploads file may be fingerprinted. */
-	private static function revision_details( int $id, string $src, bool $local = false ): ?array {
+	private static function revision_details( int $id, string $src ): ?array {
 		$attached = get_attached_file( $id, true );
 		$uploads = wp_get_upload_dir();
 		if ( ! is_string( $attached ) || '' === $attached || str_contains( $attached, '://' ) || empty( $uploads['basedir'] ) || '' === $src ) {
@@ -240,13 +239,11 @@ final class Waveforms {
 		if ( is_string( $epoch ) && '' !== $epoch ) {
 			$fingerprint[] = $epoch;
 		}
-		$details = array(
+		return array(
 			'revision' => hash( 'sha256', (string) wp_json_encode( $fingerprint ) ),
 			'size' => (int) $stat['size'],
 			'modified' => (int) $stat['mtime'],
 		);
-		// The path and stat are strictly local to the CLI input opener.
-		return $local ? $details + array( 'path' => $path, 'stat' => $stat ) : $details;
 	}
 
 	private static function revision( int $id, string $src ): ?string {
@@ -556,7 +553,7 @@ final class Waveforms {
 		return is_wp_error( $normalized ) ? self::error( __( 'Enter a valid direct audio URL.', 'roxyplayer-lite' ) ) : self::change_external( self::external_key( $normalized ), null );
 	}
 
-	/** Shared admission for the browser and explicit optional CLI generator.
+	/** Shared admission for manual and automatic browser generation.
 	 * This web-safe resolver never retrieves or decodes audio bytes.
 	 */
 	private static function generation_source( string $kind, int $id, string $url ): array|\WP_Error {
@@ -626,29 +623,6 @@ final class Waveforms {
 			return self::error( __( 'The recording, saved waveform or job changed during generation. No generated waveform was saved.', 'roxyplayer-lite' ) );
 		}
 		return $source;
-	}
-
-	/** Verify the local source for the separately installed WP-CLI companion.
-	 * The browser ticket, REST response and admin AJAX payload never contain a path.
-	 * @return array|\WP_Error Local path/stat identity, only for an authorized CLI caller.
-	 */
-	public static function local_input_details( int $id, string $ticket ): array|\WP_Error {
-		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
-			! get_current_user_id() || ! current_user_can( 'manage_options' ) ||
-			! self::is_mp3_attachment( $id ) ) {
-			return self::error( __( 'Local generation is only available to the authorized MP3 CLI worker.', 'roxyplayer-lite' ) );
-		}
-		clean_post_cache( $id );
-		wp_cache_delete( $id, 'post_meta' );
-		$source = self::authorized_generation_source( 'media', $id, '', $ticket );
-		if ( is_wp_error( $source ) ) {
-			return $source;
-		}
-		$details = self::revision_details( $id, $source['url'], true );
-		if ( ! $details || ! hash_equals( $source['revision'], $details['revision'] ) ) {
-			return self::error( __( 'The local recording changed before generation.', 'roxyplayer-lite' ) );
-		}
-		return array( 'path' => $details['path'], 'stat' => $details['stat'] );
 	}
 
 	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null, ?string $lease_token = null ): true|\WP_Error {

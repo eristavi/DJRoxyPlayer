@@ -1,6 +1,6 @@
 # RP-08.6 — Optional offline/local server processing (0.0.18)
 
-> Historical v0.0.18 implementation. Starting with v0.0.35, FFmpeg is distributed separately and requires an explicit local `--require` path. Follow the [current operator guide](../extras/ffmpeg-cli/README.md) for installation and invocation; the historical command below is no longer automatically registered by the core plugin.
+> Historical v0.0.18 implementation. The provider was separately distributed in v0.0.35–0.0.36. Starting with v0.0.37 it is removed from Lite and reserved for future Pro development. The [preserved v0.0.36 provider and operator notes](https://github.com/eristavi/RoxyPlayer/tree/3e9bffaab28a07a27622d15f490dc73d0ddb3546/extras/ffmpeg-cli) are historical and must not be used against v0.0.37 or later Lite. See [edition separation](RP-11-4-1-CONFORMANCE.md).
 
 Base: c0cbf3b2055fcd92e74059b91a0c252f66c93ec5. RP-08.5.1 v0.0.17 installed and activated on btcy.eu (run 49085554953). Owner authorized the next development batch with the existing design lock and direct demo policy unchanged.
 

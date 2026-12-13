@@ -1,11 +1,11 @@
 /** Deck rendering, presentation state and editor updates.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=0.0.36';
-import { clamp, safeUrl } from './engine-media.js?ver=0.0.36';
-import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=0.0.36';
-import { optional, displayMetadata } from './engine-tracks.js?ver=0.0.36';
-import { sourceKey } from './engine-popup.js?ver=0.0.36';
+import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=0.0.37';
+import { clamp, safeUrl } from './engine-media.js?ver=0.0.37';
+import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=0.0.37';
+import { optional, displayMetadata } from './engine-tracks.js?ver=0.0.37';
+import { sourceKey } from './engine-popup.js?ver=0.0.37';
 
 export function setAppearance(player, value, sync, scheme) {
 	player.appearance = appearance(value);

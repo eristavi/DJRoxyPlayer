@@ -1,6 +1,6 @@
 <?php
 /**
- * Durable MP3 upload queue; browser workers and explicit local CLI provider.
+ * Durable MP3 upload queue for browser workers.
  * @package RoxyPlayer
  */
 
@@ -379,7 +379,7 @@ final class Waveform_Queue {
 			return array( 'state' => 'ready', 'lease' => $token, 'source' => $details, 'title' => self::label( $id ), 'url' => self::manage_url( $id ) );
 		}
 		// Advance across skipped candidates, then wrap at the end of the ring.
-		// This cursor survives admin tabs and individual CLI invocations.
+		// This cursor survives admin tabs and later browser sessions.
 		$next = $cursors;
 		$next['cursor'] = count( $pending_ids ) === self::PENDING_BATCH ? (int) end( $pending_ids ) : 0;
 		$failed_ids = self::ids( self::FAILED, self::FAILED_BATCH, $cursors['failedCursor'] );
@@ -412,52 +412,6 @@ final class Waveform_Queue {
 			return array( 'state' => 'busy' );
 		}
 		return $recovery ?? array( 'state' => $next['cursor'] ? 'scanning' : 'idle' );
-	}
-
-	/** The explicitly invoked CLI provider shares the browser's site lease,
-	 * source ticket, pending marker and insert-only save. No web execution path.
-	 * Failed local decoding leaves the job pending for browser/manual recovery.
-	 */
-	public static function process_local( callable $generate ): array {
-		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
-			! get_current_user_id() || ! current_user_can( 'manage_options' ) || ! Schema::available() ) {
-			throw new \RuntimeException( 'An authorized WordPress CLI administrator is required.' );
-		}
-		$job = self::claim();
-		if ( 'ready' !== $job['state'] ) {
-			return $job;
-		}
-		$token = $job['lease'];
-		$id = $job['source']['id'];
-		try {
-			$lease = self::owned( $token );
-			if ( ! $lease ) {
-				throw new \RuntimeException( 'The waveform job is no longer owned.' );
-			}
-			$marker = $lease['value']['marker'];
-			$renew = static function () use ( $token, $id, $marker ): void {
-				$lease = self::owned( $token );
-				clean_post_cache( $id );
-				if ( ! $lease || ! Waveforms::can_edit_attachment( $id ) ||
-					! self::is_pending( $id, $marker ) ) {
-					throw new \RuntimeException( 'The waveform job, source or permission changed.' );
-				}
-				if ( ! self::renew_lease( $lease ) ) {
-					throw new \RuntimeException( 'The waveform lease changed.' );
-				}
-			};
-			$renew();
-			$json = $generate( $job['source'], $renew );
-			$renew();
-			$result = Waveforms::save_generated( 'media', $id, '', $job['source']['ticket'], $json, $marker, $token );
-			if ( is_wp_error( $result ) ) {
-				throw new \RuntimeException( 'The waveform save could not be confirmed; check the recording, source revision and existing waveform in WordPress.' );
-			}
-			// The guarded save has completed the exact pending marker.
-			return array( 'state' => 'saved', 'id' => $id );
-		} finally {
-			self::release( $token );
-		}
 	}
 
 	public static function ajax(): void {

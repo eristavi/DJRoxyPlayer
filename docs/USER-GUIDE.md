@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — User guide
 
-This guide describes development version 0.0.36. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
+This guide describes development version 0.0.37. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
 
 ## 1. Install and configure
 
@@ -34,7 +34,7 @@ Publish and check the frontend. Embeds adapt to their actual container width, no
 
 Playback does not wait for waveform generation. Saved peaks are small and reused by all players referencing the same eligible source.
 
-**New local MP3 uploads:** normal WordPress upload/metadata handling finishes first. An eligible MP3 is queued, and a compatible secure administrator browser on a supported admin screen can begin generation and show progress. Only one automatic job owns the site lease at a time. Pause/resume, closing the page or switching browsers may restart work from the beginning. No server job runs when all suitable browsers are closed, unless the site operator separately invokes the optional local provider.
+**New local MP3 uploads:** normal WordPress upload/metadata handling finishes first. An eligible MP3 is queued, and a compatible secure administrator browser on a supported admin screen can begin generation and show progress. Only one automatic job owns the site lease at a time. Pause/resume, closing the page or switching browsers may restart work from the beginning. No server job runs when all suitable browsers are closed; pending work waits for a suitable administrator session.
 
 **Existing recordings:** open RoxyPlayer → Waveforms, choose the attachment or direct URL, and use Generate and save waveform or manual JSON import as applicable. Existing local media is not scanned in bulk. Automatic upload generation applies to eligible local MP3s, not arbitrary URLs or codecs.
 
@@ -49,11 +49,10 @@ Playback does not wait for waveform generation. Saved peaks are small and reused
 | Legacy audible scratching | Same optional resource admission, maximum six-minute recording and stricter decoded timing/memory checks. Otherwise silent vinyl seeking or eligible rolling scratch. |
 | Incremental MP3 generation | Secure compatible browser with WebCodecs MP3 support and consistent readable byte ranges. Up to 1 GiB, eight hours and 30 minutes per generation; approximately twice the compressed bytes in two passes. External URLs require suitable CORS and strong exposed validators. |
 | Rolling-buffer scratch | Experimental, eligible same-origin MP3 only, strong stable ETag and valid 206 responses. Up to 12 seconds of PCM per window, 16 MiB requested per gesture. Distant positions may be silent when exact indexing exceeds the budget. |
-| Optional local provider | Separately obtained and manually loaded WP-CLI companion, non-root 64-bit Linux, authorized WP administrator, trusted FFmpeg binary and PHP process support. One pending local MP3 per invocation. |
 
 These are optional-processing admission limits, not maximum native listening duration or guarantees of browser/host memory or speed. The browser and media host may refuse a range, codec or playback request. Native playback remains independent.
 
-For advanced operators only: [standalone FFmpeg companion setup and safety guidance](../extras/ffmpeg-cli/README.md). Since v0.0.36, use the separately distributed CLI file with `wp --require=/absolute/path/roxyplayer-ffmpeg-cli.php roxyplayer waveform process --user=admin --ffmpeg=/usr/bin/ffmpeg`. The WordPress plugin does not include or load the companion, install or activate FFmpeg, create cron jobs, or start a web-request decoder.
+From v0.0.37, Lite no longer supports the previous optional FFmpeg command-line provider. If you configured an earlier companion, stop any external invocations and remove its explicit WP-CLI require configuration before updating. This plugin does not manage or uninstall server executables or external configuration. Saved peaks, playlists and pending jobs are retained. The provider source is preserved for future Pro development, which is not yet a released product.
 
 ## 5. Listen in the pop-out
 

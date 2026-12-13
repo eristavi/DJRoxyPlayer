@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.36 development build (RP-11.4); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.37 development build (RP-11.4.1); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
@@ -33,7 +33,7 @@ The three runtime matrices total **43 open manual scenarios**. Their existing ID
 - [ ] Complete all manual runtime cases in the three linked matrices on the same candidate or explicitly document intervening changes and regression scope.
 - [ ] Record real compatibility with supported WordPress/PHP/database combinations, ordinary shared/managed hosting and relevant browsers. No invented Tested up to field or WCAG claim.
 - [ ] Confirm data-preservation and uninstall behavior only on authorized disposable copies; record fresh install/upgrade and failure recovery.
-- [ ] Check actual CPU, memory, bandwidth, decoder behavior and optional fallback, including browser-only operation without FFmpeg.
+- [ ] Check actual CPU, memory, bandwidth, decoder behavior and optional fallback, including browser-only operation and resumption of pending work.
 - [ ] Verify licenses/provenance of code, artwork and any reused material, author attribution, contributor permissions and public support/security reporting arrangements.
 - [ ] Verify package contains only production files and both license texts, correct version metadata, readable source and no credentials, test media or tools. Rebuild the same commit using a consistent Python/zlib toolchain and compare SHA-256.
 - [ ] Capture actual current-plugin screenshots (desktop, mobile, editor, playlists, Settings, Waveforms) if used publicly. Label historical prototypes accurately; do not imply they are runtime screenshots.
@@ -54,8 +54,9 @@ The repository is the source of truth. Development ZIPs may be available through
 ## Plugin Check follow-up (RP-11)
 
 - [x] RP-11.1 source corrections for SQL preparation and escaping; see [conformance report](RP-11-1-CONFORMANCE.md).
-- [ ] Rerun the same Plugin Check categories on the installed candidate and verify the five targeted findings; review any new diagnostics.
-- [ ] Complete remaining input, optional provider, database/cache, naming/i18n and readme remediation in separately authorized batches. Do not equate static scan results with functional/security acceptance or WordPress.org approval.
+- [x] Owner-provided v0.0.33–v0.0.36 scans confirm the SQL, input/nonce, optional-provider and database/cache findings addressed in RP-11.1–RP-11.4 are absent.
+- [ ] Rerun Plugin Check on v0.0.37 after the edition separation; verify no regression from the v0.0.36 baseline of 3 errors and 13 warnings.
+- [ ] Complete naming/i18n and readme remediation in separately authorized batches. Do not equate static scan results with functional/security acceptance or WordPress.org approval.
 
 The owner-provided v0.0.32 Plugin Check report (13 December 2026, 14:50:08 UTC) contains 9 errors and 79 warnings. Four targeted SQL findings cleared; one dynamic placeholder count warning remained and two direct-query/caching warnings were added by the literal direction branches. RP-11.1.1 adds a runtime count invariant and one specific static-analysis annotation. Verify it in the next owner-run scan; see [follow-up report](RP-11-1-1-CONFORMANCE.md). No runtime cases are marked passed by this scan.
 
@@ -64,3 +65,5 @@ Owner-provided v0.0.33 scans on 13 December 2026 (14:53:54 and 14:54:28) confirm
 Owner-provided v0.0.34 Plugin Check scans (13 December 2026 15:08:39 and 15:08:43) confirm 9 errors and 49 warnings, all 29 RP-11.2 findings absent. RP-11.3 moves the native FFmpeg process/descriptor operations into a genuinely separate optional WP-CLI companion, with a guarded local provider API in core. See [RP-11.3 conformance](RP-11-3-CONFORMANCE.md). Verify both package inventories, browser-only operation, and separately loaded CLI processing manually; no CLI companion has been installed on the demo. Fresh scan and WordPress.org manual review remain pending.
 
 Owner-provided v0.0.35 Plugin Check report (13 December 2026 15:15:39) confirms 3 errors and 49 warnings, all six RP-11.3 findings absent from the main distribution. RP-11.4 addresses 36 database/cache findings with per-call justification and actual bounded native/request-local cache improvements. See [RP-11.4 conformance](RP-11-4-CONFORMANCE.md). Fresh manual scan, persistent-cache and concurrency verification remain pending.
+
+Owner-provided v0.0.36 Plugin Check scans (13 December 2026 15:29:32 and 15:29:35) confirm 3 errors and 13 warnings, with all 36 database/cache findings absent. RP-11.4.1 removes the earlier optional CLI integration from Lite by owner decision, preserving the implementation on the Pro foundation branch. The current Lite candidate has no local provider package or local provider API. Pro-specific runtime acceptance belongs to future Pro development; no such release or installation is authorized. Fresh Lite Plugin Check and manual browser, queue, upgrade and stored-data regression verification remain pending. See [RP-11.4.1](RP-11-4-1-CONFORMANCE.md).
