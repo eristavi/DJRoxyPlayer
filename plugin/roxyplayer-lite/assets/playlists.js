@@ -206,7 +206,11 @@
 			return __('Online audio', 'roxyplayer-lite');
 		}
 	};
-	const title = (track) => track.title_override ?? (track.auto_title || track.media?.title || track.media?.filename || (track.source_type === 'media' ? __('Missing audio', 'roxyplayer-lite') : filename(track.external_url)));
+	const songTitle = value => typeof value === 'string' ? value.trim().slice(0, config.metadataMaxLength) : '';
+	// Native attachment metadata wins over a saved snapshot. A filename is
+	// only a display fallback; never turn it into a persisted title override.
+	const automaticTitle = track => songTitle(track.source_type === 'media' && track.media ? track.media.title : track.auto_title);
+	const title = track => track.title_override ?? (automaticTitle(track) || track.media?.filename || (track.source_type === 'media' ? __('Missing audio', 'roxyplayer-lite') : filename(track.external_url)));
 	const artist = (track) => track.artist_override ?? (track.auto_artist || track.media?.artist || '');
 	const updateSummary = () => {
 		const known = tracks.reduce((sum, track) => sum + (track.duration_seconds ?? 0), 0);
@@ -248,13 +252,13 @@
 		button.setAttribute('aria-label', __('Change track artwork', 'roxyplayer-lite'));
 		const vinyl = element('span', 'roxyplayer-record');
 		const label = element('span', 'roxyplayer-record-label');
-		const automaticTitle = track.title_override || track.auto_title || track.media?.title || '';
+		const labelTitle = track.title_override || automaticTitle(track);
 		const art = track.art || track.media?.cover || track.embeddedCover || '';
-		label.textContent = automaticTitle ? (automaticTitle + (artist(track) ? ' · ' + artist(track) : '')).slice(0, 52) : 'ROXY';
+		label.textContent = labelTitle ? (labelTitle + (artist(track) ? ' · ' + artist(track) : '')).slice(0, 52) : 'ROXY';
 		if (art) {
 			const picture = image(art);
 			label.replaceChildren(picture);
-			picture.addEventListener('error', () => { label.textContent = automaticTitle.slice(0, 30) || 'ROXY'; }, { once: true });
+			picture.addEventListener('error', () => { label.textContent = labelTitle.slice(0, 30) || 'ROXY'; }, { once: true });
 		}
 		vinyl.append(label);
 		button.append(vinyl, icon('edit'));
@@ -396,6 +400,9 @@
 			const attachmentId = Number(attachment?.id);
 			if (!Number.isSafeInteger(attachmentId) || attachmentId < 1 || known.has(attachmentId) || attachment.type !== 'audio') continue;
 			const meta = attachment.meta || {};
+			// The native attachment's top-level title is a WordPress post field.
+			// Only the embedded song title belongs in automatic track metadata.
+			const embeddedTitle = songTitle(attachment.roxyplayer_song_title ?? meta.title);
 			// WordPress's native audio media response exposes length_formatted
 			// as fileLength. Do not treat false/null as a measured duration.
 			const formatted = attachment.fileLength;
@@ -406,7 +413,7 @@
 			const cover = [attachment.thumb?.src, attachment.image?.src].find((src) => src && src !== attachment.icon) || '';
 			const media = {
 				id: attachmentId,
-				title: meta.title || '',
+				title: embeddedTitle,
 				artist: meta.artist || '',
 				filename: attachment.filename || '',
 				cover,
@@ -414,7 +421,7 @@
 			};
 			tracks.push({
 				id: 0, source_type: 'media', attachment_id: media.id, external_url: null,
-				title_override: null, artist_override: null, auto_title: meta.title || null,
+				title_override: null, artist_override: null, auto_title: embeddedTitle || null,
 				auto_artist: meta.artist || null, artwork_attachment_id: 0,
 				duration_seconds: Number.isFinite(length) && length >= 0 ? length : null, art: '', media,
 			});

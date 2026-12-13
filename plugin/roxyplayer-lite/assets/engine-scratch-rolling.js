@@ -2,10 +2,10 @@
  * RP-08.7 experimental range-only scratch provider. No prefetch during
  * playback, no host dependency and no change to the legacy scratch cache.
  */
-import { safeUrl } from './media-utils.js?ver=1.0.0';
-import { MP3_SAMPLE_RATES } from './mp3-layout.js?ver=1.0.0';
+import { safeUrl } from './media-utils.js?ver=1.0.1';
+import { MP3_SAMPLE_RATES } from './mp3-layout.js?ver=1.0.1';
 
-import { ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_SECONDS, ROLLING_MAX_WINDOWS } from './contract.js?ver=1.0.0';
+import { ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_SECONDS, ROLLING_MAX_WINDOWS } from './contract.js?ver=1.0.1';
 
 const WINDOW_SECONDS=ROLLING_WINDOW_SECONDS;
 const WINDOW_TIMEOUT=20000;
@@ -24,7 +24,7 @@ export function startRollingScratch(track,duration,position,onWindow,onError) {
 		!(/\.mp3$/i.test(parsed.pathname)||/^(mp3|mpeg|audio\/mpeg)$/i.test(track.format||'')))return null;
 
 	let worker;
-	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=1.0.0',import.meta.url),{type:'module'});}
+	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=1.0.1',import.meta.url),{type:'module'});}
 	catch {return null;}
 	let live=true,busy=false,sequence=0,lastPosition=null,requestTimer,sessionTimer;
 	const release=()=>{

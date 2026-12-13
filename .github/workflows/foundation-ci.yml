@@ -279,11 +279,11 @@ jobs:
         run: python3 tools/demo-deploy.py --target verified-dist/roxyplayer-lite-0.0.39.zip
 
   public-release:
-    name: Publish explicitly authorized v1.0.0
+    name: Publish explicitly authorized v1.0.1
     if: >-
       github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'RP-13.1: publish approved RoxyPlayer Lite v1.0.0')
+      startsWith(github.event.head_commit.message, 'RP-13.2: publish approved RoxyPlayer Lite v1.0.1')
     needs: promotion
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -305,9 +305,9 @@ jobs:
           test "$GITHUB_REPOSITORY" = "eristavi/RoxyPlayer"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
-          test "$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')" = 1.0.0
-          tag=v1.0.0
-          zip=roxyplayer-lite-1.0.0.zip
+          test "$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')" = 1.0.1
+          tag=v1.0.1
+          zip=roxyplayer-lite-1.0.1.zip
           test -f "release-dist/$zip"
           test -f "release-dist/$zip.sha256"
           (cd release-dist && sha256sum -c "$zip.sha256")
@@ -322,7 +322,7 @@ jobs:
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft >/dev/null 2>&1; then
             gh release create "$tag" "release-dist/$zip" "release-dist/$zip.sha256" \
               --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-              --title "RoxyPlayer Lite v1.0.0" --notes-file docs/RELEASE-1.0.0.md
+              --title "RoxyPlayer Lite v1.0.1" --notes-file docs/RELEASE-1.0.1.md
           fi
           mkdir -p release-check
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release-check --pattern "$zip" --pattern "$zip.sha256"

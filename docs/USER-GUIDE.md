@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — User guide
 
-This guide describes RoxyPlayer Lite 1.0.0, the first public GitHub release. See the [release checklist](RELEASE-CHECKLIST.md) for automated evidence and outstanding manual verification.
+This guide describes RoxyPlayer Lite 1.0.1. See the [release checklist](RELEASE-CHECKLIST.md) for automated evidence and outstanding manual verification.
 
 ## 1. Install and configure
 
@@ -97,3 +97,7 @@ A generation ticket can become invalid if the source, saved waveform or pending 
 ### Language and error messages
 
 RoxyPlayer follows the current WordPress page or administration locale. Translated interface strings require the corresponding installed WordPress language pack; if a translation is missing, the English interface remains available. Recording titles, artist information, playlist names and user-entered launcher captions are not machine-translated. Optional waveform and scratch failures do not disable native playback. If a playlist or waveform save result cannot be confirmed, check the stored state before retrying. Browser autoplay or connection failures now have distinct user-facing guidance. Translation packages and multilingual/RTL visual acceptance remain separate work.
+
+### Default playlist titles
+
+From version 1.0.1, the playlist manager uses the embedded song title already extracted into native WordPress attachment metadata. The filename is shown when that title is missing or blank; the Media Library's editable post title is not treated as an embedded tag. Manual playlist title overrides remain authoritative. Existing automatic entries use the current native title on reopening. No MP3 is rewritten or downloaded by the server to resolve the title. The frontend keeps its existing extension-free filename display and optional bounded metadata reading. 

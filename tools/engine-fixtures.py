@@ -34,3 +34,13 @@ with wave.open(str(out / "ci-engine-long.wav"), "wb") as w:
 tagged = base64.b64decode((Path(__file__).resolve().parents[1] / 'tests/fixtures/tagged-tone.mp3.b64').read_text())
 assert hashlib.sha256(tagged).hexdigest() == '1460107c9dc34fb7b294eb6e6d5fc55681f9a08eee11b1d6767307696aba9590'
 (out / 'ci-engine.mp3').write_bytes(tagged)
+
+# Same synthetic MPEG audio, with both ID3 tags removed for title fallback.
+assert tagged[:3] == b"ID3" and all(byte < 128 for byte in tagged[6:10])
+size = sum(byte << shift for byte, shift in zip(tagged[6:10], (21, 14, 7, 0)))
+start = 10 + size + (10 if tagged[3] == 4 and tagged[5] & 16 else 0)
+untagged = tagged[start:]
+if len(untagged) >= 128 and untagged[-128:-125] == b"TAG":
+    untagged = untagged[:-128]
+assert len(untagged) > 128 and untagged[0] == 255 and untagged[1] & 224 == 224
+(out / "ci-untagged.mp3").write_bytes(untagged)

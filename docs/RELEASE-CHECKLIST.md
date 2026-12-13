@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v1.0.0 — first public GitHub release, explicitly authorized on 13 December 2026 after full development-candidate CI acceptance. Publication requires all nine exact-candidate jobs and merged-tree package verification.
+**Candidate:** v1.0.1 — native playlist title correction, explicitly authorized for public GitHub release on 13 December 2026. Publication requires all nine exact-candidate jobs and merged-tree package verification.
 
 ## Evidence and remaining work
 
@@ -15,7 +15,7 @@ RP-01 through RP-09 have source implementations. The owner has authorized the ad
 | WordPress/security/database/hosting | [RP-09.4](RP-09-4-CONFORMANCE.md) | 14 manual cases pending |
 | Public documentation and package | [RP-09.5](RP-09-5-CONFORMANCE.md), [user guide](USER-GUIDE.md), [readme.txt](../plugin/roxyplayer-lite/readme.txt) | Drafted in source; inspect actual resulting artifact |
 | Licensing | [GPL text](../plugin/roxyplayer-lite/LICENSE.txt), [MIT notice](../plugin/roxyplayer-lite/LICENSE-MIT.txt), [scope](../plugin/roxyplayer-lite/LICENSE-NOTICES.txt) | Declared licenses retained; maintainer provenance confirmation pending |
-| Stable publication | Owner authorization, 13 December 2026 | GitHub release authorized; v1.0.0 CI and exact-package promotion required |
+| Stable publication | Owner authorization, 13 December 2026 | v1.0.1 GitHub release authorized; exact-candidate CI and package promotion required |
 
 The three runtime matrices total **43 open manual scenarios**. Their existing IDs and acceptance descriptions remain authoritative. Do not mark scenarios passed without actual version-specific evidence.
 
@@ -81,3 +81,7 @@ Owner decision 13 December 2026: restore the historical CI suite on the v0.0.39 
 The owner explicitly approved merging PR #46 and creating the first public release. The corrected v0.0.39 candidate completed all nine required jobs in [run 49141527457, attempt 2](https://github.com/eristavi/RoxyPlayer/actions/runs/49141527457), including full WPCS with zero findings, four WordPress/PHP/database combinations and all three browser engines. Firefox and WebKit passed on retry after intermittent playlist-manager failures; causes were not established. Merge `bf2ea954c946255d3997d3738ba880304af89b7a` has exact accepted tree `d0a5047157888c19af3a0d8dbb5f436f9eff4b77`; [promotion 49142539539](https://github.com/eristavi/RoxyPlayer/actions/runs/49142539539) verified the package byte-for-byte. The earlier official Plugin Check 2.2.0 result (29/29 static checks, zero findings, v0.0.39 before RP-12.2) is historical evidence, not a fresh 1.0.0 scan.
 
 The 1.0.0 candidate synchronizes version metadata/cache stamps, public documentation and narrowly gated publication. All nine jobs and exact-package promotion must pass before publishing ZIP and SHA-256 checksum. No live demo or production installation and no WordPress.org submission are authorized. Do not mark the 43 open manual scenarios, independent license/provenance review, contributor identity, translated packs or unmeasured hosting environments as passed. Release on verified automated scope and explicit owner distribution decision, with these limitations retained. Existing declared GPL and MIT notices are preserved.
+
+## RP-13.2 — Native playlist default title (v1.0.1 candidate)
+
+Owner reported that imported MP3s showed filenames in the playlist editor rather than embedded song titles. WordPress's native media-picker ID3 field list omits the title key; the top-level attachment title is a post field, not necessarily an embedded tag. Supply a namespaced field from already extracted metadata only for readable audio in authorized admin responses, and prefer the current nonblank native tag in the editor and source adapter. Manual overrides remain authoritative; untagged files use the filename. No metadata extraction, database migration, file rewrite, extra audio request, or UI redesign. Verify real native selection, persistence, tagless fallback, legacy automatic snapshot precedence, explicit override and full CI. All nine initial fix-candidate jobs passed on the first attempt in [run 49154817446](https://github.com/eristavi/RoxyPlayer/actions/runs/49154817446), including native tagged/tagless MP3 selection, persistence and manual overrides in all three browser engines. The owner subsequently authorized merge and public v1.0.1 publication. Recheck the exact release tree after updating release documentation and the version-specific publication gate. Preserve the existing v1.0.0 tag and assets. No live demo or production install or WordPress.org submission authorized.

@@ -1,7 +1,7 @@
 /** Validated appearance and existing color/contrast calculations.
  * Values, property names and geometry are preserved from the approved deck.
  */
-import { APPEARANCE_DEFAULTS, THEMES, WAVE_STYLES, PLAYER_RADII, WAVE_HEIGHT_MIN, WAVE_HEIGHT_MAX, WAVE_HEIGHT_STEP } from './contract.js?ver=1.0.0';
+import { APPEARANCE_DEFAULTS, THEMES, WAVE_STYLES, PLAYER_RADII, WAVE_HEIGHT_MIN, WAVE_HEIGHT_MAX, WAVE_HEIGHT_STEP } from './contract.js?ver=1.0.1';
 
 // BEGIN GENERATED ROXYPLAYER PLAYER PALETTES
 export const palettes = {
