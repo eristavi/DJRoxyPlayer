@@ -117,6 +117,11 @@ KEY attachment_id (attachment_id)
 		return self::available() && self::transactional_tables();
 	}
 
+	/**
+	 * Confirm that both persisted plugin tables use InnoDB before allowing atomic writes.
+	 *
+	 * @return bool
+	 */
 	private static function transactional_tables(): bool {
 		global $wpdb;
 		foreach ( self::tables() as $table ) {
@@ -179,7 +184,7 @@ KEY attachment_id (attachment_id)
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual persisted indexes.
-		$rows           = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $rows ) ) {
 			return false;
 		}

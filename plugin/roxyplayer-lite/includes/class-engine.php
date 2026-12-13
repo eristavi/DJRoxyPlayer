@@ -46,6 +46,7 @@ final class Engine {
 	/**
 	 * Enqueue assets only when a caller renders the actual player.
 	 *
+	 * @param int|null $count Known playlist track count, or null for a dynamic mount.
 	 * @return void
 	 */
 	public static function enqueue( ?int $count = null ): void {
@@ -86,7 +87,13 @@ final class Engine {
 		return '<div class="roxyplayer-engine" data-roxyplayer-engine><div class="roxyplayer-player" data-roxyplayer-deck></div><script type="application/json" data-roxyplayer-config>' . $json . '</script></div>';
 	}
 
-	/** The embedded and launcher-only blocks use the same normalized source data. */
+	/**
+	 * The embedded and launcher-only blocks use the same normalized source data.
+	 *
+	 * @param array $collection Normalized source collection.
+	 * @param array $appearance Validated appearance overrides.
+	 * @return array
+	 */
 	private static function configuration( array $collection, array $appearance ): array {
 		return array(
 			'playlist'   => ! empty( $collection['playlist'] ),
@@ -102,12 +109,19 @@ final class Engine {
 		);
 	}
 
-	/** Launcher-only markup: inert source configuration and an owned mount point. */
+	/**
+	 * Launcher-only markup: inert source configuration and an owned mount point.
+	 *
+	 * @param array $collection Normalized source collection.
+	 * @param array $appearance Validated appearance overrides.
+	 * @param array $launcher   Normalized launcher presentation options.
+	 * @return string
+	 */
 	public static function render_launcher( array $collection, array $appearance, array $launcher ): string {
 		self::enqueue( count( $collection['tracks'] ?? array() ) );
 		$config             = self::configuration( $collection, $appearance );
 		$config['launcher'] = $launcher;
-		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		$json               = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( false === $json ) {
 			return '<p>' . esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p>';
 		}

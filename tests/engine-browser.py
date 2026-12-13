@@ -13,6 +13,9 @@ FIXTURES = Path(os.environ["RP_CI_FIXTURE_DIR"])
 ENGINE = BASE + "/?page_id=" + os.environ["RP_CI_ENGINE_PAGE"]
 PREFIX = ".roxyplayer-"
 ASSETS = BASE + "/wp-content/plugins/roxyplayer-lite/assets/"
+VERSION = json.loads((ROOT / "config/contract.json").read_text())["RELEASE_VERSION"]
+# Every dynamic import must resolve the already mounted module instance.
+ASSET_ARGS = {"asset": ASSETS, "version": VERSION}
 
 
 def button(scope, action):
@@ -247,8 +250,8 @@ with sync_playwright() as playwright:
     button(single,"repeat").click()
 
     # Real ID3 cover/title/artist from the generated MP3, plus parser version regressions.
-    tags=page.evaluate("""async asset=>{
-        const m=await import(asset+'engine-media.js?ver=0.0.3');
+    tags=page.evaluate("""async ({asset,version})=>{
+        const m=await import(asset+'engine-media.js?ver='+version);
         const config=JSON.parse(document.querySelectorAll('[data-roxyplayer-config]')[1].textContent);
         const file=new File([await (await fetch(config.tracks[0].src)).blob()],'fixture.mp3',{type:'audio/mpeg'});
         const meta=await m.readMP3Metadata(file);
@@ -265,7 +268,7 @@ with sync_playwright() as playwright:
         const tail=new Uint8Array(128);tail.set(enc.encode('TAG'));tail.set(enc.encode('Legacy title'),3);tail.set(enc.encode('Legacy artist'),33);
         const legacy=await m.readMP3Metadata(new File([tail],'v1.mp3',{type:'audio/mpeg'}));
         return {title:meta.metadataTitle,artist:meta.metadataArtist,cover:meta.coverBlob?.type,variants,legacy:legacy.metadataTitle,unsafe:m.safeUrl('javascript:alert(1)')};
-    }""",ASSETS)
+    }""",ASSET_ARGS)
     assert tags["title"]=="Embedded fixture title" and tags["artist"]=="Embedded fixture artist",tags
     assert tags["cover"]=="image/png" and tags["variants"]==["ID3 test"]*3 and tags["legacy"]=="Legacy title" and tags["unsafe"]=="",tags
 
@@ -280,7 +283,7 @@ with sync_playwright() as playwright:
     drag_vinyl_arc(single,0,90)
     assert audio(single).evaluate("el=>el.paused")
     wait_position(single,4.7)
-    assert page.evaluate("window.__rpciGrains.some(g=>g.state==='running'&&g.max-g.min>.001)"),("No running native scratch PCM source", page.evaluate("window.__rpciGrains"), page.evaluate("async asset=>(await import(asset+\'engine-media.js?ver=0.0.3\')).audioContext().state", ASSETS))
+    assert page.evaluate("window.__rpciGrains.some(g=>g.state==='running'&&g.max-g.min>.001)"),("No running native scratch PCM source", page.evaluate("window.__rpciGrains"), page.evaluate("async ({asset,version})=>(await import(asset+'engine-media.js?ver='+version)).audioContext().state", ASSET_ARGS))
     grain_count=page.evaluate("window.__rpciGrains.length")
     drag_vinyl_arc(single,90,0)
     wait_position(single,4)
@@ -315,7 +318,7 @@ with sync_playwright() as playwright:
     before_long=audio(playlist).evaluate("el=>el.currentTime")
     long_art=vinyl_down(playlist)
     try:
-        expect(playlist.locator(PREFIX+"live-message")).to_contain_text("silent vinyl seeking")
+        expect(playlist.locator(PREFIX+"live-message")).to_contain_text("Vinyl seeking still works.")
         for degrees in range(10,91,10):
             point=vinyl_point(long_art,degrees)
             page.mouse.move(point["x"],point["y"])
@@ -332,12 +335,12 @@ with sync_playwright() as playwright:
     button(playlist,"shuffle").click()
 
     # Appearance stays local; baseline light palette and geometry are preserved.
-    page.evaluate("""async asset=>{
-        const m=await import(asset+'engine.js?ver=0.0.3');
+    page.evaluate("""async ({asset,version})=>{
+        const m=await import(asset+'engine.js?ver='+version);
         const root=document.querySelector('[data-roxyplayer-engine]');
         const cfg=JSON.parse(root.querySelector('[data-roxyplayer-config]').textContent);
         m.mountPlayer(root,{...cfg,appearance:{theme:'light',accent:'#ff865e',waveStyle:'rounded',waveHeight:84,cornerRadius:28,showArtwork:false,showBranding:true}});
-    }""",ASSETS)
+    }""",ASSET_ARGS)
     expect(single.locator(PREFIX+"art")).not_to_be_visible()
     expect(single.locator(PREFIX+"credit")).to_be_visible()
     # The approved color transition lasts 160ms. Assert the exact final
@@ -345,18 +348,36 @@ with sync_playwright() as playwright:
     expect(single.locator(PREFIX+"player")).to_have_css("background-color","rgb(255, 255, 255)")
     expect(playlist.locator(PREFIX+"player")).to_have_css("background-color","rgb(23, 25, 29)")
     single.screenshot(path=str(OUT/f"{BROWSER}-engine-light.png"))
-    page.evaluate("""async asset=>{
-        const m=await import(asset+'engine.js?ver=0.0.3');
+    page.evaluate("""async ({asset,version})=>{
+        const m=await import(asset+'engine.js?ver='+version);
         const root=document.querySelector('[data-roxyplayer-engine]');
         m.mountPlayer(root,JSON.parse(root.querySelector('[data-roxyplayer-config]').textContent));
-    }""",ASSETS)
+    }""",ASSET_ARGS)
     page.set_viewport_size({"width":390,"height":844})
     reference.set_viewport_size({"width":390,"height":844})
     width=single.locator(PREFIX+"player").bounding_box()["width"]
     reference.locator("#single-player").evaluate("(el,w)=>{el.style.width=w+'px';}",width)
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"),"Mobile document overflows"
-    for actual, baseline, prop in [("art",".art","width"),("wave-wrap",".wave-wrap","height")]:
-        assert single.locator(PREFIX+actual).evaluate("(el,p)=>getComputedStyle(el)[p]",prop)==geometry(reference,"#single-player "+baseline,prop)
+    # RP-08.2 explicitly approved container-based compact and micro layouts.
+    # Preserve exact original mobile geometry outside the compact threshold.
+    content_width=single.locator(PREFIX+"player").evaluate("el=>el.clientWidth-parseFloat(getComputedStyle(el).paddingLeft)-parseFloat(getComputedStyle(el).paddingRight)")
+    if content_width>360:
+        for actual, baseline, prop in [("art",".art","width"),("wave-wrap",".wave-wrap","height")]:
+            assert single.locator(PREFIX+actual).evaluate("(el,p)=>getComputedStyle(el)[p]",prop)==geometry(reference,"#single-player "+baseline,prop)
+    else:
+        expect(single.locator(PREFIX+"art")).not_to_be_visible()
+        expect(single.locator(PREFIX+"wave-wrap")).to_have_css("height", "36px" if content_width<240 else "52px")
+        for control in ("play","popout","volume"):
+            expect(button(single,control)).to_be_visible()
+        expect(single.locator(PREFIX+"seek")).to_be_enabled()
+    for target_width in (300,220,150):
+        single.evaluate("(el,w)=>el.style.width=w+'px'", target_width)
+        expect(single.locator(PREFIX+"art")).not_to_be_visible()
+        for control in ("play","popout","volume"):
+            expect(button(single,control)).to_be_visible()
+        expect(single.locator(PREFIX+"seek")).to_be_enabled()
+        assert single.locator(PREFIX+"player").evaluate("el=>el.scrollWidth<=el.clientWidth+2"), "Narrow player overflows"
+    single.evaluate("el=>el.style.removeProperty('width')")
     single.screenshot(path=str(OUT/f"{BROWSER}-engine-mobile.png"))
     reference.close()
     page.set_viewport_size({"width":1440,"height":1080})
@@ -384,6 +405,11 @@ with sync_playwright() as playwright:
     deck=popup.locator("[data-roxyplayer-window]")
     expect(deck.locator(PREFIX+"track-title")).to_have_text("Approved test tone",timeout=20000)
     wait_audio(deck,"ready")
+    # Verify the actual current independent receiver and its native assets.
+    assert popup.locator('script[type="module"][src*="/assets/engine.js"]').count()==1
+    assert popup.locator("#roxyplayer-engine-css").count()==1
+    assert popup.locator('[data-roxyplayer-load],[data-roxyplayer-files],input[type="file"]').count()==0
+    assert popup.locator('script[type="module"][src*="/assets/engine.js"]').get_attribute("src").endswith("engine.js?ver="+VERSION)
     # Autoplay may be blocked. Never stop the source before real receiver play.
     popup.wait_for_function("""()=>{
         const a=document.querySelector('audio'),m=document.querySelector('.roxyplayer-live-message');
@@ -396,7 +422,7 @@ with sync_playwright() as playwright:
     expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
     assert not audio(deck).evaluate("el=>el.paused")
     assert audio(deck).evaluate("el=>el.currentTime")>=2.8
-    assert popup.evaluate("""()=>window.__rpciMessages.filter(m=>m.type==='transfer').every(m=>m.state.tracks.every(t=>!('url' in t)&&!('embeddedUrl' in t)))""")
+    assert popup.evaluate("""()=>{const transfers=window.__rpciMessages.filter(m=>m.type==='transfer');return transfers.length>0&&transfers.every(m=>m.state.tracks.length>0&&m.state.tracks.every(t=>!('url' in t)&&!('embeddedUrl' in t)&&!String(t.src||'').startsWith('blob:')));}""")
     popup.screenshot(path=str(OUT/f"{BROWSER}-engine-popout.png"))
     before=audio(deck).evaluate("el=>el.currentTime")
     button(single,"popout").click()

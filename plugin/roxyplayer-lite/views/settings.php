@@ -22,7 +22,7 @@ $roxyplayer_icons = array(
 	'info'    => '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5m0-8v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
 	'sliders' => '<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="7" r="2" fill="white" stroke="currentColor"/><circle cx="16" cy="12" r="2" fill="white" stroke="currentColor"/><circle cx="10" cy="17" r="2" fill="white" stroke="currentColor"/>',
 );
-$roxyplayer_icon = static function ( string $name ) use ( $roxyplayer_icons ): void {
+$roxyplayer_icon  = static function ( string $name ) use ( $roxyplayer_icons ): void {
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- All SVG fragments are fixed authored strings above.
 	echo '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . ( $roxyplayer_icons[ $name ] ?? '' ) . '</svg>';
 };
@@ -35,7 +35,12 @@ $roxyplayer_segments = static function ( string $roxyplayer_key, string $roxypla
 			<?php foreach ( $choices as $value => $choice ) : ?>
 				<label class="roxyplayer-studio-segment">
 					<input class="roxyplayer-studio-visually-hidden" type="radio" name="<?php echo esc_attr( $roxyplayer_field_name( $roxyplayer_key ) ); ?>" value="<?php echo esc_attr( $value ); ?>" data-roxyplayer-field="<?php echo esc_attr( $roxyplayer_key ); ?>" <?php checked( $appearance[ $roxyplayer_key ], $value ); ?>>
-					<span><?php if ( ! empty( $choice[1] ) ) { $roxyplayer_icon( $choice[1] ); } ?><?php echo esc_html( $choice[0] ); ?></span>
+					<span>
+					<?php
+					if ( ! empty( $choice[1] ) ) {
+						$roxyplayer_icon( $choice[1] ); }
+					?>
+					<?php echo esc_html( $choice[0] ); ?></span>
 				</label>
 			<?php endforeach; ?>
 		</div>
@@ -113,7 +118,11 @@ $roxyplayer_swatches = array(
 				</header>
 				<div class="roxyplayer-studio-custom-body">
 					<?php
-					$roxyplayer_theme_labels = array( 'dark' => array( __( 'Dark', 'roxyplayer-lite' ), 'moon' ), 'light' => array( __( 'Light', 'roxyplayer-lite' ), 'sun' ), 'auto' => array( __( 'Auto', 'roxyplayer-lite' ), 'monitor' ) );
+					$roxyplayer_theme_labels = array(
+						'dark'  => array( __( 'Dark', 'roxyplayer-lite' ), 'moon' ),
+						'light' => array( __( 'Light', 'roxyplayer-lite' ), 'sun' ),
+						'auto'  => array( __( 'Auto', 'roxyplayer-lite' ), 'monitor' ),
+					);
 					$roxyplayer_segments( 'theme', __( 'Theme', 'roxyplayer-lite' ), array_intersect_key( $roxyplayer_theme_labels, array_fill_keys( Contract::THEMES, true ) ) );
 					?>
 					<fieldset class="roxyplayer-studio-setting">
@@ -131,11 +140,17 @@ $roxyplayer_swatches = array(
 					<fieldset class="roxyplayer-studio-setting">
 						<legend class="roxyplayer-studio-label"><?php esc_html_e( 'Waveform style', 'roxyplayer-lite' ); ?></legend>
 						<div class="roxyplayer-studio-wave-options">
-							<?php $roxyplayer_wave_labels = array( 'bars' => __( 'Bars', 'roxyplayer-lite' ), 'rounded' => __( 'Rounded', 'roxyplayer-lite' ), 'line' => __( 'Line', 'roxyplayer-lite' ) ); foreach ( Contract::WAVE_STYLES as $roxyplayer_style ) : ?>
+							<?php
+							$roxyplayer_wave_labels = array(
+								'bars'    => __( 'Bars', 'roxyplayer-lite' ),
+								'rounded' => __( 'Rounded', 'roxyplayer-lite' ),
+								'line'    => __( 'Line', 'roxyplayer-lite' ),
+							); foreach ( Contract::WAVE_STYLES as $roxyplayer_style ) :
+								?>
 								<label class="roxyplayer-studio-wave-option">
 									<input type="radio" class="roxyplayer-studio-visually-hidden" name="<?php echo esc_attr( $roxyplayer_field_name( 'waveStyle' ) ); ?>" value="<?php echo esc_attr( $roxyplayer_style ); ?>" data-roxyplayer-field="waveStyle" <?php checked( $appearance['waveStyle'], $roxyplayer_style ); ?>>
 									<span><svg viewBox="0 0 40 22" aria-hidden="true" focusable="false">
-										<?php if ( 'line' === $roxyplayer_style ) : ?>
+																	<?php if ( 'line' === $roxyplayer_style ) : ?>
 											<path d="M0 11 4 8 8 16 12 3 16 18 20 7 24 12 28 3 32 19 36 8 40 11" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
 										<?php else : ?>
 											<path d="M3 7v8m5-12v16m5-10v4m5-12v20m5-17v14m5-11v8m5-14v20m5-12v4" stroke="currentColor" stroke-width="2.5" <?php echo 'rounded' === $roxyplayer_style ? 'stroke-linecap="round"' : ''; ?>/>
@@ -148,11 +163,20 @@ $roxyplayer_swatches = array(
 						<input class="roxyplayer-studio-range" id="roxyplayer-studio-wave-height" type="range" min="<?php echo esc_attr( (string) Contract::WAVE_HEIGHT_MIN ); ?>" max="<?php echo esc_attr( (string) Contract::WAVE_HEIGHT_MAX ); ?>" step="<?php echo esc_attr( (string) Contract::WAVE_HEIGHT_STEP ); ?>" name="<?php echo esc_attr( $roxyplayer_field_name( 'waveHeight' ) ); ?>" value="<?php echo esc_attr( $appearance['waveHeight'] ); ?>" data-roxyplayer-field="waveHeight">
 					</fieldset>
 					<?php
-					$roxyplayer_corner_labels = array( 4 => array( __( 'Sharp', 'roxyplayer-lite' ) ), 18 => array( __( 'Soft', 'roxyplayer-lite' ) ), 28 => array( __( 'Round', 'roxyplayer-lite' ) ) );
+					$roxyplayer_corner_labels = array(
+						4  => array( __( 'Sharp', 'roxyplayer-lite' ) ),
+						18 => array( __( 'Soft', 'roxyplayer-lite' ) ),
+						28 => array( __( 'Round', 'roxyplayer-lite' ) ),
+					);
 					$roxyplayer_segments( 'cornerRadius', __( 'Corner style', 'roxyplayer-lite' ), array_intersect_key( $roxyplayer_corner_labels, array_fill_keys( Contract::PLAYER_RADII, true ) ) );
 					?>
 					<div class="roxyplayer-studio-setting roxyplayer-studio-toggle-group">
-						<?php foreach ( array( 'showArtwork' => array( __( 'Cover artwork', 'roxyplayer-lite' ), __( 'Show track and playlist covers', 'roxyplayer-lite' ) ), 'showBranding' => array( __( 'Roxy Player credit', 'roxyplayer-lite' ), __( 'Optional, discreet player signature', 'roxyplayer-lite' ) ) ) as $roxyplayer_key => $roxyplayer_labels ) : ?>
+						<?php
+						foreach ( array(
+							'showArtwork'  => array( __( 'Cover artwork', 'roxyplayer-lite' ), __( 'Show track and playlist covers', 'roxyplayer-lite' ) ),
+							'showBranding' => array( __( 'Roxy Player credit', 'roxyplayer-lite' ), __( 'Optional, discreet player signature', 'roxyplayer-lite' ) ),
+						) as $roxyplayer_key => $roxyplayer_labels ) :
+							?>
 							<label class="roxyplayer-studio-switch-row">
 								<span><strong><?php echo esc_html( $roxyplayer_labels[0] ); ?></strong><small><?php echo esc_html( $roxyplayer_labels[1] ); ?></small></span>
 								<span class="roxyplayer-studio-switch-wrap">
@@ -184,8 +208,10 @@ $roxyplayer_swatches = array(
 		</div>
 	</form>
 	<footer class="roxyplayer-studio-foot"><span>RoxyPlayer Lite · <?php echo esc_html( Engine::VERSION ); ?></span><span><?php esc_html_e( 'Native audio · No external assets · No uploads', 'roxyplayer-lite' ); ?></span></footer>
-	<script type="application/json" data-roxyplayer-studio-config><?php
+	<script type="application/json" data-roxyplayer-studio-config>
+	<?php
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Safely encoded with JSON_HEX_* in the controller.
 		echo false === $config ? '{}' : $config;
-	?></script>
+	?>
+	</script>
 </div>

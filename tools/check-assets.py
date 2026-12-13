@@ -4,38 +4,101 @@ import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / "plugin" / "roxyplayer-lite" / "assets"
+# Exact owned roots introduced by the approved Studio, Gutenberg and queue batches.
+# Never permit arbitrary WordPress or document selectors.
+SCOPES = {
+    "engine.css": (".roxyplayer-engine",),
+    "playlists.css": (".roxyplayer-root",),
+    "admin.css": (".roxyplayer-admin",),
+    "settings.css": (".roxyplayer-settings",),
+    "waveform-queue.css": ("#roxyplayer-waveform-queue",),
+    "block.css": (".roxyplayer-launcher", ".wp-block-roxyplayer-single-player",
+                  ".wp-block-roxyplayer-playlist-player", ".wp-block-roxyplayer-popout-player"),
+    "block-editor.css": (".roxyplayer-block-inspector", ".roxyplayer-block-url-modal",
+                         ".roxyplayer-block-playlist-modal", ".wp-block-roxyplayer-single-player",
+                         ".wp-block-roxyplayer-playlist-player", ".wp-block-roxyplayer-popout-player"),
+}
+
+
+def split_selectors(selector):
+    depth = 0
+    quote = None
+    escaped = False
+    parts = [""]
+    for char in selector:
+        if escaped:
+            parts[-1] += char
+            escaped = False
+            continue
+        if char == "\\":
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append("")
+            continue
+        parts[-1] += char
+    if depth or quote or escaped:
+        raise ValueError("Unbalanced selector")
+    return [part.strip() for part in parts]
+
+
+def scoped(selector, roots):
+    # A leading :is()/:where() is scoped only if every alternative is owned.
+    if selector.startswith((":is(", ":where(")):
+        start = selector.index("(")
+        depth = 1
+        for index in range(start + 1, len(selector)):
+            if selector[index] == "(":
+                depth += 1
+            elif selector[index] == ")":
+                depth -= 1
+                if depth == 0:
+                    return all(scoped(part, roots) for part in split_selectors(selector[start + 1:index]))
+        return False
+    return any(re.match(re.escape(scope) + r"(?![\w-])", selector) for scope in roots)
+
+
 for path in root.glob("*.css"):
     text = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
-    # Named keyframes are global by nature; permit only the owned namespace.
     for animation in re.finditer(r"@keyframes\s+([^\s{]+)\s*\{", text):
         if not animation.group(1).startswith("roxyplayer-"):
             raise SystemExit(f"Unscoped keyframe in {path.name}")
     text = re.sub(r"@keyframes\s+roxyplayer-[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}", "", text)
-    scope = ".roxyplayer-engine" if path.name == "engine.css" else ".roxyplayer-root"
+    if path.name not in SCOPES:
+        raise SystemExit(f"Missing explicit owned scope for {path.name}")
     for match in re.finditer(r"([^{}]+)\{", text):
         selector = match.group(1).strip()
-        if selector.startswith("@media") or selector.startswith("@container roxyplayer-"):
+        if selector.startswith(("@media", "@supports", "@container roxyplayer-")):
             continue
-        if not selector.startswith(scope):
-            raise SystemExit(f"Unscoped rule in {path.name}: {selector}")
-        depth = 0
-        parts = [""]
-        for char in selector:
-            if char in "([":
-                depth += 1
-            elif char in ")]":
-                depth -= 1
-            if char == "," and depth == 0:
-                parts.append("")
-            else:
-                parts[-1] += char
-        if any(not part.strip().startswith(scope) for part in parts):
-            raise SystemExit(f"Unscoped selector list in {path.name}: {selector}")
-    if path.name == "engine.css" and re.search(r"--(?!roxyplayer-)[a-z][\w-]*", text):
-        raise SystemExit("Engine custom property is not namespaced.")
+        if not all(scoped(part, SCOPES[path.name]) for part in split_selectors(selector)):
+            raise SystemExit(f"Unscoped selector in {path.name}: {selector}")
+    # WordPress supplies its native admin accent; only read that external
+    # property, never define or override it. All other properties stay owned.
+    if re.search(r"--(?!roxyplayer-)[a-z][\w-]*\s*:", text):
+        raise SystemExit(f"Unnamespaced custom property declaration in {path.name}")
+    references = set(re.findall(r"--(?!roxyplayer-)[a-z][\w-]*", text))
+    allowed = {"--wp-admin-theme-color"} if path.name in {"playlists.css", "settings.css"} else set()
+    if references - allowed:
+        raise SystemExit(f"Unnamespaced custom property reference in {path.name}: {references - allowed}")
     print(f"Scoped CSS: {path.name}")
 for path in root.glob("*.js"):
     text = path.read_text()
-    if re.search(r"\b(?:window|document|globalThis)\.[\w.]+\s*=(?!=)|\.prototype\.[\w]+\s*=(?!=)", text):
-        raise SystemExit(f"Global modification in {path.name}")
+    # The two existing, owned admin flags coordinate mutually exclusive
+    # manual and automatic generation. Permit only these exact writes in
+    # their owning modules; all other global/prototype writes remain errors.
+    owned_flags = {
+        "waveform-queue.js": "window.roxyplayerAutoWaveformBusy",
+        "waveforms-admin.js": "window.roxyplayerManualWaveformBusy",
+    }
+    for match in re.finditer(r"\b(?:window|document|globalThis)\.[\w.]+\s*=(?!=)|\.prototype\.[\w]+\s*=(?!=)", text):
+        if match.group(0).rsplit("=", 1)[0].strip() != owned_flags.get(path.name):
+            raise SystemExit(f"Global modification in {path.name}: {match.group(0)}")
     print(f"JS namespace check: {path.name}")
