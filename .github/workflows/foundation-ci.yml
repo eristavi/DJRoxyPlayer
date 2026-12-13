@@ -42,13 +42,3 @@ jobs:
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
         run: python3 tools/demo-deploy.py --target dist/roxyplayer-lite-0.0.39.zip
-      # Explicit one-time final static verification requested for RP-11.6.
-      # Independent of the native installation result; not a CI acceptance gate.
-      - name: Record requested native Plugin Check static report
-        continue-on-error: true
-        env:
-          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
-          WP_USERNAME: ${{ secrets.WP_USERNAME }}
-          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
-          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
-        run: python3 tools/rp-11-6-plugin-check.py
