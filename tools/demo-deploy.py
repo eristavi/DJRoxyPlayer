@@ -20,9 +20,9 @@ from runtime_inventory import runtime_files
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.33"
-PREVIOUS = "0.0.32"
-# Native installation of 0.0.32 was confirmed. Retain the exact version guard.
+TARGET = "0.0.34"
+PREVIOUS = "0.0.33"
+# Native installation of 0.0.33 was confirmed. Retain the exact version guard.
 ALLOWED_PRIOR = (PREVIOUS,)
 LIMIT = 8 * 1024 * 1024
 

@@ -16,34 +16,52 @@ final class Waveform_Admin {
 		add_action( 'wp_ajax_roxyplayer_waveform_save_generated', array( self::class, 'save_generated' ) );
 	}
 
-	private static function authorize_generation(): void {
-		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) || ! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_authorization', 'message' => __( 'Waveform generation is not authorized. Refresh this page.', 'roxyplayer-lite' ) ), 403 );
-		}
+	/** Only exact HTTP method tokens are accepted; never normalize an invalid one. */
+	private static function request_method(): string {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact GET/POST allowlist below; cleaning an invalid method could make it valid.
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : '';
+		return in_array( $method, array( 'GET', 'POST' ), true ) ? $method : '';
 	}
 
 	public static function prepare_generation(): void {
-		self::authorize_generation();
-		$result = Waveforms::prepare_generation( self::posted( 'waveform_source' ), Playlist_Writer::id( self::posted( 'attachment_id' ) ) ?? 0, self::posted( 'audio_url' ) );
-		if ( is_wp_error( $result ) ) {
-			wp_send_json_error(
-				array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() ),
-				'roxyplayer_waveform_busy' === $result->get_error_code() ? 409 : 400
-			);
-		}
-		wp_send_json_success( $result );
+		self::generation_request( false );
 	}
 
 	public static function save_generated(): void {
-		self::authorize_generation();
-		$result = Waveforms::save_generated( self::posted( 'waveform_source' ), Playlist_Writer::id( self::posted( 'attachment_id' ) ) ?? 0, self::posted( 'audio_url' ), self::posted( 'ticket' ), self::posted( 'waveform_json' ) );
+		self::generation_request( true );
+	}
+
+	/** Keep all request reads after the same capability and AJAX nonce gate. */
+	private static function generation_request( bool $save ): void {
+		if ( 'POST' !== self::request_method() || ! current_user_can( 'manage_options' ) || ! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
+			wp_send_json_error( array( 'code' => 'roxyplayer_authorization', 'message' => __( 'Waveform generation is not authorized. Refresh this page.', 'roxyplayer-lite' ) ), 403 );
+		}
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::generation_source requires an exact media/url value.
+		$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? wp_unslash( $_POST['waveform_source'] ) : '';
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::id below rejects malformed and overflowing IDs without coercion.
+		$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? wp_unslash( $_POST['attachment_id'] ) : '';
+		$id = Playlist_Writer::id( $raw_id ) ?? 0;
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::url validates exact URLs in generation_source; text cleanup could alter signed URLs.
+		$url = isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? wp_unslash( $_POST['audio_url'] ) : '';
+		if ( $save ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The source-bound ticket is verified exactly by authorized_generation_source, including expiry and HMAC.
+			$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? wp_unslash( $_POST['ticket'] ) : '';
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::parse_import validates size, JSON structure and every peak; do not corrupt JSON before decoding.
+			$json = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
+			$result = Waveforms::save_generated( $kind, $id, $url, $ticket, $json );
+		} else {
+			$result = Waveforms::prepare_generation( $kind, $id, $url );
+		}
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error(
 				array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() ),
 				'roxyplayer_waveform_busy' === $result->get_error_code() ? 409 : 400
 			);
 		}
-		wp_send_json_success( array( 'message' => __( 'Waveform generated and saved. Refresh pages using this recording to see the saved waveform.', 'roxyplayer-lite' ) ) );
+		if ( $save ) {
+			wp_send_json_success( array( 'message' => __( 'Waveform generated and saved. Refresh pages using this recording to see the saved waveform.', 'roxyplayer-lite' ) ) );
+		}
+		wp_send_json_success( $result );
 	}
 
 	public static function assets( string $hook, string $plugin_file ): void {
@@ -81,16 +99,11 @@ final class Waveform_Admin {
 		} );
 	}
 
-	private static function posted( string $key ): string {
-		return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : '';
-	}
-
-	private static function import_json(): string|\WP_Error {
-		$json = self::posted( 'waveform_json' );
+	/** Called with the exact JSON and upload metadata read after check_admin_referer. */
+	private static function import_json( string $json, mixed $file ): string|\WP_Error {
 		if ( strlen( $json ) > Waveforms::MAX_IMPORT_BYTES ) {
 			return new \WP_Error( 'roxyplayer_waveform_size', __( 'The waveform JSON exceeds 8 KiB.', 'roxyplayer-lite' ) );
 		}
-		$file = $_FILES['waveform_file'] ?? null;
 		if ( null !== $file && ( ! is_array( $file ) || ! isset( $file['error'] ) || ! is_int( $file['error'] ) ) ) {
 			return new \WP_Error( 'roxyplayer_waveform_upload', __( 'Invalid waveform file.', 'roxyplayer-lite' ) );
 		}
@@ -117,19 +130,26 @@ final class Waveform_Admin {
 		$url = '';
 		$result = null;
 		$record = null;
-		if ( 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && isset( $_GET['attachment_id'] ) && is_string( $_GET['attachment_id'] ) ) {
+		$method = self::request_method();
+		if ( 'GET' === $method && isset( $_GET['attachment_id'] ) && is_string( $_GET['attachment_id'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- Read-only attachment selection; strict ID validation and capability check follow.
 			$selected = Playlist_Writer::id( wp_unslash( $_GET['attachment_id'] ) ) ?? 0;
 			if ( Waveforms::can_edit_attachment( $selected ) ) {
 				$id = $selected;
 				$record = Waveforms::attachment_record( $id, true );
 			}
 		}
-		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		if ( 'POST' === $method ) {
 			check_admin_referer( self::NONCE );
-			$kind = self::posted( 'waveform_source' );
-			$action = self::posted( 'waveform_action' );
-			$id = Playlist_Writer::id( self::posted( 'attachment_id' ) ) ?? 0;
-			$raw_url = Playlist_Writer::url( self::posted( 'audio_url' ) );
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact media/url allowlist below.
+			$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? wp_unslash( $_POST['waveform_source'] ) : '';
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact inspect/import/remove allowlist below.
+			$action = isset( $_POST['waveform_action'] ) && is_string( $_POST['waveform_action'] ) ? wp_unslash( $_POST['waveform_action'] ) : '';
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict Playlist_Writer::id validation below; no coercion.
+			$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? wp_unslash( $_POST['attachment_id'] ) : '';
+			$id = Playlist_Writer::id( $raw_id ) ?? 0;
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::url validates protocol, host, length and forbidden characters before normalizing the URL.
+			$raw_url = Playlist_Writer::url( isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? wp_unslash( $_POST['audio_url'] ) : '' );
 			$url = is_wp_error( $raw_url ) ? '' : $raw_url;
 			if ( ! in_array( $kind, array( 'media', 'url' ), true ) ||
 				! in_array( $action, array( 'inspect', 'import', 'remove' ), true ) ||
@@ -137,7 +157,11 @@ final class Waveform_Admin {
 				( 'url' === $kind && '' === $url ) ) {
 				$result = new \WP_Error( 'roxyplayer_waveform_source', __( 'Select an editable audio attachment or enter a valid direct audio URL.', 'roxyplayer-lite' ) );
 			} elseif ( 'import' === $action ) {
-				$json = self::import_json();
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Import size and parsed JSON schema are verified without modifying the payload.
+				$json = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- import_json verifies upload error, size, actual PHP temporary upload and bounded reads; never text-sanitize the temporary path.
+				$file = $_FILES['waveform_file'] ?? null;
+				$json = self::import_json( $json, $file );
 				$data = is_wp_error( $json ) ? $json : Waveforms::parse_import( $json );
 				$result = is_wp_error( $data ) ? $data : ( 'media' === $kind ? Waveforms::save_attachment( $id, $data ) : Waveforms::save_external( $url, $data ) );
 				if ( true === $result ) {
@@ -162,7 +186,7 @@ final class Waveform_Admin {
 			<?php if ( is_wp_error( $result ) || is_string( $result ) ) : ?>
 				<div class="notice <?php echo is_wp_error( $result ) ? 'notice-error' : 'notice-success'; ?> inline"><p><?php echo esc_html( is_wp_error( $result ) ? $result->get_error_message() : $result ); ?></p></div>
 			<?php endif; ?>
-			<?php if ( $id || 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) : ?>
+			<?php if ( $id || 'POST' === $method ) : ?>
 				<p data-roxyplayer-saved-status><strong><?php esc_html_e( 'Saved waveform:', 'roxyplayer-lite' ); ?></strong>
 					<?php if ( $record ) : ?>
 						<?php echo esc_html( sprintf( __( 'Available — %1$s seconds, %2$d peaks.', 'roxyplayer-lite' ), number_format_i18n( $record['duration'], 2 ), Waveforms::POINTS ) ); ?>

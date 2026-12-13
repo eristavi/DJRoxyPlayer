@@ -55,7 +55,9 @@ final class Playlist_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'code' => 'roxyplayer_permission', 'message' => __( 'Permission denied.', 'roxyplayer-lite' ) ), 403 );
 		}
-		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact POST comparison below; do not normalize an invalid method.
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : '';
+		if ( 'POST' !== $method ) {
 			wp_send_json_error( array( 'code' => 'roxyplayer_method', 'message' => __( 'A POST request is required.', 'roxyplayer-lite' ) ), 405 );
 		}
 		if ( ! check_ajax_referer( 'roxyplayer_playlist_mutation', 'nonce', false ) ) {
@@ -221,14 +223,20 @@ final class Playlist_Admin {
 		// Read-only navigation parameters. Mutations use a separate nonce-protected handler.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
 		$mode   = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
-		$id     = Playlist_Writer::id( $_GET['id'] ?? 0 ) ?? 0;
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::id rejects malformed, negative and overflowing IDs; preserve exact digits.
+		$raw_id = isset( $_GET['id'] ) && is_string( $_GET['id'] ) ? wp_unslash( $_GET['id'] ) : '0';
+		$id     = Playlist_Writer::id( $raw_id ) ?? 0;
 		if ( 'edit' === $mode && ! $id ) {
 			wp_admin_notice( esc_html__( 'Invalid playlist ID.', 'roxyplayer-lite' ), array( 'type' => 'error' ) );
 			return;
 		}
 		$search = isset( $_GET['s'] ) && is_string( $_GET['s'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_GET['s'] ) ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
-		$page   = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $_GET['paged'] ?? 1 ) ?? 1 ) );
-		$saved  = 'edit' === $mode && $id && isset( $_GET['saved'] ) && 1 === Playlist_Writer::id( $_GET['saved'] );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict ID validation and bounded pagination below.
+		$raw_page = isset( $_GET['paged'] ) && is_string( $_GET['paged'] ) ? wp_unslash( $_GET['paged'] ) : '1';
+		$page   = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $raw_page ) ?? 1 ) );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict ID validation; only exact integer 1 enables the read-only success notice.
+		$raw_saved = isset( $_GET['saved'] ) && is_string( $_GET['saved'] ) ? wp_unslash( $_GET['saved'] ) : '0';
+		$saved  = 'edit' === $mode && $id && 1 === Playlist_Writer::id( $raw_saved );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$is_editor = in_array( $mode, array( 'create', 'edit' ), true );
