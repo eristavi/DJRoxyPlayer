@@ -1,8 +1,8 @@
 /** Native audio transport, playlist navigation and animation-frame lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { playbackErrorCode } from './engine-messages.js?ver=0.0.38';
-import { clamp } from './engine-media.js?ver=0.0.38';
+import { playbackErrorCode } from './engine-messages.js?ver=0.0.39';
+import { clamp } from './engine-media.js?ver=0.0.39';
 
 export function startFrame(player) {
 	if(player.frame) return;
