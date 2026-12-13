@@ -2,7 +2,7 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS, N, normalizeWaveformRef } from './engine-media.js?ver=0.0.20';
+import { safeUrl, clamp, MAX_TRACKS, N, normalizeWaveformRef } from './engine-media.js?ver=0.0.21';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -10,6 +10,8 @@ const origin=location.origin;
 const id=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16)).join('-');
 const validId=value=>typeof value==='string'&&/^[a-z0-9-]{8,100}$/i.test(value);
 const message=event=>event.origin===origin&&event.data?.channel===CHANNEL&&validId(event.data.id)?event.data:null;
+// Native paused/ended reflects a requested play even before its playing event.
+const playbackIntent=player=>player.audio?!player.audio.paused&&!player.audio.ended:!!player.playing;
 
 function send(target,type,token,data={}) {
 	if(!target||target.closed)return false;
@@ -97,7 +99,7 @@ export class Sender {
 	}
 	position(pending,type) {
 		const player=pending.player;
-		send(this.popup,type,pending.id,{time:player.time,playing:player.launchOnly||player.playing,at:Date.now()});
+		send(this.popup,type,pending.id,{time:player.time,playing:player.launchOnly||playbackIntent(player),at:Date.now()});
 	}
 	cancel(notify) {
 		clearInterval(this.timer);
@@ -114,7 +116,7 @@ export class Sender {
 			const player=p.player;
 			if(player.disposed||player.track!==p.track) {this.cancel(true);return;}
 			if(m.type==='ready'&&p.phase==='hello') {
-				if(m.key===player.key&&!player.playing&&!(this.last?.player===player&&this.last.track!==player.track)) {
+				if(m.key===player.key&&!playbackIntent(player)&&!(this.last?.player===player&&this.last.track!==player.track)) {
 					p.phase='focus';
 					send(this.popup,'focus',m.id,{key:player.key,appearance:player.appearance,display:{showName:player.showName,showCover:player.showCover}});
 					return;
@@ -128,7 +130,7 @@ export class Sender {
 			} else if(m.type==='received'&&p.phase==='transfer') {
 				p.phase='received';
 				this.position(p,'activate');
-				if(!player.playing&&!player.launchOnly) {
+				if(!playbackIntent(player)&&!player.launchOnly) {
 					this.last={id:p.id,player,track:p.track};
 					this.cancel(false);
 					player.setMessage('Opened in Roxy Player. Audio is controlled in the independent window.');
@@ -250,7 +252,10 @@ export class Receiver {
 				const ready=()=>{
 					if(this.pending!==pending||player.disposed||pending.received)return;
 					pending.received=true;
-					player.seek(m.state.time);
+					// A listener may already have used the receiver controls
+					// while metadata was loading. Do not overwrite that intent.
+					if(!pending.manual||pending.seekOnReady)player.seek(this.latest(pending));
+					pending.seekOnReady=false;
 					send(pending.source,'received',m.id);
 				};
 				if(player.audio.readyState>=1)ready();
@@ -284,12 +289,20 @@ export class Receiver {
 	beforePlay(player) {
 		if(this.pending?.player===player) {
 			const p=this.pending;
-			if(!p.state.launchOnly||!p.manual)player.seek(this.latest(p));
+			// First manual Play after autoplay rejection follows the most
+			// recent sender position; a prior manual seek/jog wins thereafter.
+			if(!p.manual) {
+				if(Number.isFinite(player.duration)&&player.duration>0)player.seek(this.latest(p));
+				else p.seekOnReady=true;
+			}
 			p.manual=true;
 		}
 	}
 	manual(player) {
-		if(this.pending?.player===player)this.pending.manual=true;
+		if(this.pending?.player===player) {
+			this.pending.manual=true;
+			this.pending.seekOnReady=false;
+		}
 	}
 	trackChanged(player) {
 		if(this.pending?.player===player)this.pending=null;
@@ -302,7 +315,7 @@ export class Receiver {
 		return true;
 	}
 	playing(player) {
-		if(player!==this.player||!this.active)return;
+		if(player!==this.player||!this.active||player.disposed||player.audio?.paused)return;
 		this.pending=null;
 		player.setMessage('');
 		send(this.activeSource,'playing',this.active);

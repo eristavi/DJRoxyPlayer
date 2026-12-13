@@ -6,10 +6,10 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readLocalMetadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 	normalizeWaveformRef, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.20';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.20';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.20';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.20';
+} from './engine-media.js?ver=0.0.21';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.21';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.21';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.21';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -24,16 +24,16 @@ const knownDuration = value => typeof value === 'number' && Number.isFinite(valu
 let sequence = 0;
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.20').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.21').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.20').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.21').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.20').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.21').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -125,6 +125,7 @@ class Player {
 		this.loop = !!config.loop;
 		this.shuffle = !!config.shuffle;
 		this.playing = false;
+		this.playRevision = 0;
 		this.disposed = false;
 		this.scratch = null;
 		this.coverCache = new Map();
@@ -237,9 +238,30 @@ class Player {
 		const syncDuration=()=>{
 			if(this.disposed||!this.track?.url||this.audio.readyState<1)return;
 			const duration=knownDuration(this.audio.duration),track=this.track;
+			const previous=track.duration;
 			track.duration=duration;
-			if(this.scratch?.rollingMode&&(!Number.isFinite(duration)||Math.abs(duration-this.scratch.rollingDuration)>.25)) {
-				this.releaseScratchGesture(this.scratch);
+			// A browser can refine duration after loading additional media.
+			// Invalidate older legacy peaks/PCM only for a material change.
+			if(!track.demo&&Number.isFinite(previous)&&previous>0&&!waveformDurationMatches(previous,duration)) {
+				this.cancelAnalysis();
+				forgetFile(track);
+				track.legacyUnavailable=false;
+				track.scratchUnavailable=false;
+				if(track.savedWaveformDuration===null&&track.peaks) {
+					track.peaks=null;
+					this.status.textContent='Progress only';
+					this.redraw();
+				}
+			}
+			const gesture=this.scratch;
+			if(gesture) {
+				if(Number.isFinite(duration))gesture.position=clamp(gesture.position,0,duration);
+				const scratchDuration=gesture.rollingMode?gesture.rollingDuration:gesture.buffer?.duration;
+				if(!Number.isFinite(duration)||(Number.isFinite(scratchDuration)&&Math.abs(duration-scratchDuration)>.25)) {
+					this.releaseScratchGesture(gesture);
+					forgetFile(track);
+					this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');
+				}
 			}
 			if(this.analysisTask&&!waveformDurationMatches(this.analysisDuration,duration))this.cancelAnalysis();
 			if(track.savedWaveformDuration!==null&&!waveformDurationMatches(track.savedWaveformDuration,duration)) {
@@ -257,11 +279,23 @@ class Player {
 		this.on(this.audio,'loadedmetadata',syncDuration);
 		this.on(this.audio,'durationchange',syncDuration);
 		this.on(this.audio,'timeupdate',()=>this.refreshTime());
-		this.on(this.audio,'play',()=>{ this.playing=true; this.refreshPlay(); this.startFrame(); });
-		this.on(this.audio,'playing',()=>{ this.playing=true; this.refreshPlay(); this.transport?.playing?.(this); });
-		this.on(this.audio,'pause',()=>{ this.playing=false; this.stopFrame(); this.refreshPlay(); });
+		this.on(this.audio,'play',()=>{
+			if(this.disposed||this.audio.paused)return;
+			this.playing=true; this.refreshPlay(); this.startFrame();
+		});
+		this.on(this.audio,'playing',()=>{
+			if(this.disposed||this.audio.paused||this.audio.readyState<2)return;
+			this.playing=true; this.refreshPlay(); this.startFrame(); this.transport?.playing?.(this);
+		});
+		this.on(this.audio,'pause',()=>{
+			// A queued pause event must not undo a subsequent play request.
+			if(this.disposed||!this.audio.paused)return;
+			this.playing=false; this.stopFrame(); this.refreshPlay();
+		});
 		this.on(this.audio,'ended',()=>this.ended());
 		this.on(this.audio,'error',()=>{
+			if(this.disposed||!this.audio.error)return;
+			++this.playRevision;
 			this.finishScratch(false);
 			this.cancelAnalysis();
 			this.playing=false; this.stopFrame(); this.refreshPlay();
@@ -514,30 +548,36 @@ class Player {
 		players.forEach(player=>{ if(player!==this) player.pause(); });
 		if(!handover) this.transport?.beforePlay?.(this);
 		this.visible=true;
-		const track=this.track;
+		const track=this.track,revision=++this.playRevision;
 		try {
 			const playback=this.audio.play();
 			// Start native playback first. Optional analysis may fail independently.
 			try { this.prepare(); } catch {}
 			await playback;
-			return this.track===track&&!this.disposed;
+			return this.track===track&&!this.disposed&&revision===this.playRevision&&!this.audio.paused;
 		} catch(error) {
-			if(this.disposed||this.track!==track||error.name==='AbortError') return false;
+			if(this.disposed||this.track!==track||revision!==this.playRevision||error?.name==='AbortError') return false;
 			this.playing=false; this.refreshPlay();
-			if(error.name==='NotAllowedError'&&this.transport?.blocked?.(this)) return false;
+			if(error?.name==='NotAllowedError'&&this.transport?.blocked?.(this)) return false;
 			this.setMessage('Playback could not start. Try pressing Play again or choose another audio file.');
 			return false;
 		}
 	}
 
 	pause() {
+		++this.playRevision;
 		if(this.scratch) this.finishScratch(false);
 		this.audio?.pause();
 		this.playing=false;
 		this.stopFrame();
 		this.refreshPlay();
 	}
-	toggle() { if(this.playing){this.transport?.manual?.(this);this.pause();}else this.play(); }
+	toggle() {
+		// Native play() changes paused before its promise or playing event.
+		// The next click must be able to cancel buffering/starting playback.
+		if(this.playing||(this.audio&&!this.audio.paused)){this.transport?.manual?.(this);this.pause();}
+		else this.play();
+	}
 
 	select(index) {
 		if(!Number.isInteger(index)||index<0||index>=this.tracks.length||index===this.index||!this.tracks[index].url) return;
@@ -567,7 +607,7 @@ class Player {
 	move(direction) {
 		const index = this.nextIndex(direction);
 		if (index < 0) return;
-		const was = this.playing;
+		const was = !!this.audio&&!this.audio.paused&&!this.audio.ended;
 		this.select(index);
 		if (was) this.play();
 	}
@@ -740,6 +780,13 @@ class Player {
 		if(gesture.lease)return true;
 		const lease=acquireScratch(gesture.track);
 		if(!lease)return false;
+		if(!Number.isFinite(this.audio.duration)||!Number.isFinite(lease.buffer.duration)||
+			Math.abs(lease.buffer.duration-this.audio.duration)>.25) {
+			lease.release();
+			forgetFile(gesture.track);
+			gesture.track.scratchUnavailable=true;
+			return false;
+		}
 		gesture.lease=lease;
 		gesture.buffer=lease.buffer;
 		return true;
@@ -790,7 +837,7 @@ class Player {
 		event.preventDefault();
 		this.transport?.manual?.(this);
 		this.transport?.beforeScratch?.(this);
-		const resume=this.playing,position=this.time,track=this.track;
+		const resume=!this.audio.paused&&!this.audio.ended,position=this.time,track=this.track;
 		this.pause();
 		players.forEach(player=>{if(player!==this)player.pause();});
 		const gesture={pointer:event.pointerId,resume,position,track,angle:this.vinylAngle(event),last:performance.now(),rotation:0,buffer:null,voice:null,lease:null};
@@ -825,7 +872,17 @@ class Player {
 			Promise.all([ready,task]).then(()=>{
 				if(this.scratch!==gesture||!gesture.voice) return;
 				if(ctx.state!=='running'||!this.attachScratch(gesture)) {
-					this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
+					// When legacy analysis declines a source, use the existing
+					// experimental range provider within the same active gesture.
+					// It has its own strict MP3, origin and resource admission.
+					if(ctx.state==='running'&&(track.legacyUnavailable||track.scratchUnavailable)) {
+						this.releaseScratchGesture(gesture);
+						this.beginRollingScratch(gesture);
+					} else {
+						this.releaseScratchGesture(gesture);
+						this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');
+					}
+					return;
 				}
 				this.setMessage('');
 			}).catch(()=>{if(this.scratch===gesture)this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');});
@@ -833,7 +890,7 @@ class Player {
 	}
 	moveScratch(event) {
 		const g=this.scratch;
-		if(!g||g.pointer!==event.pointerId) return;
+		if(!g||g.pointer!==event.pointerId||!Number.isFinite(this.duration)||this.duration<=0) return;
 		event.preventDefault();
 		const angle=this.vinylAngle(event),now=performance.now();
 		if(angle===null||g.angle===null) {g.angle=angle;g.last=now;return;}
@@ -855,7 +912,10 @@ class Player {
 			const w=g.rollingWindow;
 			try {
 				const covered=w&&Math.min(from,to)>=w.start&&Math.max(from,to)<=w.end;
-				if(covered)g.voice.play(w.buffer,from-w.start,to-w.start,dt,this.audio.muted?0:this.audio.volume);
+				if(covered) {
+					g.voice.play(w.buffer,from-w.start,to-w.start,dt,this.audio.muted?0:this.audio.volume);
+					if(this.message?.textContent==='Preparing scratch audio...')this.setMessage('');
+				}
 				else g.voice.stop();
 				// Refill in the direction of travel before reaching a window
 				// boundary. At most one outstanding worker request.
@@ -886,7 +946,7 @@ class Player {
 	snapshot() {
 		return {
 			key:this.key, playlist:this.playlist,playlistId:this.playlistId,name:this.name,cover:this.cover,showName:this.showName,showCover:this.showCover,
-			tracks:this.tracks.map(transferTrack),index:this.index,time:this.time,playing:this.playing,
+			tracks:this.tracks.map(transferTrack),index:this.index,time:this.time,playing:!this.audio.paused&&!this.audio.ended,
 			volume:this.audio.volume,muted:this.audio.muted,loop:this.loop,shuffle:this.shuffle,
 			appearance:this.appearance,
 		};
@@ -1033,7 +1093,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.20';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.21';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
