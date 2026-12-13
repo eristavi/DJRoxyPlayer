@@ -6,10 +6,10 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 	normalizeWaveformRef, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.18';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.18';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.18';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.18';
+} from './engine-media.js?ver=0.0.19';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.19';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.19';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.19';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -24,11 +24,16 @@ const knownDuration = value => typeof value === 'number' && Number.isFinite(valu
 let sequence = 0;
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.18').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.19').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.18').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.19').catch(error=>{legacyProviderPromise=null;throw error;});
+}
+
+let rollingProviderPromise;
+function loadRollingProvider() {
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.19').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -233,6 +238,9 @@ class Player {
 			if(this.disposed||!this.track?.url||this.audio.readyState<1)return;
 			const duration=knownDuration(this.audio.duration),track=this.track;
 			track.duration=duration;
+			if(this.scratch?.rollingMode&&(!Number.isFinite(duration)||Math.abs(duration-this.scratch.rollingDuration)>.25)) {
+				this.releaseScratchGesture(this.scratch);
+			}
 			if(this.analysisTask&&!waveformDurationMatches(this.analysisDuration,duration))this.cancelAnalysis();
 			if(track.savedWaveformDuration!==null&&!waveformDurationMatches(track.savedWaveformDuration,duration)) {
 				track.savedWaveformDuration=null;
@@ -729,6 +737,42 @@ class Player {
 		const rect=this.vinyl.getBoundingClientRect(),x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;
 		return Math.hypot(x,y)<Math.min(rect.width,rect.height)*.09?null:Math.atan2(y,x);
 	}
+	/** Optional range-only PCM window for MP3s excluded from legacy scratch.
+	 * Resume Web Audio during the original trusted pointer event. */
+	beginRollingScratch(gesture) {
+		const duration=this.audio.duration;
+		const unavailable=()=>{if(this.scratch===gesture) {
+			this.releaseScratchGesture(gesture);
+			this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');
+		}};
+		if(this.audio.readyState<1||!Number.isFinite(duration)||duration<=0) {unavailable();return;}
+		gesture.rollingMode=true;
+		gesture.rollingDuration=duration;
+		try {
+			const ctx=audioContext();
+			gesture.voice=new ScratchVoice(ctx);
+			this.setMessage('Preparing scratch audio...');
+			let timer;
+			const ready=ctx.state==='running'?Promise.resolve():Promise.race([
+				ctx.resume(),
+				new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Audio context unavailable')),5000);}),
+			]).finally(()=>clearTimeout(timer));
+			Promise.all([ready,loadRollingProvider()]).then(([,provider])=>{
+				if(this.scratch!==gesture||!gesture.voice)return;
+				if(ctx.state!=='running'||Math.abs(this.audio.duration-duration)>.25){unavailable();return;}
+				gesture.rolling=provider.startRollingScratch(gesture.track,duration,gesture.position,window=>{
+					if(this.scratch!==gesture||!gesture.voice)return;
+					if(!Number.isFinite(this.audio.duration)||Math.abs(this.audio.duration-duration)>.25){unavailable();return;}
+					// Keep exactly one currently usable window. Never clamp a
+					// scratch gesture into PCM from a different time interval.
+					gesture.rollingWindow=window;
+					this.setMessage(gesture.position>=window.start&&gesture.position<=window.end?'':'Preparing scratch audio...');
+				},unavailable);
+				if(!gesture.rolling)unavailable();
+			}).catch(unavailable);
+		} catch {unavailable();}
+	}
+
 	beginScratch(event) {
 		if(this.scratch||event.button!==0||!this.track?.url||!Number.isFinite(this.duration)||this.duration<=0) return;
 		event.preventDefault();
@@ -744,10 +788,11 @@ class Player {
 		gesture.animation=this.vinyl.getAnimations?.().find(a=>a.animationName==='roxyplayer-spin');
 		if(gesture.animation) gesture.animationTime=Number(gesture.animation.currentTime)||0;
 		if(track.demo) return; // Silent illustrative recordings support native seek and jog only.
-		if(this.duration>MAX_SCRATCH_SECONDS||!canAnalyzeDuration(this.duration)||(track.file&&track.file.size>MAX_INPUT)) {
-			this.setMessage('Long track: silent vinyl seeking is available. Audible scratching needs a shorter track.'); return;
+		if(this.duration>MAX_SCRATCH_SECONDS||!canAnalyzeDuration(this.duration)||(track.file&&track.file.size>MAX_INPUT)||
+			track.legacyUnavailable||track.scratchUnavailable) {
+			this.beginRollingScratch(gesture);return;
 		}
-		if(this.audio.readyState<1||!canAnalyzeDuration(this.audio.duration)||this.audio.duration>MAX_SCRATCH_SECONDS||track.legacyUnavailable||track.scratchUnavailable) {
+		if(this.audio.readyState<1||!canAnalyzeDuration(this.audio.duration)||this.audio.duration>MAX_SCRATCH_SECONDS) {
 			this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
 		}
 		try {
@@ -794,12 +839,27 @@ class Player {
 		if(g.buffer&&g.voice) {
 			try {g.voice.play(g.buffer,from,to,dt,this.audio.muted?0:this.audio.volume);}
 			catch {this.releaseScratchGesture(g);this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');}
+		} else if(g.rolling&&g.voice) {
+			const w=g.rollingWindow;
+			try {
+				const covered=w&&Math.min(from,to)>=w.start&&Math.max(from,to)<=w.end;
+				if(covered)g.voice.play(w.buffer,from-w.start,to-w.start,dt,this.audio.muted?0:this.audio.volume);
+				else g.voice.stop();
+				// Refill in the direction of travel before reaching a window
+				// boundary. At most one outstanding worker request.
+				const nearEdge=w&&(to>from?(w.end-to<2&&w.end<g.rollingDuration-.25):(to-w.start<2&&w.start>.25));
+				if(!covered||nearEdge) {
+					if(g.rolling.request(to)&&!covered)this.setMessage('Preparing scratch audio...');
+				}
+			} catch {this.releaseScratchGesture(g);this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');}
 		}
 		this.refreshTime();
 	}
 	releaseScratchGesture(g) {
 		try {g.voice?.stop();} catch {}
 		g.lease?.release();
+		g.rolling?.release();
+		g.rolling=null;g.rollingWindow=null;
 		g.lease=null;g.buffer=null;g.voice=null;
 	}
 	finishScratch(resume) {
@@ -957,7 +1017,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.18';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.19';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

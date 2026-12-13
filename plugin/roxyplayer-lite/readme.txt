@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.18
+Stable tag: 0.0.19
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,11 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.19 =
+* RP-08.7: experimental, gesture-triggered rolling scratch PCM windows for eligible same-origin MP3 recordings outside the legacy full-file scratch limits. No playback prefetch or required server capability.
+* Strict byte ranges and strong stable ETags, bounded exact frame-chain indexing, continuous WebCodecs decoding with preroll, up to 12 seconds of PCM, and refill near the active window edge. Silent vinyl seeking remains available on unsupported sources, late positions outside the scan budget, decoder failures or cancellation.
+* One active rolling worker per browser document; maximum 16 MiB requested per gesture, 16 windows, 20 seconds per request and 120 seconds per gesture. Legacy short-track scratching, native playback, existing waveform providers, storage, CSS and approved interfaces remain intact.
 
 = 0.0.18 =
 * RP-08.6: optional local waveform provider via explicitly invoked WP-CLI on 64-bit Linux. Requires a trusted locally installed FFmpeg executable and an authorized WordPress administrator; the browser generator remains the default.

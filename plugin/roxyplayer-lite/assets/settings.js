@@ -2,9 +2,9 @@
  * Settings-only Design Studio. All transports, waveforms, vinyl and popup
  * behavior use the existing shared player engine.
  */
-import { mountPlayer, updateStudioAppearance } from './engine.js?ver=0.0.18';
-import { resolveAppearance } from './engine-view.js?ver=0.0.18';
-import { createDemoPlaylist } from './engine-demo.js?ver=0.0.18';
+import { mountPlayer, updateStudioAppearance } from './engine.js?ver=0.0.19';
+import { resolveAppearance } from './engine-view.js?ver=0.0.19';
+import { createDemoPlaylist } from './engine-demo.js?ver=0.0.19';
 
 const studio = document.querySelector('[data-roxyplayer-studio]');
 
