@@ -9,8 +9,8 @@
 import {
 	MAX_INPUT, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS,
 	analysisFile, createOptionalQueue, readMP3Metadata, wavePeaks,
-	ANALYSIS_LIMITS, pcmBytes, finiteDuration, canAnalyzeDuration, cachedPeaks, reserveLegacyDecode, retainScratch,
-} from './engine-media.js?ver=0.0.20';
+	ANALYSIS_LIMITS, pcmBytes, finiteDuration, canAnalyzeDuration, cachedPeaks, reserveLegacyDecode, retainScratch, waveformDurationMatches,
+} from './engine-media.js?ver=0.0.21';
 
 const L = ANALYSIS_LIMITS;
 const schedule = createOptionalQueue(L.waitingJobs);
@@ -138,8 +138,12 @@ export async function analyzeTrack(track, signal, duration) {
 				buffer.numberOfChannels>info.channels||
 				buffer.length>Math.ceil((info.seconds+L.pcmHeadroomSeconds)*L.sampleRate))
 				return unavailable('decoded-limit',tags);
+			// The byte budget alone does not establish a correct timeline.
+			// Reject materially mismatched peaks, and use tighter admission
+			// for PCM scratching where a small seek offset is audible.
+			if(!waveformDurationMatches(buffer.duration,duration))return unavailable('duration',tags);
 			const peaks=wavePeaks(buffer);
-			const eligible=info.seconds<=MAX_SCRATCH_SECONDS&&retainScratch(track,buffer,peaks);
+			const eligible=info.seconds<=MAX_SCRATCH_SECONDS&&Math.abs(buffer.duration-duration)<=.25&&retainScratch(track,buffer,peaks);
 			return {state:'ready',peaks,scratchEligible:eligible,tags};
 		});
 		return result||{state:signal.aborted?'cancelled':'deferred'};

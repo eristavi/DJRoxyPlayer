@@ -2,7 +2,7 @@
  * Optional compact saved-waveform reader. No audio fetch or decoder.
  * Each request is selected-track only, same-origin and strictly bounded.
  */
-import { N, normalizeWaveformRef, createOptionalQueue } from './engine-media.js?ver=0.0.20';
+import { N, normalizeWaveformRef, createOptionalQueue } from './engine-media.js?ver=0.0.21';
 
 const MAX_BYTES=4096, TIMEOUT=5000;
 const queue=createOptionalQueue(8);

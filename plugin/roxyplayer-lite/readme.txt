@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.20
+Stable tag: 0.0.21
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,12 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.21 =
+* RP-09.2: audio-transport source review and targeted corrections for rapid play/pause requests, obsolete native events and playback promise failures; preserve play intent while buffering during playlist navigation and pop-out handover.
+* Preserve intentional receiver seeks during handover and autoplay fallback, defer initial positioning when native duration is unavailable, and require a current native playing state before acknowledgment.
+* Invalidate mismatched legacy waveform/PCM caches when native duration materially changes; validate decoded duration, release invalid scratch PCM and use the existing bounded rolling provider during the same eligible gesture if legacy scratch is rejected. No change to native playback, UI, codec requirements or persisted waveform format.
+* Document the remaining manual playback, waveform, scratch and pop-out acceptance matrix. No runtime or performance certification.
 
 = 0.0.20 =
 * RP-09.1: source audit and targeted cleanup. Reuse unchanged waveform SVG geometry and skip unchanged progress writes; correct cover loading callbacks when metadata changes while artwork loads.
