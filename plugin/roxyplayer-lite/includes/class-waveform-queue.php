@@ -129,17 +129,25 @@ final class Waveform_Queue {
 	/** Bounded keyset traversal. A cursor is not permission or job ownership. */
 	private static function ids( string $key, int $limit, int $cursor ): ?array {
 		global $wpdb;
-		$failed = self::FAILED === $key;
-		// Only internally selected operators/order, no request-supplied SQL.
-		$comparison = $failed ? '<' : '>';
-		$order = $failed ? 'DESC' : 'ASC';
-		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT p.* FROM %i AS p WHERE p.post_type = 'attachment' AND p.post_status IN ('inherit','publish','private')
-			 AND p.post_mime_type IN (%s,%s,%s) AND (%d = 0 OR p.ID $comparison %d)
-			 AND EXISTS (SELECT 1 FROM %i AS m WHERE m.post_id = p.ID AND m.meta_key = %s)
-			 ORDER BY p.ID $order LIMIT %d",
-			$wpdb->posts, ...array_merge( Waveforms::MP3_MIMES, array( $cursor, $cursor, $wpdb->postmeta, $key, $limit ) )
-		) );
+		$mimes = Waveforms::MP3_MIMES;
+		// Use literal SQL for both keyset directions; all values are prepared.
+		if ( self::FAILED === $key ) {
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT p.* FROM %i AS p WHERE p.post_type = 'attachment' AND p.post_status IN ('inherit','publish','private')
+				 AND p.post_mime_type IN (%s,%s,%s) AND (%d = 0 OR p.ID < %d)
+				 AND EXISTS (SELECT 1 FROM %i AS m WHERE m.post_id = p.ID AND m.meta_key = %s)
+				 ORDER BY p.ID DESC LIMIT %d",
+				$wpdb->posts, $mimes[0], $mimes[1], $mimes[2], $cursor, $cursor, $wpdb->postmeta, $key, $limit
+			) );
+		} else {
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT p.* FROM %i AS p WHERE p.post_type = 'attachment' AND p.post_status IN ('inherit','publish','private')
+				 AND p.post_mime_type IN (%s,%s,%s) AND (%d = 0 OR p.ID > %d)
+				 AND EXISTS (SELECT 1 FROM %i AS m WHERE m.post_id = p.ID AND m.meta_key = %s)
+				 ORDER BY p.ID ASC LIMIT %d",
+				$wpdb->posts, $mimes[0], $mimes[1], $mimes[2], $cursor, $cursor, $wpdb->postmeta, $key, $limit
+			) );
+		}
 		if ( $wpdb->last_error || ! is_array( $rows ) ) {
 			return null;
 		}

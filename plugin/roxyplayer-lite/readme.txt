@@ -3,7 +3,7 @@ Contributors: eristavi
 Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.31
+Stable tag: 0.0.32
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ Vinyl-inspired WordPress audio player with playlists, seekable waveforms, indepe
 
 == Description ==
 
-RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.31; stable release acceptance remains pending.
+RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.32; stable release acceptance remains pending.
 
 * Single Player: one Media Library recording or direct audio URL.
 * Playlist Player: a reusable saved collection managed centrally in RoxyPlayer > Playlists.
@@ -62,6 +62,10 @@ No. This development build has not completed manual audio, responsive, accessibi
 The plugin stores playlists, appearance preferences, compact waveform records and queue state in the native WordPress database. It does not store copies of decoded audio in waveform records. Browser playback and optional analysis request the configured audio and artwork URLs, including external hosts selected by the site owner; those hosts may receive normal request information. Same-site REST/AJAX is used for authorized preview, management and signed waveform reads. The plugin requires no external audio account or telemetry service and does not download remote recordings in PHP. WordPress media URLs remain subject to the site's own file-access policies. Use media you have permission to publish.
 
 == Changelog ==
+
+= 0.0.32 =
+* RP-11.1: replace interpolated queue direction operators with literal prepared SQL and explicit arguments; supply generated batch-deletion placeholders with a single matching argument array. Preserve queue traversal, permission checks, transactions, data and design.
+* Addresses the five SQL preparation/escaping findings in the owner-provided Plugin Check report; a fresh scan and runtime acceptance are pending.
 
 = 0.0.31 =
 * RP-10.7: defer the original bounded ID3 parser and off-screen miniature artwork, cache row references and displayed clock phrases, avoid redundant icon and text updates. Keep the full accessible playlist, smooth native playback and existing audio resource limits.
