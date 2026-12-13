@@ -16,6 +16,8 @@
 	};
 	source.addEventListener('change',sync);sync();
 	id.addEventListener('input',()=>{title.textContent='';});
+	const remove=root.querySelector('[data-roxyplayer-remove-waveform]');
+	remove?.addEventListener('click',event=>{if(!window.confirm(remove.dataset.confirm))event.preventDefault();});
 	button.addEventListener('click',()=>{
 		if(!window.wp?.media)return;
 		const frame=wp.media({title:button.dataset.title,button:{text:button.dataset.button},library:{type:'audio'},multiple:false});
@@ -24,7 +26,6 @@
 			if(selection.length!==1||selection[0].type!=='audio'||!Number.isSafeInteger(Number(selection[0].id)))return;
 			id.value=selection[0].id;title.textContent=selection[0].title||selection[0].filename||'';
 		});
-		frame.on('close',()=>frame.detach());
 		frame.open();
 	});
 })();

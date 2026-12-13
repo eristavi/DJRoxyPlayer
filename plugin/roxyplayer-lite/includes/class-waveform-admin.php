@@ -133,7 +133,7 @@ final class Waveform_Admin {
 				<p class="submit">
 					<button type="submit" class="button button-primary" name="waveform_action" value="import"><?php esc_html_e( 'Import waveform', 'roxyplayer-lite' ); ?></button>
 					<button type="submit" class="button" name="waveform_action" value="inspect" formnovalidate><?php esc_html_e( 'Check saved waveform', 'roxyplayer-lite' ); ?></button>
-					<button type="submit" class="button" name="waveform_action" value="remove" formnovalidate><?php esc_html_e( 'Remove waveform', 'roxyplayer-lite' ); ?></button>
+					<button type="submit" class="button" name="waveform_action" value="remove" formnovalidate data-roxyplayer-remove-waveform data-confirm="<?php esc_attr_e( 'Remove the saved waveform for this recording? The audio file will not be deleted.', 'roxyplayer-lite' ); ?>"><?php esc_html_e( 'Remove waveform', 'roxyplayer-lite' ); ?></button>
 				</p>
 			</form>
 			<p><?php esc_html_e( 'Native audio playback does not depend on saved waveform data. Automatic incremental waveform generation is not included in this development version.', 'roxyplayer-lite' ); ?></p>

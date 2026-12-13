@@ -6,10 +6,10 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readMP3Metadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 	normalizeWaveformRef, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.14';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.14';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.14';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.14';
+} from './engine-media.js?ver=0.0.15';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.15';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.15';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.15';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -28,7 +28,7 @@ function loadWaveformProvider() {
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.14').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.15').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -957,7 +957,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.14';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.15';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

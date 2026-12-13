@@ -20,11 +20,11 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.14"
-PREVIOUS = "0.0.13"
+TARGET = "0.0.15"
+PREVIOUS = "0.0.14"
 ALLOWED_PRIOR = (PREVIOUS,)
-PREVIOUS_SHA = "108e8d3d355e59e8d263051b943406b7497af4587687008dfdc69a5a38310c1b"
-ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js","engine-analysis.js"]
+PREVIOUS_SHA = "5c7c175131342a777c2ebf24732a408646d2ebfb4d996d104b6108db200b30a3"
+ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js","engine-analysis.js","engine-waveform.js"]
 ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"
 LIMIT = 8 * 1024 * 1024
 
@@ -198,7 +198,7 @@ def checked_zip(path, version, digest=None):
     if version == TARGET:
         require({"admin.css", "playlists.css", "playlists.js", "settings.css", "settings.js", "brand.svg", "block.css", "block-editor.css", "block-editor.js", "engine-demo.js", *ENGINE_ASSETS} <= set(assets),
                 "Expected manager, Settings, engine or Gutenberg assets missing from package.")
-        require({"roxyplayer-lite/blocks/single-player/block.json", "roxyplayer-lite/blocks/playlist-player/block.json", "roxyplayer-lite/blocks/popout-player/block.json", "roxyplayer-lite/includes/class-blocks.php"} <= set(names),
+        require({"roxyplayer-lite/blocks/single-player/block.json", "roxyplayer-lite/blocks/playlist-player/block.json", "roxyplayer-lite/blocks/popout-player/block.json", "roxyplayer-lite/includes/class-blocks.php", "roxyplayer-lite/includes/class-waveforms.php", "roxyplayer-lite/includes/class-waveform-admin.php", "roxyplayer-lite/assets/waveforms-admin.js"} <= set(names),
                 "Expected Gutenberg block registration files missing from package.")
     print("Verified ZIP " + version + " SHA256 " + actual, flush=True)
     return raw, assets

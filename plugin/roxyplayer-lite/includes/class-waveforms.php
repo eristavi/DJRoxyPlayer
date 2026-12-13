@@ -58,7 +58,7 @@ final class Waveforms {
 			! self::positive_duration( $data['duration'] ?? null ) ||
 			! is_array( $data['peaks'] ?? null ) || ! array_is_list( $data['peaks'] ) ||
 			self::POINTS !== count( $data['peaks'] ) ||
-			( isset( $data['algorithm'] ) && self::ALGORITHM !== $data['algorithm'] ) ) {
+			( array_key_exists( 'algorithm', $data ) && self::ALGORITHM !== $data['algorithm'] ) ) {
 			return self::error( __( 'Waveform JSON must contain version 1, a positive duration in seconds, and exactly 180 normalized peaks.', 'roxyplayer-lite' ) );
 		}
 		$bytes = '';
@@ -150,9 +150,14 @@ final class Waveforms {
 	private static array $external_cache = array();
 
 	private static function external_records(): array {
+		global $wpdb;
 		$site = get_current_blog_id();
 		if ( ! array_key_exists( $site, self::$external_cache ) ) {
-			$records = get_option( self::EXTERNAL_OPTION, array() );
+			// A small request-local map avoids repeated work for long playlists.
+			// Read the current owned option directly so revocation does not rely
+			// on a potentially stale persistent object-cache value.
+			$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::EXTERNAL_OPTION ) );
+			$records = is_string( $raw ) && strlen( $raw ) <= 256 * 1024 ? maybe_unserialize( $raw ) : array();
 			self::$external_cache[ $site ] = is_array( $records ) && count( $records ) <= self::EXTERNAL_LIMIT ? $records : array();
 		}
 		return self::$external_cache[ $site ];
