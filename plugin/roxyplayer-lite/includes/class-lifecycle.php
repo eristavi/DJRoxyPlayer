@@ -125,6 +125,7 @@ final class Lifecycle {
 	 *
 	 * @param callable $operation    Site-local operation.
 	 * @param bool     $network_wide Whether to iterate all sites.
+	 * @param bool     $all_networks Whether cleanup must traverse all networks.
 	 * @return true|WP_Error Operation result.
 	 */
 	private static function for_sites( callable $operation, bool $network_wide, bool $all_networks = false ): true|WP_Error {
@@ -137,11 +138,11 @@ final class Lifecycle {
 
 		do {
 			$args = array(
-				'fields' => 'ids',
-				'number' => $limit,
-				'offset' => $offset,
+				'fields'  => 'ids',
+				'number'  => $limit,
+				'offset'  => $offset,
 				'orderby' => 'id',
-				'order' => 'ASC',
+				'order'   => 'ASC',
 			);
 			// Network activation is local; uninstall removes shared plugin files
 			// across the installation, honoring every site's existing opt-in.

@@ -1,6 +1,7 @@
 <?php
 /**
  * Native administrative import screen, separate from the appearance studio.
+ *
  * @package RoxyPlayer
  */
 
@@ -8,9 +9,15 @@ namespace RoxyPlayer;
 
 defined( 'ABSPATH' ) || exit;
 
+/** Own the authorized waveform management screen and browser generation requests. */
 final class Waveform_Admin {
 	private const NONCE = 'roxyplayer_waveforms';
 
+	/**
+	 * Register the waveform management actions.
+	 *
+	 * @return void
+	 */
 	public static function register(): void {
 		add_action( 'wp_ajax_roxyplayer_waveform_prepare', array( self::class, 'prepare_generation' ) );
 		add_action( 'wp_ajax_roxyplayer_waveform_save_generated', array( self::class, 'save_generated' ) );
@@ -23,38 +30,62 @@ final class Waveform_Admin {
 		return in_array( $method, array( 'GET', 'POST' ), true ) ? $method : '';
 	}
 
+	/**
+	 * Authorize a browser waveform preparation request.
+	 *
+	 * @return void
+	 */
 	public static function prepare_generation(): void {
 		self::generation_request( false );
 	}
 
+	/**
+	 * Authorize a completed browser waveform submission.
+	 *
+	 * @return void
+	 */
 	public static function save_generated(): void {
 		self::generation_request( true );
 	}
 
-	/** Keep all request reads after the same capability and AJAX nonce gate. */
+	/**
+	 * Keep all request reads after the same capability and AJAX nonce gate.
+	 *
+	 * @param bool $save Whether the request saves generated peaks instead of preparing a source.
+	 * @return void
+	 */
 	private static function generation_request( bool $save ): void {
 		if ( 'POST' !== self::request_method() || ! current_user_can( 'manage_options' ) || ! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_authorization', 'message' => __( 'Waveform generation is not authorized. Refresh this page.', 'roxyplayer-lite' ) ), 403 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_authorization',
+					'message' => __( 'Waveform generation is not authorized. Refresh this page.', 'roxyplayer-lite' ),
+				),
+				403
+			);
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::generation_source requires an exact media/url value.
 		$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? wp_unslash( $_POST['waveform_source'] ) : '';
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::id below rejects malformed and overflowing IDs without coercion.
 		$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? wp_unslash( $_POST['attachment_id'] ) : '';
-		$id = Playlist_Writer::id( $raw_id ) ?? 0;
+		$id     = Playlist_Writer::id( $raw_id ) ?? 0;
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::url validates exact URLs in generation_source; text cleanup could alter signed URLs.
 		$url = isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? wp_unslash( $_POST['audio_url'] ) : '';
 		if ( $save ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The source-bound ticket is verified exactly by authorized_generation_source, including expiry and HMAC.
 			$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? wp_unslash( $_POST['ticket'] ) : '';
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::parse_import validates size, JSON structure and every peak; do not corrupt JSON before decoding.
-			$json = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
+			$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
 			$result = Waveforms::save_generated( $kind, $id, $url, $ticket, $json );
 		} else {
 			$result = Waveforms::prepare_generation( $kind, $id, $url );
 		}
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error(
-				array( 'code' => $result->get_error_code(), 'message' => $result->get_error_message() ),
+				array(
+					'code'    => $result->get_error_code(),
+					'message' => $result->get_error_message(),
+				),
 				'roxyplayer_waveform_busy' === $result->get_error_code() ? 409 : 400
 			);
 		}
@@ -64,42 +95,65 @@ final class Waveform_Admin {
 		wp_send_json_success( $result );
 	}
 
+	/**
+	 * Load waveform management assets on the owned administration screen.
+	 *
+	 * @param string $hook        Current WordPress administration screen hook.
+	 * @param string $plugin_file Main plugin entry file used to resolve asset URLs.
+	 * @return void
+	 */
 	public static function assets( string $hook, string $plugin_file ): void {
-		add_action( 'load-' . $hook, static function () use ( $plugin_file ): void {
-			add_action( 'admin_enqueue_scripts', static function () use ( $plugin_file ): void {
-				Admin_Menu::enqueue_common_assets( $plugin_file );
-				wp_enqueue_media();
-				wp_enqueue_script( 'roxyplayer-waveforms-admin', plugins_url( 'assets/waveforms-admin.js', $plugin_file ), array( 'media-editor' ), Engine::VERSION, true );
-				wp_localize_script( 'roxyplayer-waveforms-admin', 'roxyplayerWaveformGeneration', array(
-					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-					'workerUrl' => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/waveform-mp3-worker.js', $plugin_file ) ),
-					'timeout' => Waveforms::GENERATE_TIMEOUT * 1000,
-					'generation' => Waveforms::generation_contract(),
-					'strings' => array(
-						'prepare' => __( 'Checking audio source…', 'roxyplayer-lite' ),
-						'autoBusy' => __( 'Automatic waveform generation is active on this page. Pause it before starting a manual job.', 'roxyplayer-lite' ),
-						'scan' => __( 'Scanning MP3 frames…', 'roxyplayer-lite' ),
-						'decode' => __( 'Decoding audio and collecting peaks…', 'roxyplayer-lite' ),
-						'save' => __( 'Saving waveform…', 'roxyplayer-lite' ),
-						'saveUnknown' => __( 'The save response could not be confirmed. Use Check saved waveform before generating again.', 'roxyplayer-lite' ),
-						'cancel' => __( 'Generation cancelled. No waveform was saved.', 'roxyplayer-lite' ),
-						'unsupported' => __( 'Incremental MP3 generation is not supported in this browser. Use a compatible secure browser or import a precomputed waveform.', 'roxyplayer-lite' ),
-						'request' => __( 'The waveform request failed. Refresh the page and try again.', 'roxyplayer-lite' ),
-						'timeout' => __( 'The generation time limit was reached. No partial waveform was saved.', 'roxyplayer-lite' ),
-						'network' => __( 'The audio host must support consistent, readable byte ranges. Check CORS and source validators for external URLs.', 'roxyplayer-lite' ),
-						'changed' => __( 'The audio source changed or its HTTP validators are inconsistent. No waveform was saved.', 'roxyplayer-lite' ),
-						'format' => __( 'This MP3 structure is unsupported or incomplete. Import a precomputed waveform instead.', 'roxyplayer-lite' ),
-						'limit' => __( 'The MP3 exceeds the generator resource limits (1 GiB or eight hours). Import a precomputed waveform instead.', 'roxyplayer-lite' ),
-						'decoder' => __( 'The browser decoder could not produce a complete, consistent waveform. No waveform was saved.', 'roxyplayer-lite' ),
-						'duration' => __( 'The decoded recording duration is inconsistent with its source metadata. No waveform was saved.', 'roxyplayer-lite' ),
-						'error' => __( 'Waveform generation failed. Existing saved data is unchanged unless the save request already completed.', 'roxyplayer-lite' ),
-					),
-				) );
-			} );
-		} );
+		add_action(
+			'load-' . $hook,
+			static function () use ( $plugin_file ): void {
+				add_action(
+					'admin_enqueue_scripts',
+					static function () use ( $plugin_file ): void {
+						Admin_Menu::enqueue_common_assets( $plugin_file );
+						wp_enqueue_media();
+						wp_enqueue_script( 'roxyplayer-waveforms-admin', plugins_url( 'assets/waveforms-admin.js', $plugin_file ), array( 'media-editor' ), Engine::VERSION, true );
+						wp_localize_script(
+							'roxyplayer-waveforms-admin',
+							'roxyplayerWaveformGeneration',
+							array(
+								'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+								'workerUrl'  => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/waveform-mp3-worker.js', $plugin_file ) ),
+								'timeout'    => Waveforms::GENERATE_TIMEOUT * 1000,
+								'generation' => Waveforms::generation_contract(),
+								'strings'    => array(
+									'prepare'     => __( 'Checking audio source…', 'roxyplayer-lite' ),
+									'autoBusy'    => __( 'Automatic waveform generation is active on this page. Pause it before starting a manual job.', 'roxyplayer-lite' ),
+									'scan'        => __( 'Scanning MP3 frames…', 'roxyplayer-lite' ),
+									'decode'      => __( 'Decoding audio and collecting peaks…', 'roxyplayer-lite' ),
+									'save'        => __( 'Saving waveform…', 'roxyplayer-lite' ),
+									'saveUnknown' => __( 'The save response could not be confirmed. Use Check saved waveform before generating again.', 'roxyplayer-lite' ),
+									'cancel'      => __( 'Generation cancelled. No waveform was saved.', 'roxyplayer-lite' ),
+									'unsupported' => __( 'Incremental MP3 generation is not supported in this browser. Use a compatible secure browser or import a precomputed waveform.', 'roxyplayer-lite' ),
+									'request'     => __( 'The waveform request failed. Refresh the page and try again.', 'roxyplayer-lite' ),
+									'timeout'     => __( 'The generation time limit was reached. No partial waveform was saved.', 'roxyplayer-lite' ),
+									'network'     => __( 'The audio host must support consistent, readable byte ranges. Check CORS and source validators for external URLs.', 'roxyplayer-lite' ),
+									'changed'     => __( 'The audio source changed or its HTTP validators are inconsistent. No waveform was saved.', 'roxyplayer-lite' ),
+									'format'      => __( 'This MP3 structure is unsupported or incomplete. Import a precomputed waveform instead.', 'roxyplayer-lite' ),
+									'limit'       => __( 'The MP3 exceeds the generator resource limits (1 GiB or eight hours). Import a precomputed waveform instead.', 'roxyplayer-lite' ),
+									'decoder'     => __( 'The browser decoder could not produce a complete, consistent waveform. No waveform was saved.', 'roxyplayer-lite' ),
+									'duration'    => __( 'The decoded recording duration is inconsistent with its source metadata. No waveform was saved.', 'roxyplayer-lite' ),
+									'error'       => __( 'Waveform generation failed. Existing saved data is unchanged unless the save request already completed.', 'roxyplayer-lite' ),
+								),
+							)
+						);
+					}
+				);
+			}
+		);
 	}
 
-	/** Called with the exact JSON and upload metadata read after check_admin_referer. */
+	/**
+	 * Called with the exact JSON and upload metadata read after check_admin_referer.
+	 *
+	 * @param string $json Exact submitted waveform JSON.
+	 * @param mixed  $file Native temporary upload metadata, or null when no file was selected.
+	 * @return string|\WP_Error
+	 */
 	private static function import_json( string $json, mixed $file ): string|\WP_Error {
 		if ( strlen( $json ) > Waveforms::MAX_IMPORT_BYTES ) {
 			return new \WP_Error( 'roxyplayer_waveform_size', __( 'The waveform JSON exceeds 8 KiB.', 'roxyplayer-lite' ) );
@@ -113,6 +167,7 @@ final class Waveform_Admin {
 				$file['size'] < 1 || $file['size'] > Waveforms::MAX_IMPORT_BYTES || ! is_uploaded_file( $file['tmp_name'] ) ) {
 				return new \WP_Error( 'roxyplayer_waveform_upload', __( 'Select one JSON file up to 8 KiB, or paste JSON instead.', 'roxyplayer-lite' ) );
 			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Verified PHP temporary upload, not a URL; bounded to the import limit plus one byte.
 			$json = file_get_contents( $file['tmp_name'], false, null, 0, Waveforms::MAX_IMPORT_BYTES + 1 );
 			if ( false === $json || strlen( $json ) > Waveforms::MAX_IMPORT_BYTES ) {
 				return new \WP_Error( 'roxyplayer_waveform_upload', __( 'The waveform file could not be read safely.', 'roxyplayer-lite' ) );
@@ -121,13 +176,18 @@ final class Waveform_Admin {
 		return $json;
 	}
 
+	/**
+	 * Render the authorized waveform management screen and process its native form.
+	 *
+	 * @return void
+	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You cannot manage waveforms.', 'roxyplayer-lite' ), '', array( 'response' => 403 ) );
 		}
-		$kind = 'media';
-		$id = 0;
-		$url = '';
+		$kind   = 'media';
+		$id     = 0;
+		$url    = '';
 		$result = null;
 		$record = null;
 		$method = self::request_method();
@@ -135,7 +195,7 @@ final class Waveform_Admin {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- Read-only attachment selection; strict ID validation and capability check follow.
 			$selected = Playlist_Writer::id( wp_unslash( $_GET['attachment_id'] ) ) ?? 0;
 			if ( Waveforms::can_edit_attachment( $selected ) ) {
-				$id = $selected;
+				$id     = $selected;
 				$record = Waveforms::attachment_record( $id, true );
 			}
 		}
@@ -147,10 +207,10 @@ final class Waveform_Admin {
 			$action = isset( $_POST['waveform_action'] ) && is_string( $_POST['waveform_action'] ) ? wp_unslash( $_POST['waveform_action'] ) : '';
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict Playlist_Writer::id validation below; no coercion.
 			$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? wp_unslash( $_POST['attachment_id'] ) : '';
-			$id = Playlist_Writer::id( $raw_id ) ?? 0;
+			$id     = Playlist_Writer::id( $raw_id ) ?? 0;
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::url validates protocol, host, length and forbidden characters before normalizing the URL.
 			$raw_url = Playlist_Writer::url( isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? wp_unslash( $_POST['audio_url'] ) : '' );
-			$url = is_wp_error( $raw_url ) ? '' : $raw_url;
+			$url     = is_wp_error( $raw_url ) ? '' : $raw_url;
 			if ( ! in_array( $kind, array( 'media', 'url' ), true ) ||
 				! in_array( $action, array( 'inspect', 'import', 'remove' ), true ) ||
 				( 'media' === $kind && ! Waveforms::can_edit_attachment( $id ) ) ||
@@ -160,9 +220,9 @@ final class Waveform_Admin {
 				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Import size and parsed JSON schema are verified without modifying the payload.
 				$json = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
 				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- import_json verifies upload error, size, actual PHP temporary upload and bounded reads; never text-sanitize the temporary path.
-				$file = $_FILES['waveform_file'] ?? null;
-				$json = self::import_json( $json, $file );
-				$data = is_wp_error( $json ) ? $json : Waveforms::parse_import( $json );
+				$file   = $_FILES['waveform_file'] ?? null;
+				$json   = self::import_json( $json, $file );
+				$data   = is_wp_error( $json ) ? $json : Waveforms::parse_import( $json );
 				$result = is_wp_error( $data ) ? $data : ( 'media' === $kind ? Waveforms::save_attachment( $id, $data ) : Waveforms::save_external( $url, $data ) );
 				if ( true === $result ) {
 					$result = __( 'Waveform saved. It will be reused by players referencing this source.', 'roxyplayer-lite' );
@@ -217,7 +277,7 @@ final class Waveform_Admin {
 							<option value="url" <?php selected( $kind, 'url' ); ?>><?php esc_html_e( 'Direct URL', 'roxyplayer-lite' ); ?></option>
 						</select></td></tr>
 					<tr data-roxyplayer-media-row><th scope="row"><label for="roxy-waveform-id"><?php esc_html_e( 'Audio attachment', 'roxyplayer-lite' ); ?></label></th>
-						<td><input id="roxy-waveform-id" name="attachment_id" type="number" min="1" step="1" class="small-text" value="<?php echo esc_attr( $id ?: '' ); ?>">
+						<td><input id="roxy-waveform-id" name="attachment_id" type="number" min="1" step="1" class="small-text" value="<?php echo esc_attr( $id ? $id : '' ); ?>">
 							<button type="button" class="button" data-roxyplayer-pick-audio data-title="<?php esc_attr_e( 'Select one audio recording', 'roxyplayer-lite' ); ?>" data-button="<?php esc_attr_e( 'Use this audio', 'roxyplayer-lite' ); ?>"><?php esc_html_e( 'Select audio', 'roxyplayer-lite' ); ?></button>
 							<p data-roxyplayer-picked-title><?php echo esc_html( $id && Waveforms::can_edit_attachment( $id ) ? get_the_title( $id ) : '' ); ?></p>
 							<p class="description"><?php esc_html_e( 'Select an existing Media Library audio file or enter its attachment ID. Local replacement or media metadata changes invalidate its saved waveform.', 'roxyplayer-lite' ); ?></p></td></tr>

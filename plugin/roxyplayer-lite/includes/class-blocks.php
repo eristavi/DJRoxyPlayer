@@ -9,17 +9,23 @@ namespace RoxyPlayer;
 
 defined( 'ABSPATH' ) || exit;
 
+/** Register and render native player blocks and authorized editor previews. */
 final class Blocks {
-	public const EDITOR      = 'roxyplayer-block-editor';
-	public const STYLE       = 'roxyplayer-block-style';
-	public const SINGLE      = 'roxyplayer/single-player';
-	public const PLAYLIST    = 'roxyplayer/playlist-player';
-	public const POPOUT      = 'roxyplayer/popout-player';
-	public const REST_NS     = Contract::REST_NAMESPACE;
-	public const SINGLE_PATH = '/single-preview';
-	public const PLAYLIST_PATH = '/playlist-preview';
-	public const SEARCH_PATH = '/playlist-search';
-	private const MAX_PREVIEW_BYTES = 16384;
+	public const EDITOR                      = 'roxyplayer-block-editor';
+	public const STYLE                       = 'roxyplayer-block-style';
+	public const SINGLE                      = 'roxyplayer/single-player';
+	public const PLAYLIST                    = 'roxyplayer/playlist-player';
+	public const POPOUT                      = 'roxyplayer/popout-player';
+	public const REST_NS                     = Contract::REST_NAMESPACE;
+	public const SINGLE_PATH                 = '/single-preview';
+	public const PLAYLIST_PATH               = '/playlist-preview';
+	public const SEARCH_PATH                 = '/playlist-search';
+	private const MAX_PREVIEW_BYTES          = 16384;
+	/**
+	 * Whether the current editor has already received its configuration.
+	 *
+	 * @var bool
+	 */
 	private static bool $editor_config_added = false;
 
 	/** Register core block metadata and versioned, shared assets on init. */
@@ -53,42 +59,54 @@ final class Blocks {
 		Messages::enqueue();
 		// Native server metadata is the source of the editor attributes and supports.
 		$config = array(
-			'blockName'  => self::SINGLE,
-			'playlistBlockName' => self::PLAYLIST,
-			'popoutBlockName' => self::POPOUT,
-			'launcherRules' => self::launcher_rules(),
-			'engineUrl'  => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine.js', $plugin ) ),
-			'demoUrl'    => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-demo.js', $plugin ) ),
-			'brandUrl'   => plugins_url( 'assets/brand.svg', $plugin ),
-			'popupUrl'   => Engine::popup_url(),
-			'previewPath' => '/' . self::REST_NS . self::SINGLE_PATH,
-			'playlistPreviewPath' => '/' . self::REST_NS . self::PLAYLIST_PATH,
-			'playlistSearchPath' => '/' . self::REST_NS . self::SEARCH_PATH,
+			'blockName'               => self::SINGLE,
+			'playlistBlockName'       => self::PLAYLIST,
+			'popoutBlockName'         => self::POPOUT,
+			'launcherRules'           => self::launcher_rules(),
+			'engineUrl'               => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine.js', $plugin ) ),
+			'demoUrl'                 => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-demo.js', $plugin ) ),
+			'brandUrl'                => plugins_url( 'assets/brand.svg', $plugin ),
+			'popupUrl'                => Engine::popup_url(),
+			'previewPath'             => '/' . self::REST_NS . self::SINGLE_PATH,
+			'playlistPreviewPath'     => '/' . self::REST_NS . self::PLAYLIST_PATH,
+			'playlistSearchPath'      => '/' . self::REST_NS . self::SEARCH_PATH,
 			'playlistSearchMaxLength' => Playlist_Repository::MAX_SEARCH_LENGTH,
-			'manageUrl' => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=roxyplayer' ) : '',
-			'appearance' => Settings::resolve(),
-			'appearanceRules' => array(
-				'themes' => Contract::THEMES,
-				'waveStyles' => Contract::WAVE_STYLES,
-				'cornerRadii' => Contract::PLAYER_RADII,
-				'waveHeightMin' => Contract::WAVE_HEIGHT_MIN,
-				'waveHeightMax' => Contract::WAVE_HEIGHT_MAX,
+			'manageUrl'               => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=roxyplayer' ) : '',
+			'appearance'              => Settings::resolve(),
+			'appearanceRules'         => array(
+				'themes'         => Contract::THEMES,
+				'waveStyles'     => Contract::WAVE_STYLES,
+				'cornerRadii'    => Contract::PLAYER_RADII,
+				'waveHeightMin'  => Contract::WAVE_HEIGHT_MIN,
+				'waveHeightMax'  => Contract::WAVE_HEIGHT_MAX,
 				'waveHeightStep' => Contract::WAVE_HEIGHT_STEP,
 			),
-			'urlMaxLength' => Contract::MAX_URL_LENGTH,
-			'metadataMaxLength' => Contract::MAX_METADATA_LENGTH,
+			'urlMaxLength'            => Contract::MAX_URL_LENGTH,
+			'metadataMaxLength'       => Contract::MAX_METADATA_LENGTH,
 		);
-		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( false !== $json ) {
 			self::$editor_config_added = wp_add_inline_script( self::EDITOR, 'const roxyplayerBlockConfig = Object.freeze(' . $json . ');', 'before' );
 		}
 	}
 
+	/**
+	 * Normalize an attribute identifier without accepting malformed IDs.
+	 *
+	 * @param mixed $value Submitted identifier.
+	 * @return int
+	 */
 	private static function id( mixed $value ): int {
 		return is_int( $value ) ? ( Playlist_Writer::id( $value ) ?? 0 ) : 0;
 	}
 
-	/** Translate only the owned single-track attributes to the shared source contract. */
+	/**
+	 * Translate only the owned single-track attributes to the shared source contract.
+	 *
+	 * @param array $attributes Native block attributes.
+	 * @param bool  $preview    Whether an authorized editor preview is requested.
+	 * @return array
+	 */
 	private static function single_track( array $attributes, bool $preview = false ): array {
 		$kind = $attributes['sourceType'] ?? '';
 		$row  = array(
@@ -103,7 +121,12 @@ final class Blocks {
 		return ( new Engine_Source() )->track( $row, $preview );
 	}
 
-	/** Dynamic output always resolves current options and public media references. */
+	/**
+	 * Dynamic output always resolves current options and public media references.
+	 *
+	 * @param array $attributes Native block attributes.
+	 * @return string
+	 */
 	public static function render_single( array $attributes ): string {
 		$track     = self::single_track( $attributes );
 		$overrides = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
@@ -117,12 +140,20 @@ final class Blocks {
 		// get_block_wrapper_attributes returns escaped native wrapper attributes;
 		// Engine::render safely encodes its inert configuration.
 		return '<div ' . $wrapper . '>' . Engine::render(
-			array( 'playlist' => false, 'tracks' => array( $track ) ),
+			array(
+				'playlist' => false,
+				'tracks'   => array( $track ),
+			),
 			$overrides
 		) . '</div>';
 	}
 
-	/** Dynamic playlist: resolve the saved ID and current global settings on each render. */
+	/**
+	 * Dynamic playlist: resolve the saved ID and current global settings on each render.
+	 *
+	 * @param array $attributes Native block attributes.
+	 * @return string
+	 */
 	public static function render_playlist( array $attributes ): string {
 		$id         = self::id( $attributes['playlistId'] ?? 0 );
 		$collection = $id ? ( new Engine_Source() )->playlist( $id ) : null;
@@ -134,7 +165,7 @@ final class Blocks {
 		$collection['showName']  = false !== ( $attributes['showPlaylistName'] ?? true );
 		$collection['showCover'] = false !== ( $attributes['showPlaylistCover'] ?? true );
 		$collection['shuffle']   = true === ( $attributes['shuffleDefault'] ?? false );
-		$overrides = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
+		$overrides               = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
 		return '<div ' . $wrapper . '>' . Engine::render( $collection, $overrides ) . '</div>';
 	}
 
@@ -159,7 +190,7 @@ final class Blocks {
 				'artSize'  => 200,
 				'position' => 'center',
 			),
-			'labels' => array(
+			'labels'    => array(
 				'open'        => __( 'Opens in a separate window', 'roxyplayer-lite' ),
 				'unavailable' => __( 'Audio unavailable. Select an available source.', 'roxyplayer-lite' ),
 				'track'       => __( 'Audio recording', 'roxyplayer-lite' ),
@@ -169,29 +200,45 @@ final class Blocks {
 		);
 	}
 
+	/**
+	 * Accept an allowed launcher value or use the supplied fallback.
+	 *
+	 * @param mixed $value    Candidate launcher setting.
+	 * @param array $choices  Allowed launcher values.
+	 * @param mixed $fallback Fallback value when the supplied choice is invalid.
+	 * @return mixed
+	 */
 	private static function launcher_choice( mixed $value, array $choices, mixed $fallback ): mixed {
 		return in_array( $value, $choices, true ) ? $value : $fallback;
 	}
 
-	/** Publish only a launcher. Never create an embedded audio element for this block. */
+	/**
+	 * Publish only a launcher. Never create an embedded audio element for this block.
+	 *
+	 * @param array $attributes Native block attributes.
+	 * @return string
+	 */
 	public static function render_popout( array $attributes ): string {
-		$source     = new Engine_Source();
+		$source      = new Engine_Source();
 		$is_playlist = ( $attributes['sourceMode'] ?? 'playlist' ) !== 'single';
-		$collection = $is_playlist
+		$collection  = $is_playlist
 			? ( self::id( $attributes['playlistId'] ?? 0 ) ? $source->playlist( self::id( $attributes['playlistId'] ) ) : null )
-			: array( 'playlist' => false, 'tracks' => array( self::single_track( $attributes ) ) );
-		$wrapper = get_block_wrapper_attributes( array( 'class' => 'roxyplayer-popout-block' ) );
+			: array(
+				'playlist' => false,
+				'tracks'   => array( self::single_track( $attributes ) ),
+			);
+		$wrapper     = get_block_wrapper_attributes( array( 'class' => 'roxyplayer-popout-block' ) );
 		if ( ! is_array( $collection ) || ! array_filter( $collection['tracks'], static fn( array $track ): bool => ! empty( $track['src'] ) ) ) {
 			return '<div ' . $wrapper . '><p class="roxyplayer-block-unavailable" role="status">' .
 				esc_html__( 'Audio unavailable.', 'roxyplayer-lite' ) . '</p></div>';
 		}
-		$rules    = self::launcher_rules();
-		$defaults = $rules['defaults'];
-		$color    = is_string( $attributes['buttonColor'] ?? null ) ? sanitize_hex_color( $attributes['buttonColor'] ) : null;
-		$text     = is_string( $attributes['buttonText'] ?? null ) ? mb_substr( sanitize_text_field( $attributes['buttonText'] ), 0, $rules['textMax'] ) : '';
-		$art_size = $attributes['artSize'] ?? $defaults['artSize'];
-		$art_size = is_int( $art_size ) && $art_size >= $rules['artMin'] && $art_size <= $rules['artMax'] && 0 === ( $art_size - $rules['artMin'] ) % $rules['artStep'] ? $art_size : $defaults['artSize'];
-		$launcher = array(
+		$rules     = self::launcher_rules();
+		$defaults  = $rules['defaults'];
+		$color     = is_string( $attributes['buttonColor'] ?? null ) ? sanitize_hex_color( $attributes['buttonColor'] ) : null;
+		$text      = is_string( $attributes['buttonText'] ?? null ) ? mb_substr( sanitize_text_field( $attributes['buttonText'] ), 0, $rules['textMax'] ) : '';
+		$art_size  = $attributes['artSize'] ?? $defaults['artSize'];
+		$art_size  = is_int( $art_size ) && $art_size >= $rules['artMin'] && $art_size <= $rules['artMax'] && 0 === ( $art_size - $rules['artMin'] ) % $rules['artStep'] ? $art_size : $defaults['artSize'];
+		$launcher  = array(
 			'type'     => self::launcher_choice( $attributes['launcherType'] ?? null, $rules['types'], $defaults['type'] ),
 			'text'     => $text,
 			'size'     => self::launcher_choice( $attributes['buttonSize'] ?? null, $rules['sizes'], $defaults['size'] ),
@@ -219,7 +266,10 @@ final class Blocks {
 				'callback'            => array( self::class, 'preview_single' ),
 			)
 		);
-		foreach ( array( self::SEARCH_PATH => 'search_playlists', self::PLAYLIST_PATH => 'preview_playlist' ) as $route => $callback ) {
+		foreach ( array(
+			self::SEARCH_PATH   => 'search_playlists',
+			self::PLAYLIST_PATH => 'preview_playlist',
+		) as $route => $callback ) {
 			register_rest_route(
 				self::REST_NS,
 				$route,
@@ -232,6 +282,12 @@ final class Blocks {
 		}
 	}
 
+	/**
+	 * Check the current editor's capability to access the preview request.
+	 *
+	 * @param \WP_REST_Request $request Native REST request.
+	 * @return bool
+	 */
 	public static function can_preview( \WP_REST_Request $request ): bool {
 		if ( ! is_user_logged_in() ) {
 			return false;
@@ -250,6 +306,9 @@ final class Blocks {
 	 * Return only normalized playback data and effective global appearance.
 	 * The source adapter performs attachment and parent read-capability checks.
 	 * No remote URL is fetched, no writes occur, and private responses are not cached.
+	 *
+	 * @param \WP_REST_Request $request Native REST request.
+	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function preview_single( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( strlen( $request->get_body() ) > self::MAX_PREVIEW_BYTES ) {
@@ -270,29 +329,46 @@ final class Blocks {
 		return $response;
 	}
 
-	/** Authenticated, bounded search. Only IDs and labels are returned here. */
+	/**
+	 * Authenticated, bounded search. Only IDs and labels are returned here.
+	 *
+	 * @param \WP_REST_Request $request Native REST request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
 	public static function search_playlists( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( strlen( $request->get_body() ) > self::MAX_PREVIEW_BYTES ) {
 			return new \WP_Error( 'roxyplayer_preview_size', __( 'Preview request is too large.', 'roxyplayer-lite' ), array( 'status' => 413 ) );
 		}
-		$page = $request->get_param( 'page' );
-		$page = is_int( $page ) ? min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, $page ) ) : 1;
+		$page   = $request->get_param( 'page' );
+		$page   = is_int( $page ) ? min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, $page ) ) : 1;
 		$search = $request->get_param( 'search' );
 		$search = is_string( $search ) ? mb_substr( sanitize_text_field( $search ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
-		$rows = ( new Playlist_Repository() )->list_page( $page, Playlist_Repository::PAGE_SIZE, $search );
+		$rows   = ( new Playlist_Repository() )->list_page( $page, Playlist_Repository::PAGE_SIZE, $search );
 		if ( is_wp_error( $rows ) ) {
 			return new \WP_Error( 'roxyplayer_playlist_search', __( 'Could not load playlists.', 'roxyplayer-lite' ), array( 'status' => 500 ) );
 		}
 		$items = array_map(
-			static fn( array $row ): array => array( 'id' => (int) $row['id'], 'name' => sanitize_text_field( $row['name'] ) ),
+			static fn( array $row ): array => array(
+				'id'   => (int) $row['id'],
+				'name' => sanitize_text_field( $row['name'] ),
+			),
 			$rows
 		);
 		return self::private_response(
-			array( 'items' => $items, 'page' => $page, 'hasMore' => $page < Playlist_Repository::MAX_PAGE_NUMBER && count( $items ) === Playlist_Repository::PAGE_SIZE )
+			array(
+				'items'   => $items,
+				'page'    => $page,
+				'hasMore' => $page < Playlist_Repository::MAX_PAGE_NUMBER && count( $items ) === Playlist_Repository::PAGE_SIZE,
+			)
 		);
 	}
 
-	/** The selected playlist is resolved without creating or changing any records. */
+	/**
+	 * The selected playlist is resolved without creating or changing any records.
+	 *
+	 * @param \WP_REST_Request $request Native REST request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
 	public static function preview_playlist( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( strlen( $request->get_body() ) > self::MAX_PREVIEW_BYTES ) {
 			return new \WP_Error( 'roxyplayer_preview_size', __( 'Preview request is too large.', 'roxyplayer-lite' ), array( 'status' => 413 ) );
@@ -307,9 +383,20 @@ final class Blocks {
 			return new \WP_Error( $collection->get_error_code(), $collection->get_error_message(), array( 'status' => $status ) );
 		}
 		$collection['durationLabel'] = Playlist_Admin::duration( $collection['summary'] );
-		return self::private_response( array( 'collection' => $collection, 'appearance' => Settings::resolve() ) );
+		return self::private_response(
+			array(
+				'collection' => $collection,
+				'appearance' => Settings::resolve(),
+			)
+		);
 	}
 
+	/**
+	 * Return preview data in a private, non-cacheable REST response.
+	 *
+	 * @param array $data Normalized private response data.
+	 * @return \WP_REST_Response
+	 */
 	private static function private_response( array $data ): \WP_REST_Response {
 		$response = new \WP_REST_Response( $data );
 		$response->header( 'Cache-Control', 'private, no-store, max-age=0' );

@@ -22,7 +22,12 @@ final class Playlist_Writer {
 	// Block attributes and structured-clone transport use JavaScript safe integers.
 	public const MAX_ID = 9007199254740991;
 
-	/** Reject coerced, negative and overflowing IDs; zero is the absent sentinel. */
+	/**
+	 * Reject coerced, negative and overflowing IDs; zero is the absent sentinel.
+	 *
+	 * @param mixed $value Submitted identifier.
+	 * @return int|null
+	 */
 	public static function id( mixed $value ): ?int {
 		if ( is_int( $value ) ) {
 			return $value >= 0 && $value <= self::MAX_ID ? $value : null;
@@ -126,7 +131,7 @@ final class Playlist_Writer {
 		if ( null === $id ) {
 			return self::invalid();
 		}
-		$url  = null;
+		$url = null;
 		if ( 'media' === $kind ) {
 			if ( ! $id || ( (int) ( $old['attachment_id'] ?? 0 ) !== $id && ! self::attachment( $id, 'audio' ) ) ) {
 				return self::invalid();
@@ -178,6 +183,10 @@ final class Playlist_Writer {
 	 * Compare the exact normalized write fields with the locked persisted row.
 	 * SQL results contain decimal and integer strings; preserve null and
 	 * empty text as different values. Only a genuinely identical row is skipped.
+	 *
+	 * @param array $row Normalized track fields to compare.
+	 * @param array $old Existing persisted row or prior lease bytes.
+	 * @return bool
 	 */
 	private static function unchanged_track( array $row, array $old ): bool {
 		foreach ( $row as $key => $value ) {
@@ -244,7 +253,7 @@ final class Playlist_Writer {
 
 		$committed = false;
 		try {
-			$old = array();
+			$old      = array();
 			$existing = array();
 			if ( $id ) {
 				$old = ( new Playlist_Repository() )->locked_snapshot( $id );
@@ -332,7 +341,7 @@ final class Playlist_Writer {
 			}
 
 			foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
-				$slots = implode( ',', array_fill( 0, count( $removed_ids ), '%d' ) );
+				$slots      = implode( ',', array_fill( 0, count( $removed_ids ), '%d' ) );
 				$parameters = array_merge( array( $tables['tracks'], $id ), $removed_ids );
 				// Match the two fixed placeholders plus one generated %d per removed ID.
 				if ( count( $parameters ) !== 2 + substr_count( $slots, '%d' ) ) {
@@ -485,10 +494,20 @@ final class Playlist_Writer {
 		return new WP_Error( 'roxyplayer_invalid_playlist', __( 'Check the playlist name, track information, media references and audio URLs.', 'roxyplayer-lite' ) );
 	}
 
+	/**
+	 * Return the safe optimistic-revision conflict response.
+	 *
+	 * @return WP_Error
+	 */
 	private static function conflict(): WP_Error {
 		return new WP_Error( 'roxyplayer_playlist_conflict', __( 'This playlist changed after you opened it, or your editor is out of date. Your changes were not applied. Copy any unsaved edits you need, reload the playlist and reconcile the changes before saving.', 'roxyplayer-lite' ) );
 	}
 
+	/**
+	 * Report unavailable or nontransactional plugin storage without exposing database details.
+	 *
+	 * @return WP_Error
+	 */
 	private static function storage_error(): WP_Error {
 		return new WP_Error( 'roxyplayer_storage_unavailable', __( 'RoxyPlayer requires its supported schema and transactional tables before saving changes.', 'roxyplayer-lite' ) );
 	}

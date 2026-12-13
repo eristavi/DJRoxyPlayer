@@ -16,7 +16,12 @@ final class Admin_Menu {
 
 	public const STYLE = 'roxyplayer-admin';
 
-	/** Shared, screen-scoped admin geometry. Call only from an owned screen hook. */
+	/**
+	 * Shared, screen-scoped admin geometry. Call only from an owned screen hook.
+	 *
+	 * @param string $plugin_file Main plugin entry file used to resolve asset URLs.
+	 * @return void
+	 */
 	public static function enqueue_common_assets( string $plugin_file ): void {
 		wp_enqueue_style( self::STYLE, plugins_url( 'assets/admin.css', $plugin_file ), array(), Engine::VERSION );
 	}
@@ -47,7 +52,7 @@ final class Admin_Menu {
 		if ( $settings_hook ) {
 			Settings_Admin::assets( $settings_hook, $plugin_file );
 		}
-		$waveforms = __( 'Waveforms', 'roxyplayer-lite' );
+		$waveforms     = __( 'Waveforms', 'roxyplayer-lite' );
 		$waveform_hook = add_submenu_page( 'roxyplayer', $waveforms, $waveforms, 'manage_options', 'roxyplayer-waveforms', array( Waveform_Admin::class, 'render' ) );
 		if ( $waveform_hook ) {
 			Waveform_Admin::assets( $waveform_hook, $plugin_file );

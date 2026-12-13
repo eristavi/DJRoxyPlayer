@@ -19,16 +19,36 @@ final class Engine_Source {
 	 *
 	 * @var array
 	 */
-	private array $attachments = array();
-	private static array $collections = array();
-	private const COLLECTION_CACHE_LIMIT = 4;
+	private array $attachments             = array();
+	/**
+	 * Bounded request-local collections keyed by site and visibility context.
+	 *
+	 * @var array
+	 */
+	private static array $collections      = array();
+	private const COLLECTION_CACHE_LIMIT   = 4;
+	/**
+	 * Number of tracks held in the request-local collection cache.
+	 *
+	 * @var int
+	 */
 	private static int $cached_track_count = 0;
-	private static int $cache_generation = 0;
-	private int $attachment_generation = -1;
+	/**
+	 * Generation counter advanced when cooperating source mutations invalidate caches.
+	 *
+	 * @var int
+	 */
+	private static int $cache_generation   = 0;
+	/**
+	 * Generation observed by this adapter's local attachment cache.
+	 *
+	 * @var int
+	 */
+	private int $attachment_generation     = -1;
 
 	/** Request-local caches must never outlive a cooperating mutation. */
 	public static function invalidate_caches(): void {
-		self::$collections = array();
+		self::$collections        = array();
 		self::$cached_track_count = 0;
 		++self::$cache_generation;
 	}
@@ -42,19 +62,32 @@ final class Engine_Source {
 		}
 	}
 
+	/**
+	 * Invalidate request-local collections after relevant native media metadata changes.
+	 *
+	 * @param mixed  $meta_id Native metadata identifier or identifiers supplied by the hook.
+	 * @param int    $id      Native attachment ID.
+	 * @param string $key     Native metadata key supplied by the hook.
+	 * @return void
+	 */
 	public static function invalidate_media_cache( mixed $meta_id, int $id, string $key ): void {
 		if ( in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata', '_thumbnail_id', Waveforms::META, Waveforms::EPOCH_META ), true ) ) {
 			self::invalidate_caches();
 		}
 	}
 
-	/** Warm native post and metadata caches in bounded groups; never grant access. */
+	/**
+	 * Warm native post and metadata caches in bounded groups; never grant access.
+	 *
+	 * @param array $ids Attachment IDs to prime in bounded groups.
+	 * @return void
+	 */
 	public static function prime_attachments( array $ids ): void {
 		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
 		foreach ( array_chunk( $ids, Playlist_Repository::TRACK_BATCH_SIZE ) as $group ) {
 			// Skip already cached post objects; prime metadata only for the known
 			// cached or newly fetched attachments. Visibility is checked later.
-			$cached = wp_cache_get_multiple( $group, 'posts' );
+			$cached  = wp_cache_get_multiple( $group, 'posts' );
 			$missing = array();
 			$present = array();
 			foreach ( $group as $id ) {
@@ -66,14 +99,16 @@ final class Engine_Source {
 				}
 			}
 			if ( $missing ) {
-				$posts = get_posts( array(
-					'post_type'              => 'attachment',
-					'post_status'            => array( 'inherit', 'publish', 'private' ),
-					'post__in'               => $missing,
-					'numberposts'            => count( $missing ),
-					'update_post_meta_cache' => false,
-					'update_post_term_cache' => false,
-				) );
+				$posts = get_posts(
+					array(
+						'post_type'              => 'attachment',
+						'post_status'            => array( 'inherit', 'publish', 'private' ),
+						'post__in'               => $missing,
+						'numberposts'            => count( $missing ),
+						'update_post_meta_cache' => false,
+						'update_post_term_cache' => false,
+					)
+				);
 				foreach ( $posts as $post ) {
 					// A query filter can change the returned fields; skip anything
 					// other than the requested attachment objects.
@@ -97,7 +132,7 @@ final class Engine_Source {
 	 */
 	private function attachment( int $id, bool $preview ): ?\WP_Post {
 		if ( $this->attachment_generation !== self::$cache_generation ) {
-			$this->attachments = array();
+			$this->attachments           = array();
 			$this->attachment_generation = self::$cache_generation;
 		}
 		$key = get_current_blog_id() . ':' . ( $preview ? get_current_user_id() : 'public' ) . ':' . $id;
@@ -107,7 +142,13 @@ final class Engine_Source {
 		return $this->attachments[ $key ];
 	}
 
-	/** One media visibility contract for the manager, writer and all blocks. */
+	/**
+	 * One media visibility contract for the manager, writer and all blocks.
+	 *
+	 * @param int  $id      Native attachment ID.
+	 * @param bool $preview Whether an authorized editor preview is requested.
+	 * @return \WP_Post|null
+	 */
 	public static function readable_attachment( int $id, bool $preview = false ): ?\WP_Post {
 		if ( $id < 1 ) {
 			return null;
@@ -146,8 +187,9 @@ final class Engine_Source {
 	/**
 	 * Read a visible image reference using native image sizing.
 	 *
-	 * @param int  $id Attachment ID.
-	 * @param bool $preview Authorized editor preview.
+	 * @param int    $id      Attachment ID.
+	 * @param bool   $preview Authorized editor preview.
+	 * @param string $size    Registered WordPress image size.
 	 * @return string Image URL or empty string.
 	 */
 	public function image( int $id, bool $preview = false, string $size = 'medium' ): string {
@@ -184,7 +226,7 @@ final class Engine_Source {
 		$title   = self::text( $row['auto_title'] ?? null );
 		$artist  = self::text( $row['auto_artist'] ?? null );
 		$length  = $row['duration_seconds'] ?? null;
-		$id = 0;
+		$id      = 0;
 
 		if ( 'media' === $kind ) {
 			$id   = Playlist_Writer::id( $row['attachment_id'] ?? 0 ) ?? 0;
@@ -234,7 +276,7 @@ final class Engine_Source {
 			return new \WP_Error( 'roxyplayer_database_read', __( 'RoxyPlayer could not read its playlist data.', 'roxyplayer-lite' ) );
 		}
 		$generation = self::$cache_generation;
-		$key = get_current_blog_id() . ':' . ( $preview ? get_current_user_id() : 'public' ) . ':' . $id;
+		$key        = get_current_blog_id() . ':' . ( $preview ? get_current_user_id() : 'public' ) . ':' . $id;
 		if ( isset( self::$collections[ $key ] ) ) {
 			return self::$collections[ $key ];
 		}
@@ -247,7 +289,7 @@ final class Engine_Source {
 		if ( is_wp_error( $snapshot ) ) {
 			return $snapshot;
 		}
-		$rows = $snapshot['tracks'];
+		$rows    = $snapshot['tracks'];
 		$summary = $snapshot['summary'];
 
 		// Prime the native cache before resolving individual media permissions.

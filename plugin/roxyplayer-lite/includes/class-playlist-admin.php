@@ -53,35 +53,77 @@ final class Playlist_Admin {
 	 */
 	public static function mutate(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_permission', 'message' => __( 'Permission denied.', 'roxyplayer-lite' ) ), 403 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_permission',
+					'message' => __( 'Permission denied.', 'roxyplayer-lite' ),
+				),
+				403
+			);
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact POST comparison below; do not normalize an invalid method.
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : '';
 		if ( 'POST' !== $method ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_method', 'message' => __( 'A POST request is required.', 'roxyplayer-lite' ) ), 405 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_method',
+					'message' => __( 'A POST request is required.', 'roxyplayer-lite' ),
+				),
+				405
+			);
 		}
 		if ( ! check_ajax_referer( 'roxyplayer_playlist_mutation', 'nonce', false ) ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_authorization', 'message' => __( 'Playlist authorization expired. Copy unsaved edits and reload the page.', 'roxyplayer-lite' ) ), 403 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_authorization',
+					'message' => __( 'Playlist authorization expired. Copy unsaved edits and reload the page.', 'roxyplayer-lite' ),
+				),
+				403
+			);
 		}
 
 		if ( Schema::VERSION !== (int) get_option( Schema::OPTION, 0 ) ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_storage_unavailable', 'message' => __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) ), 409 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_storage_unavailable',
+					'message' => __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ),
+				),
+				409
+			);
 		}
 
 		// JSON fields are validated individually by Playlist_Writer before persistence.
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Structured JSON must not be sanitized before decoding.
 		$raw = isset( $_POST['payload'] ) && is_string( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
 		if ( strlen( $raw ) > 4000000 ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_request_size', 'message' => __( 'Playlist request is too large.', 'roxyplayer-lite' ) ), 413 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_request_size',
+					'message' => __( 'Playlist request is too large.', 'roxyplayer-lite' ),
+				),
+				413
+			);
 		}
 		$data = json_decode( $raw, true, 16 );
 		if ( ! is_array( $data ) ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_invalid_request', 'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ) ), 400 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_invalid_request',
+					'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ),
+				),
+				400
+			);
 		}
 
-		$id     = Playlist_Writer::id( $data['id'] ?? 0 );
+		$id = Playlist_Writer::id( $data['id'] ?? 0 );
 		if ( null === $id || ( 'save' !== ( $data['operation'] ?? '' ) && 0 === $id ) ) {
-			wp_send_json_error( array( 'code' => 'roxyplayer_invalid_playlist', 'message' => __( 'Invalid playlist ID.', 'roxyplayer-lite' ) ), 400 );
+			wp_send_json_error(
+				array(
+					'code'    => 'roxyplayer_invalid_playlist',
+					'message' => __( 'Invalid playlist ID.', 'roxyplayer-lite' ),
+				),
+				400
+			);
 		}
 		$writer = new Playlist_Writer();
 		$result = match ( $data['operation'] ?? '' ) {
@@ -93,7 +135,13 @@ final class Playlist_Admin {
 
 		if ( is_wp_error( $result ) ) {
 			$code = $result->get_error_code();
-			wp_send_json_error( array( 'message' => $result->get_error_message(), 'code' => $code ), 'roxyplayer_playlist_conflict' === $code ? 409 : 400 );
+			wp_send_json_error(
+				array(
+					'message' => $result->get_error_message(),
+					'code'    => $code,
+				),
+				'roxyplayer_playlist_conflict' === $code ? 409 : 400
+			);
 		}
 		wp_send_json_success( array( 'id' => true === $result ? $id : $result ) );
 	}
@@ -225,7 +273,7 @@ final class Playlist_Admin {
 
 		// Read-only navigation parameters. Mutations use a separate nonce-protected handler.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
-		$mode   = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
+		$mode = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::id rejects malformed, negative and overflowing IDs; preserve exact digits.
 		$raw_id = isset( $_GET['id'] ) && is_string( $_GET['id'] ) ? wp_unslash( $_GET['id'] ) : '0';
 		$id     = Playlist_Writer::id( $raw_id ) ?? 0;
@@ -236,10 +284,10 @@ final class Playlist_Admin {
 		$search = isset( $_GET['s'] ) && is_string( $_GET['s'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_GET['s'] ) ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict ID validation and bounded pagination below.
 		$raw_page = isset( $_GET['paged'] ) && is_string( $_GET['paged'] ) ? wp_unslash( $_GET['paged'] ) : '1';
-		$page   = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $raw_page ) ?? 1 ) );
+		$page     = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $raw_page ) ?? 1 ) );
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict ID validation; only exact integer 1 enables the read-only success notice.
 		$raw_saved = isset( $_GET['saved'] ) && is_string( $_GET['saved'] ) ? wp_unslash( $_GET['saved'] ) : '0';
-		$saved  = 'edit' === $mode && $id && 1 === Playlist_Writer::id( $raw_saved );
+		$saved     = 'edit' === $mode && $id && 1 === Playlist_Writer::id( $raw_saved );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$is_editor = in_array( $mode, array( 'create', 'edit' ), true );
@@ -247,14 +295,14 @@ final class Playlist_Admin {
 		$brand     = plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' );
 		$repo      = new Playlist_Repository();
 		$data      = array(
-			'ajax'  => admin_url( 'admin-ajax.php' ),
-			'base'  => $base,
-			'brand' => $brand,
-			'nonce' => wp_create_nonce( 'roxyplayer_playlist_mutation' ),
-			'limit' => Playlist_Writer::MAX_TRACKS,
-			'urlMaxLength' => Contract::MAX_URL_LENGTH,
+			'ajax'              => admin_url( 'admin-ajax.php' ),
+			'base'              => $base,
+			'brand'             => $brand,
+			'nonce'             => wp_create_nonce( 'roxyplayer_playlist_mutation' ),
+			'limit'             => Playlist_Writer::MAX_TRACKS,
+			'urlMaxLength'      => Contract::MAX_URL_LENGTH,
 			'metadataMaxLength' => Contract::MAX_METADATA_LENGTH,
-			'metadataUrl' => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-media.js', dirname( __DIR__ ) . '/roxyplayer-lite.php' ) ),
+			'metadataUrl'       => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-media.js', dirname( __DIR__ ) . '/roxyplayer-lite.php' ) ),
 		);
 
 		if ( $is_editor ) {

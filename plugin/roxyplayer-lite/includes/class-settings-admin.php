@@ -9,10 +9,16 @@ namespace RoxyPlayer;
 
 defined( 'ABSPATH' ) || exit;
 
+/** Own the native Design Studio registration, validation and rendering. */
 final class Settings_Admin {
 
 	public const GROUP = 'roxyplayer_global_settings';
 
+	/**
+	 * Register native Settings API hooks.
+	 *
+	 * @return void
+	 */
 	public static function register(): void {
 		add_action( 'admin_init', array( self::class, 'register_options' ) );
 	}
@@ -44,7 +50,12 @@ final class Settings_Admin {
 		);
 	}
 
-	/** Convert the native form's typed fields and reject incomplete/invalid saves. */
+	/**
+	 * Convert the native form's typed fields and reject incomplete/invalid saves.
+	 *
+	 * @param mixed $input Submitted native Settings API value.
+	 * @return array
+	 */
 	public static function sanitize_appearance( mixed $input ): array {
 		$current = Settings::read();
 		$input   = is_array( $input ) ? $input : array();
@@ -68,7 +79,12 @@ final class Settings_Admin {
 		return array_replace( array_diff_key( $current, Settings::DEFAULTS ), $valid );
 	}
 
-	/** Require a deliberate opt-in; absent or invalid input cannot enable deletion. */
+	/**
+	 * Require a deliberate opt-in; absent or invalid input cannot enable deletion.
+	 *
+	 * @param mixed $input Submitted native Settings API value.
+	 * @return int
+	 */
 	public static function sanitize_delete( mixed $input ): int {
 		if ( in_array( $input, array( '1', 1, true ), true ) ) {
 			return 1;
@@ -80,7 +96,13 @@ final class Settings_Admin {
 		return Settings::should_delete() ? 1 : 0;
 	}
 
-	/** Enqueue the shared engine and isolated studio only on the Settings screen. */
+	/**
+	 * Enqueue the shared engine and isolated studio only on the Settings screen.
+	 *
+	 * @param string $hook        Current WordPress administration screen hook.
+	 * @param string $plugin_file Main plugin entry file used to resolve asset URLs.
+	 * @return void
+	 */
 	public static function assets( string $hook, string $plugin_file ): void {
 		add_action(
 			'admin_enqueue_scripts',
@@ -99,6 +121,11 @@ final class Settings_Admin {
 		);
 	}
 
+	/**
+	 * Render the authorized Design Studio using persisted appearance settings.
+	 *
+	 * @return void
+	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this screen.', 'roxyplayer-lite' ) );

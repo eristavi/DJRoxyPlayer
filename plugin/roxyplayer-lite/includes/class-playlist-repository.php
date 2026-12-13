@@ -16,11 +16,11 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Playlist_Repository {
 
-	public const PAGE_SIZE = 25;
-	public const MAX_PAGE_NUMBER = 1000000;
+	public const PAGE_SIZE         = 25;
+	public const MAX_PAGE_NUMBER   = 1000000;
 	public const MAX_SEARCH_LENGTH = 180;
-	public const TRACK_BATCH_SIZE = 100;
-	private const MAX_PAGE_SIZE = 100;
+	public const TRACK_BATCH_SIZE  = 100;
+	private const MAX_PAGE_SIZE    = 100;
 
 	/**
 	 * Retrieve one playlist by stable ID.
@@ -51,6 +51,9 @@ final class Playlist_Repository {
 	 * Read one consistent, bounded editor snapshot under the same parent lock
 	 * used by the writer. No media or external I/O while the lock is held.
 	 * Caller of locked_snapshot must own a transaction.
+	 *
+	 * @param int $playlist_id Stable playlist ID.
+	 * @return array|WP_Error
 	 */
 	public function locked_snapshot( int $playlist_id ): array|WP_Error {
 		global $wpdb;
@@ -73,11 +76,18 @@ final class Playlist_Repository {
 		}
 		// Exact persisted fields and order, not derived media data or a
 		// second-resolution timestamp alone. The hash is a revision, not auth.
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the typed database snapshot revision hash; no deserialization of the output.
 		$parent['revision'] = hash( 'sha256', serialize( array( $parent, $tracks ) ) );
-		$parent['tracks'] = $tracks;
+		$parent['tracks']   = $tracks;
 		return $parent;
 	}
 
+	/**
+	 * Read a consistent editor snapshot under a transaction and release its locks.
+	 *
+	 * @param int $playlist_id Stable playlist ID.
+	 * @return array|WP_Error
+	 */
 	public function editor_snapshot( int $playlist_id ): array|WP_Error {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required native transaction boundary for the consistent editor snapshot; not a cacheable read.
@@ -166,6 +176,9 @@ final class Playlist_Repository {
 	 * Read a complete bounded playback list from one ordered SQL statement.
 	 * Fetch one extra row to reject over-limit collections, not truncate them.
 	 * Preserve the stored duration/count semantics of summary().
+	 *
+	 * @param int $playlist_id Stable playlist ID.
+	 * @return array|WP_Error
 	 */
 	public function playback_tracks( int $playlist_id ): array|WP_Error {
 		global $wpdb;
@@ -182,7 +195,7 @@ final class Playlist_Repository {
 			return new WP_Error( 'roxyplayer_playlist_limit', __( 'Playlist exceeds the supported size.', 'roxyplayer-lite' ) );
 		}
 		$milliseconds = 0.0;
-		$unknown = 0;
+		$unknown      = 0;
 		foreach ( $rows as $row ) {
 			if ( null === $row['duration_seconds'] ) {
 				++$unknown;
