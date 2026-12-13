@@ -20,11 +20,11 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.13"
-PREVIOUS = "0.0.12"
+TARGET = "0.0.14"
+PREVIOUS = "0.0.13"
 ALLOWED_PRIOR = (PREVIOUS,)
-PREVIOUS_SHA = "10eafb555c6cd143027ab39f006ec85a17058bfcf2481542a026bfdffef5cfad"
-ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js"]
+PREVIOUS_SHA = "108e8d3d355e59e8d263051b943406b7497af4587687008dfdc69a5a38310c1b"
+ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js","engine-analysis.js"]
 ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"
 LIMIT = 8 * 1024 * 1024
 

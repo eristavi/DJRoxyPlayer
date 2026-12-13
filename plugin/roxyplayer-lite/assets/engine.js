@@ -3,13 +3,12 @@
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
 import {
-	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES, clamp, safeUrl, readMP3Metadata,
-	readRemoteMetadata, analysisFile, scratchEligible, audioContext,
-	decodeFile, wavePeaks, cachedScratch, forgetFile, releaseAnalysis, ScratchVoice,
-} from './engine-media.js?ver=0.0.13';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.13';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.13';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.13';
+	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readMP3Metadata,
+	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
+} from './engine-media.js?ver=0.0.14';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.14';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.14';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.14';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -22,8 +21,10 @@ const clean = value => typeof value === 'string' ? value.slice(0,512) : '';
 const optional = value => typeof value === 'string' ? clean(value) : null;
 const knownDuration = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : NaN;
 let sequence = 0;
-let analysisQueue = Promise.resolve();
-let metadataQueue = Promise.resolve();
+let legacyProviderPromise;
+function loadLegacyProvider() {
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.14').catch(error=>{legacyProviderPromise=null;throw error;});
+}
 
 function displayMetadata(track) {
 	track.metadataTitle = track.titleOverride ?? track.autoTitle;
@@ -51,7 +52,7 @@ function normalizeTrack(raw) {
 		duration: knownDuration(raw.duration),
 		format: clean(raw.format).slice(0,12) || (file ? file.name.split('.').pop().toUpperCase().slice(0,12) : ''),
 		peaks: Array.isArray(raw.peaks) && raw.peaks.length === N && raw.peaks.every(v => Number.isFinite(v) && v >= 0 && v <= 1) ? raw.peaks.slice() : null,
-		metadataChecked: false, metadataPending: false,
+		metadataChecked: false, metadataPending: false, legacyUnavailable: false, scratchUnavailable: false,
 	};
 	displayMetadata(track);
 	return track;
@@ -165,6 +166,8 @@ class Player {
 							this.audio.preload='metadata';
 							if(this.audio.readyState===0&&this.audio.paused&&this.audio.networkState!==this.audio.NETWORK_LOADING&&this.track?.url)this.audio.load();
 							this.prepare();
+						} else if (!this.playing && !this.scratch && this.analysisTask) {
+							this.cancelAnalysis();
 						}
 					} else if (entry.isIntersecting) {
 						const track = this.tracks[Number(entry.target.dataset.roxyplayerIndex)];
@@ -468,11 +471,13 @@ class Player {
 		if(this.scratch) this.finishScratch(false);
 		players.forEach(player=>{ if(player!==this) player.pause(); });
 		if(!handover) this.transport?.beforePlay?.(this);
-		try { audioContext().resume().catch(()=>{}); } catch {}
-		this.visible=true; this.prepare();
+		this.visible=true;
 		const track=this.track;
 		try {
-			await this.audio.play();
+			const playback=this.audio.play();
+			// Start native playback first. Optional analysis may fail independently.
+			try { this.prepare(); } catch {}
+			await playback;
 			return this.track===track&&!this.disposed;
 		} catch(error) {
 			if(this.disposed||this.track!==track||error.name==='AbortError') return false;
@@ -542,12 +547,11 @@ class Player {
 		}
 		track.metadataPending=true;
 		const signal=this.lifetime.signal;
-		const task=metadataQueue.then(async()=>{
+		Promise.resolve().then(async()=>{
 			if(signal.aborted) return;
 			const tags=track.file?await readMP3Metadata(track.file):await readRemoteMetadata(track.src,signal);
-			if(!signal.aborted) { track.metadataChecked=true; this.applyTags(track,tags); }
+			if(!signal.aborted&&!tags.deferred) { track.metadataChecked=true; this.applyTags(track,tags); }
 		}).catch(()=>{}).finally(()=>{ track.metadataPending=false; });
-		metadataQueue=task;
 	}
 
 	applyTags(track,tags) {
@@ -592,51 +596,71 @@ class Player {
 		this.analysisTrack=null;
 		this.analysisComplete=false;
 		this.analysisTask=null;
+		if(this.status?.textContent==='Analyzing…')this.status.textContent=this.track?.peaks?'Audio':'Progress only';
 	}
 
 	prepare(forceScratch=false) {
 		const track=this.track;
-		if(this.disposed||!track?.url||track.demo||!this.visible||!Number.isFinite(track.duration)||track.duration<=0) return null;
+		if(this.disposed||!track?.url||track.demo||!this.visible) return null;
 		this.readMetadata(track);
+		// Stored track duration is display metadata, not trusted analysis admission.
+		const duration=this.audio?.duration;
+		if(this.audio?.readyState<1||!canAnalyzeDuration(duration))return null;
 		if(this.analysisTask) return this.analysisTask;
+		if(track.legacyUnavailable||(forceScratch&&track.scratchUnavailable))return null;
 		if(this.analysisComplete&&!forceScratch)return null;
-		if(track.peaks&&!forceScratch&&track.duration>MAX_SCRATCH_SECONDS)return null;
-		if(track.duration>MAX_WAVE_SECONDS||(track.file&&track.file.size>MAX_INPUT)) return null;
-		// Only the selected, visible recording is decoded. One fetch/decode job
-		// is admitted at a time across all embedded instances.
-		const controller=new AbortController();
+		if(track.peaks&&!forceScratch&&duration>MAX_SCRATCH_SECONDS)return null;
+		if(track.file&&track.file.size>MAX_INPUT)return null;
+		if(hasScratch(track)&&track.peaks)return null;
+		const controller=new AbortController(),signal=controller.signal;
 		this.analysisController=controller;
 		this.analysisTrack=track;
-		if(!track.peaks) this.status.textContent='Analyzing…';
-		const task=analysisQueue.then(async()=>{
-			const signal=controller.signal;
-			if(signal.aborted) return null;
-			const file=await analysisFile(track,signal);
-			if(signal.aborted||!file) return null;
-			// A range-ignorant host may still allow the bounded full analysis.
-			const tags=await readMP3Metadata(file);
-			if(signal.aborted) return null;
-			this.applyTags(track,tags);
-			const buffer=await decodeFile(file,track.duration,signal,track);
-			if(signal.aborted||this.track!==track) return null;
-			track.peaks=wavePeaks(buffer);
-			this.status.textContent='Audio';
-			this.redraw();
-			return scratchEligible(file,track.duration)&&buffer.length*buffer.numberOfChannels*4<=SCRATCH_MAX_BYTES ? buffer : null;
-		}).catch(()=>null).then(buffer=>{
-			if(!controller.signal.aborted&&!this.disposed&&this.track===track&&!track.peaks) {
-				this.status.textContent='Progress only';
-				if(!this.message?.textContent)this.setMessage('Waveform unavailable for this file. Playback is still supported.');
+		if(!track.peaks)this.status.textContent='Analyzing…';
+		this.analysisTask=Promise.resolve().then(async()=>{
+			if(signal.aborted)return {state:'cancelled'};
+			const provider=await loadLegacyProvider();
+			return signal.aborted?{state:'cancelled'}:provider.analyzeTrack(track,signal,duration);
+		}).then(result=>{
+			if(signal.aborted||this.disposed||this.track!==track)return;
+			if(result.tags)this.applyTags(track,result.tags);
+			if(result.state==='ready') {
+				track.peaks=result.peaks;
+				track.scratchUnavailable=!result.scratchEligible;
+				this.analysisComplete=true;
+				this.status.textContent='Audio';
+				this.redraw();
+			} else {
+				if(result.state==='unavailable') {
+					track.legacyUnavailable=true;
+					this.analysisComplete=true;
+				}
+				if(!track.peaks) {
+					this.status.textContent='Progress only';
+					if(result.state==='unavailable'&&!this.message?.textContent)
+						this.setMessage('Waveform unavailable for this file. Playback is still supported.');
+				}
 			}
-			return buffer;
+		}).catch(()=>{
+			if(!signal.aborted&&!this.disposed&&this.track===track) {
+				track.legacyUnavailable=true;
+				this.analysisComplete=true;
+				if(!track.peaks)this.status.textContent='Progress only';
+				if(!this.message?.textContent)this.setMessage('Optional audio analysis unavailable. Playback is still supported.');
+			}
+		}).finally(()=>{
+			if(this.analysisController===controller)this.analysisTask=null;
 		});
-		// Do not retain decoded PCM through a settled promise. Only the bounded
-		// single scratch cache owns a decoded buffer after this job finishes.
-		this.analysisTask=task.then(()=>true).finally(()=>{
-			if(this.analysisController===controller){this.analysisComplete=true;this.analysisTask=null;}
-		});
-		analysisQueue=this.analysisTask.then(()=>{},()=>{});
 		return this.analysisTask;
+	}
+
+	attachScratch(gesture) {
+		if(this.scratch!==gesture)return false;
+		if(gesture.lease)return true;
+		const lease=acquireScratch(gesture.track);
+		if(!lease)return false;
+		gesture.lease=lease;
+		gesture.buffer=lease.buffer;
+		return true;
 	}
 
 	vinylAngle(event) {
@@ -651,21 +675,23 @@ class Player {
 		const resume=this.playing,position=this.time,track=this.track;
 		this.pause();
 		players.forEach(player=>{if(player!==this)player.pause();});
-		const gesture={pointer:event.pointerId,resume,position,track,angle:this.vinylAngle(event),last:performance.now(),rotation:0,buffer:null,voice:null};
+		const gesture={pointer:event.pointerId,resume,position,track,angle:this.vinylAngle(event),last:performance.now(),rotation:0,buffer:null,voice:null,lease:null};
 		this.scratch=gesture; this.el.classList.add(cls('is-scratching'));
 		try { this.vinyl.setPointerCapture(event.pointerId); } catch {}
 		(this.vinyl.ownerDocument.defaultView || window).getComputedStyle(this.vinyl).animationPlayState;
 		gesture.animation=this.vinyl.getAnimations?.().find(a=>a.animationName==='roxyplayer-spin');
 		if(gesture.animation) gesture.animationTime=Number(gesture.animation.currentTime)||0;
 		if(track.demo) return; // Silent illustrative recordings support native seek and jog only.
-		if(this.duration>MAX_SCRATCH_SECONDS||(track.file&&track.file.size>MAX_INPUT)) {
+		if(this.duration>MAX_SCRATCH_SECONDS||!canAnalyzeDuration(this.duration)||(track.file&&track.file.size>MAX_INPUT)) {
 			this.setMessage('Long track: silent vinyl seeking is available. Audible scratching needs a shorter track.'); return;
+		}
+		if(this.audio.readyState<1||!canAnalyzeDuration(this.audio.duration)||this.audio.duration>MAX_SCRATCH_SECONDS||track.legacyUnavailable||track.scratchUnavailable) {
+			this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
 		}
 		try {
 			const ctx=audioContext();
 			gesture.voice=new ScratchVoice(ctx);
-			const cached=cachedScratch(track);
-			if(cached&&ctx.state==='running') { gesture.buffer=cached; this.setMessage(''); return; }
+			if(ctx.state==='running'&&this.attachScratch(gesture)) { this.setMessage(''); return; }
 			this.setMessage('Preparing scratch audio...');
 			// Resume in the trusted pointer event, but do not declare audible
 			// scratching ready until both the context and decoded PCM are ready.
@@ -676,14 +702,13 @@ class Player {
 				new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Audio context unavailable')),5000);}),
 			]).finally(()=>clearTimeout(timer));
 			this.visible=true;
-			const task=cached?Promise.resolve():this.prepare(true);
+			const task=hasScratch(track)?Promise.resolve():this.prepare(true);
 			Promise.all([ready,task]).then(()=>{
 				if(this.scratch!==gesture) return;
-				const buffer=cached||cachedScratch(track);
-				if(ctx.state!=='running'||!buffer||buffer.length*buffer.numberOfChannels*4>SCRATCH_MAX_BYTES) {
+				if(ctx.state!=='running'||!this.attachScratch(gesture)) {
 					this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
 				}
-				gesture.buffer=buffer; this.setMessage('');
+				this.setMessage('');
 			}).catch(()=>{if(this.scratch===gesture)this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');});
 		} catch { this.setMessage('Scratch audio unavailable in this browser. Vinyl seeking still works.'); }
 	}
@@ -704,13 +729,21 @@ class Player {
 			g.animationTime=((g.animationTime+delta/(2*Math.PI)*period)%period+period)%period;
 			g.animation.currentTime=g.animationTime;
 		} else this.vinyl.style.transform='rotate('+g.rotation+'deg)';
-		if(g.buffer&&g.voice)g.voice.play(g.buffer,from,to,dt,this.audio.muted?0:this.audio.volume);
+		if(g.buffer&&g.voice) {
+			try {g.voice.play(g.buffer,from,to,dt,this.audio.muted?0:this.audio.volume);}
+			catch {this.releaseScratchGesture(g);this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');}
+		}
 		this.refreshTime();
+	}
+	releaseScratchGesture(g) {
+		try {g.voice?.stop();} catch {}
+		g.lease?.release();
+		g.lease=null;g.buffer=null;g.voice=null;
 	}
 	finishScratch(resume) {
 		const g=this.scratch;
 		if(!g)return;
-		this.scratch=null;g.voice?.stop();this.el.classList.remove(cls('is-scratching'));
+		this.scratch=null;this.releaseScratchGesture(g);this.el.classList.remove(cls('is-scratching'));
 		if(this.vinyl.hasPointerCapture?.(g.pointer))try{this.vinyl.releasePointerCapture(g.pointer);}catch{}
 		if(this.track===g.track) {this.seek(g.position);if(resume&&g.resume)this.play();}
 	}
@@ -745,17 +778,15 @@ class Player {
 let sender=null, receiver=null;
 
 /** Reuse the bounded metadata queue without creating an audio element. */
-export function probeLauncherMetadata(track, signal) {
+export async function probeLauncherMetadata(track, signal) {
 	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
-	const task = metadataQueue.then(async () => {
+	try {
 		if (signal?.aborted || !track || track.demo) return empty;
 		const url = safeUrl(track.src);
 		const tags = track.file instanceof File ? await readMP3Metadata(track.file) :
 			url ? await readRemoteMetadata(url, signal) : empty;
 		return signal?.aborted ? empty : tags;
-	}).catch(() => empty);
-	metadataQueue = task.then(() => {});
-	return task;
+	} catch { return empty; }
 }
 
 /** A launcher is a transport source, never an embedded or hidden audio player. */
@@ -864,7 +895,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.13';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.14';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
@@ -911,7 +942,7 @@ window.addEventListener('pagehide',event=>{
 	// A navigation never sends a pause command to the independent window.
 	if(event.persisted) {
 		sender?.cancel(false);
-		players.forEach(player=>player.pause());
+		players.forEach(player=>{player.pause();player.cancelAnalysis();});
 		return;
 	}
 	sender?.dispose();

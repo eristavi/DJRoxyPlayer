@@ -12,7 +12,6 @@ export const MAX_WAVE_SECONDS = 900;
 export const MAX_SCRATCH_SECONDS = 360;
 export const SCRATCH_MAX_BYTES = 128 * 1024 * 1024;
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-export const scratchEligible = (file, duration) => !!file && file.size <= MAX_INPUT && Number.isFinite(duration) && duration > 0 && duration <= MAX_SCRATCH_SECONDS;
 
 // Read only the ID3 tag, independently of waveform analysis and file length.
 // Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.
@@ -93,7 +92,7 @@ export async function readMP3Metadata(file){
 export class ScratchVoice{
  constructor(ctx){this.ctx=ctx;this.voices=new Set();this.next=0}
  play(buffer,from,to,dt,volume){
-  const ctx=this.ctx;if(ctx.state!=='running'||volume<=0||Math.abs(to-from)<0.00015)return;
+  const ctx=this.ctx;if(ctx.state!=='running'||volume<=0||Math.abs(to-from)<0.00015||this.voices.size>=8)return;
   const seconds=clamp(dt,.010,.055),n=Math.max(32,Math.round(seconds*ctx.sampleRate));
   // Do not build an audible backlog on devices with slow event delivery.
   const now=ctx.currentTime;if(this.next>now+.045)this.stop();
@@ -102,7 +101,8 @@ export class ScratchVoice{
    const src=buffer.getChannelData(ch),out=grain.getChannelData(ch);
    for(let i=0;i<n;i++){
     const pos=clamp((from+(to-from)*i/(n-1))*buffer.sampleRate,0,src.length-1),k=Math.floor(pos),f=pos-k;
-    out[i]=src[k]+(src[Math.min(k+1,src.length-1)]-src[k])*f;
+    const sample=src[k]+(src[Math.min(k+1,src.length-1)]-src[k])*f;
+    out[i]=Number.isFinite(sample)?clamp(sample,-1,1):0;
    }
   }
   const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=grain;source.connect(gain);gain.connect(ctx.destination);
@@ -206,8 +206,53 @@ async function rangeBytes(url, start, end, signal) {
 	return { data, total: Number(match[3]), type: data.type };
 }
 
-/** The baseline parser reads a virtual file backed by strictly bounded ranges. */
+/**
+ * Bounded, cancellable waiting queue for optional work. Aborting a running
+ * operation does not free its slot until the underlying operation settles.
+ * A null result means the job was not admitted, not that playback failed.
+ */
+export function createOptionalQueue(maxWaiting) {
+	let active = false;
+	const waiting = [];
+	function pump() {
+		if (active || !waiting.length) return;
+		const item = waiting.shift();
+		item.signal?.removeEventListener('abort', item.cancel);
+		if (item.signal?.aborted) { item.resolve(null); pump(); return; }
+		active = true;
+		Promise.resolve().then(() => item.signal?.aborted ? null : item.work())
+			.then(item.resolve, item.reject).finally(() => { active = false; pump(); });
+	}
+	return (signal, work) => new Promise((resolve, reject) => {
+		if (signal?.aborted || (active && waiting.length >= maxWaiting)) { resolve(null); return; }
+		const item = { signal, work, resolve, reject, cancel: null };
+		item.cancel = () => {
+			const index = waiting.indexOf(item);
+			if (index < 0) return;
+			waiting.splice(index, 1);
+			signal?.removeEventListener('abort', item.cancel);
+			resolve(null);
+		};
+		waiting.push(item);
+		signal?.addEventListener('abort', item.cancel, { once: true });
+		pump();
+	});
+}
+
+const metadataQueue = createOptionalQueue(16);
+
+/** One remote metadata reader per document, with a bounded waiting queue. */
 export async function readRemoteMetadata(url, signal) {
+	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
+	if (!signal || signal.aborted || !canProbeUrl(url)) return empty;
+	try {
+		return await metadataQueue(signal, () => readRemoteMetadataNow(url, signal)) ||
+			{ ...empty, deferred: true };
+	} catch { return empty; }
+}
+
+/** The baseline parser reads a virtual file backed by strictly bounded ranges. */
+async function readRemoteMetadataNow(url, signal) {
 	const empty = { coverBlob: null, metadataTitle: '', metadataArtist: '' };
 	try {
 		return await withTimeout(signal, 7000, async (active) => {
@@ -236,9 +281,9 @@ export async function readRemoteMetadata(url, signal) {
 }
 
 /** Fetch a complete eligible selected recording only for waveform/PCM analysis. */
-export async function analysisFile(track, signal) {
+export async function analysisFile(track, signal, duration) {
 	if (track.file) return track.file.size <= MAX_INPUT ? track.file : null;
-	if (!track.src || !Number.isFinite(track.duration) || track.duration <= 0 || track.duration > MAX_WAVE_SECONDS) return null;
+	if (!track.src || !canAnalyzeDuration(duration)) return null;
 	try {
 		return await withTimeout(signal, 15000, async (active) => {
 			const response = await request(track.src, active);
@@ -252,43 +297,6 @@ export async function analysisFile(track, signal) {
 	} catch { return null; }
 }
 
-let context = null;
-let queue = Promise.resolve();
-let scratchCache = null;
-const pending = new Map();
-
-export function audioContext() {
-	const Ctx = window.AudioContext || window.webkitAudioContext;
-	if (!Ctx) throw new Error('Web Audio unavailable');
-	return context ||= new Ctx();
-}
-
-export function forgetFile(key) {
-	if (scratchCache?.key === key) scratchCache = null;
-}
-
-/** Serial decode prevents a collection from decoding all tracks concurrently. */
-export function decodeFile(file, duration, signal, key = file) {
-	if (!file || file.size > MAX_INPUT || !Number.isFinite(duration) || duration <= 0 || duration > MAX_WAVE_SECONDS) return Promise.reject(new Error('Audio outside analysis limits'));
-	if (scratchCache?.key === key) return Promise.resolve(scratchCache.buffer);
-	if (pending.has(file)) return pending.get(file);
-	const job = queue.then(async () => {
-		if (signal?.aborted) throw new Error('Analysis canceled');
-		if (scratchCache?.key === key) return scratchCache.buffer;
-		const buffer = await audioContext().decodeAudioData(await file.arrayBuffer());
-		if (signal?.aborted) throw new Error('Analysis canceled');
-		if (scratchEligible(file, duration) && buffer.length * buffer.numberOfChannels * 4 <= SCRATCH_MAX_BYTES) scratchCache = { key, buffer };
-		return buffer;
-	});
-	pending.set(file, job);
-	queue = job.then(() => pending.delete(file), () => pending.delete(file));
-	return job;
-}
-
-export function cachedScratch(key) {
-	return scratchCache?.key === key ? scratchCache.buffer : null;
-}
-
 /** 180 normalized peak bins, using the original baseline sampling algorithm. */
 export function wavePeaks(buffer) {
 	const peaks = new Array(N).fill(0);
@@ -300,7 +308,10 @@ export function wavePeaks(buffer) {
 			const start = i * block, end = Math.min(data.length, (i + 1) * block);
 			let peak = 0;
 			const step = Math.max(1, Math.floor((end - start) / 2048));
-			for (let j = start; j < end; j += step) peak = Math.max(peak, Math.abs(data[j]));
+			for (let j = start; j < end; j += step) {
+				const sample=data[j];
+				if(Number.isFinite(sample))peak=Math.max(peak,Math.abs(sample));
+			}
 			peaks[i] = Math.max(peaks[i], peak);
 		}
 	}
@@ -308,12 +319,96 @@ export function wavePeaks(buffer) {
 	return peaks.map(p => Math.max(.015, p / max));
 }
 
-/** Release document-owned decode resources when the final player is disposed. */
+/* Shared admission policy and scratch ownership remain available even if
+ * the optional decoder module cannot load. Native playback has no dependency
+ * on that module. */
+export const ANALYSIS_LIMITS = Object.freeze({
+	sampleRate: 44100,
+	pcmBytes: SCRATCH_MAX_BYTES,
+	pcmHeadroomSeconds: 1,
+	waitingJobs: 8,
+	maxWavChunks: 4096,
+	maxSourceRate: 192000,
+});
+const L = ANALYSIS_LIMITS;
+
+export const pcmBytes = (seconds, rate, channels) =>
+	Math.ceil((seconds + L.pcmHeadroomSeconds) * rate) * channels * 4;
+export const finiteDuration = seconds => Number.isFinite(seconds) && seconds > 0 && seconds <= MAX_WAVE_SECONDS;
+
+/** Refuse clearly oversized work before making an optional full-file request.
+ * Unknown channel count is conservatively treated as stereo.
+ */
+export function canAnalyzeDuration(seconds) {
+	return finiteDuration(seconds) && pcmBytes(seconds,L.sampleRate,2) <= L.pcmBytes;
+}
+
+let scratchContext = null;
+let scratch = null;
+
+function dropScratch() {
+	if(!scratch)return;
+	if(scratch.leases) scratch.retired=true;
+	else scratch=null;
+}
+
+export function forgetFile(key) {
+	if(scratch?.key===key)dropScratch();
+}
+
+export function hasScratch(key) {
+	return scratch?.key===key&&!scratch.retired;
+}
+
+/** Only an active vinyl gesture borrows PCM. No queued decode may evict
+ * a borrowed buffer or allocate another legacy PCM buffer while it is held.
+ */
+export function acquireScratch(key) {
+	if(!hasScratch(key))return null;
+	const entry=scratch;
+	entry.leases++;
+	let released=false;
+	return { buffer:entry.buffer, release() {
+		if(released)return;
+		released=true;
+		entry.leases--;
+		if(entry.retired&&!entry.leases&&scratch===entry)scratch=null;
+	}};
+}
+
+/** Live Web Audio is needed only for a trusted scratch gesture. */
+export function audioContext() {
+	const Ctx=window.AudioContext||window.webkitAudioContext;
+	if(!Ctx)throw new Error('Web Audio unavailable');
+	return scratchContext ||= new Ctx();
+}
+
+/** Read only compact cached peaks, without borrowing PCM. */
+export function cachedPeaks(key) {
+	return hasScratch(key)?scratch.peaks:null;
+}
+
+/** Called only by the serial optional decoder. A live lease blocks admission. */
+export function reserveLegacyDecode() {
+	if(scratch?.leases)return false;
+	dropScratch();
+	return true;
+}
+
+/** Admit decoded PCM to the single cache only after the actual-byte check. */
+export function retainScratch(key,buffer,peaks) {
+	const bytes=buffer.length*buffer.numberOfChannels*4;
+	if(scratch?.leases||!Number.isSafeInteger(bytes)||bytes<1||bytes>SCRATCH_MAX_BYTES)return false;
+	scratch={key,buffer,peaks,leases:0,retired:false};
+	return true;
+}
+
+/** Release the single live scratch context. An in-progress offline decode
+ * retains its queue slot until it completes; its cancelled result is dropped.
+ */
 export function releaseAnalysis() {
-	scratchCache = null;
-	if (context) {
-		const old = context;
-		context = null;
-		queue.then(() => old.close()).catch(() => {});
-	}
+	dropScratch();
+	const old=scratchContext;
+	scratchContext=null;
+	if(old)try {old.close().catch(()=>{});} catch {}
 }
