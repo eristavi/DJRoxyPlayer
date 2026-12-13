@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — User guide
 
-This guide describes development version 0.0.25. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
+This guide describes development version 0.0.26. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
 
 ## 1. Install and configure
 
@@ -88,3 +88,9 @@ Back up files and database before updating; replace only RoxyPlayer Lite through
 Deactivation preserves plugin-owned data. Default uninstall also retains that data for reinstall. The explicit uninstall deletion preference in Settings is off by default. If enabled and the schema is compatible, removal targets only owned playlist tables, options, waveform records and queue state. Original audio and artwork are not deleted by the plugin cleanup. Multisite respects site-local opt-ins; newer schemas and a detected companion edition are protected. Destructive cleanup should be tested on a disposable copy before use.
 
 See [security guidance](../SECURITY.md), [license notices](../plugin/roxyplayer-lite/LICENSE-NOTICES.txt) and the [release readiness checklist](RELEASE-CHECKLIST.md).
+
+### Concurrent edits and generation
+
+If another administrator saves a playlist after you opened the editor, your stale save is rejected. Copy any unsaved edits you need, reload and reconcile them with the current saved playlist. If the save response times out or cannot be confirmed, check the saved state before trying again; a timeout does not prove that the server discarded the request.
+
+A generation ticket can become invalid if the source, saved waveform or pending job changes. Reload or check saved status and generate again if needed. Automatic queue scanning rotates through bounded candidate sets rather than repeatedly examining the first pending recordings. A brief competing metadata write may defer a job; the separate three-minute processing lease and ordinary browser-generation workflow remain.

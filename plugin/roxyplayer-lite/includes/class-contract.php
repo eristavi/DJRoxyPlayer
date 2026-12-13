@@ -8,7 +8,7 @@ namespace RoxyPlayer;
 defined( 'ABSPATH' ) || exit;
 
 final class Contract {
-	public const RELEASE_VERSION = '0.0.25';
+	public const RELEASE_VERSION = '0.0.26';
 	public const APPEARANCE_DEFAULTS = array( 'theme' => 'dark', 'accent' => '#F6CB49', 'waveStyle' => 'bars', 'waveHeight' => 72, 'cornerRadius' => 18, 'showArtwork' => true, 'showBranding' => false );
 	public const THEMES = array( 'dark', 'light', 'auto' );
 	public const WAVE_STYLES = array( 'bars', 'rounded', 'line' );

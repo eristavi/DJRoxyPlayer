@@ -3,7 +3,7 @@ Contributors: eristavi
 Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.25
+Stable tag: 0.0.26
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ Vinyl-inspired WordPress audio player with playlists, seekable waveforms, indepe
 
 == Description ==
 
-RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.25; stable release acceptance remains pending.
+RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.26; stable release acceptance remains pending.
 
 * Single Player: one Media Library recording or direct audio URL.
 * Playlist Player: a reusable saved collection managed centrally in RoxyPlayer > Playlists.
@@ -62,6 +62,12 @@ No. This development build has not completed manual audio, responsive, accessibi
 The plugin stores playlists, appearance preferences, compact waveform records and queue state in the native WordPress database. It does not store copies of decoded audio in waveform records. Browser playback and optional analysis request the configured audio and artwork URLs, including external hosts selected by the site owner; those hosts may receive normal request information. Same-site REST/AJAX is used for authorized preview, management and signed waveform reads. The plugin requires no external audio account or telemetry service and does not download remote recordings in PHP. WordPress media URLs remain subject to the site's own file-access policies. Use media you have permission to publish.
 
 == Changelog ==
+
+= 0.0.26 =
+* RP-10.2: reject stale playlist editor saves with exact bounded snapshot revisions under the existing transaction lock. Add a request timeout and truthful uncertain-result recovery; no automatic retry.
+* Rotate bounded pending and failed waveform candidate cursors in the existing site lease; preserve permissions and one automatic decoder owner per site.
+* Coordinate short attachment waveform mutations through a site-local compare-and-swap write guard, recheck lease ownership and source state, and fence older generation tickets on removal and native media replacement. External generated saves also check the expected saved-record state in their existing CAS write.
+* No database table migration, appearance changes or new server dependencies. Native media lifecycle is not a multi-operation transaction; concurrent runtime acceptance remains pending.
 
 = 0.0.25 =
 * RP-10.1: centralize shared appearance defaults and validation choices, playlist/media boundaries, waveform record/generation parameters, rolling-provider limits and release version in a generated configuration contract.

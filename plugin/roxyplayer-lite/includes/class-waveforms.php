@@ -25,6 +25,9 @@ final class Waveforms {
 	public const MP3_MIMES = array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' );
 	private const GENERATE_TICKET_SECONDS = 2100;
 	private const ROUTE = Contract::WAVEFORM_ROUTE;
+	public const EPOCH_META = '_roxyplayer_waveform_epoch_v1';
+	private const WRITE_LOCK = 'roxyplayer_waveform_write_lock_v1';
+	private const WRITE_LOCK_SECONDS = 60;
 
 	/** Browser-side admission uses the same fixed generation contract.
 	 * The server independently validates all submitted records and tickets.
@@ -47,9 +50,94 @@ final class Waveforms {
 	}
 
 	public static function invalidate_meta( mixed $meta_id, int $id, string $key ): void {
-		if ( Schema::available() && in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata' ), true ) && 'attachment' === get_post_type( $id ) ) {
-			delete_post_meta( $id, self::META );
+		if ( ! Schema::available() || ! in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata' ), true ) || 'attachment' !== get_post_type( $id ) ) {
+			return;
 		}
+		// Native media replacement is outside the plugin's write guard.
+		// Fence old tickets immediately, including metadata-only changes;
+		// do not wait until shutdown to cancel an old pending marker.
+		if ( ! str_starts_with( (string) get_post_mime_type( $id ), 'audio/' ) &&
+			! metadata_exists( 'post', $id, self::META ) &&
+			! metadata_exists( 'post', $id, Waveform_Queue::PENDING ) &&
+			! metadata_exists( 'post', $id, self::EPOCH_META ) ) {
+			return;
+		}
+		$epoch = wp_generate_uuid4();
+		update_post_meta( $id, self::EPOCH_META, $epoch );
+		Waveform_Queue::cancel_attachment( $id );
+		delete_post_meta( $id, self::META );
+		Waveform_Queue::source_invalidated( $id, $epoch );
+	}
+
+	/** Fresh source mutation fence; not a media-content hash. */
+	public static function epoch( int $id ): string {
+		wp_cache_delete( $id, 'post_meta' );
+		$value = get_post_meta( $id, self::EPOCH_META, true );
+		return is_string( $value ) ? $value : '';
+	}
+
+	private static function clear_lock_cache(): void {
+		wp_cache_delete( self::WRITE_LOCK, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$alloptions = wp_cache_get( 'alloptions', 'options' );
+		if ( is_array( $alloptions ) && array_key_exists( self::WRITE_LOCK, $alloptions ) ) {
+			wp_cache_delete( 'alloptions', 'options' );
+		}
+	}
+
+	/**
+	 * Short site-local CAS guard for cooperating plugin metadata writers.
+	 * Never held while decoding, fetching media, or waiting for the browser.
+	 * Native upload hooks independently fence stale writes. Fail closed if
+	 * contention, storage failure or expiry prevents confirming ownership.
+	 */
+	public static function with_mutation( callable $operation ): mixed {
+		global $wpdb;
+		if ( ! Schema::available() ) {
+			return self::error( __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) );
+		}
+		$old = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::WRITE_LOCK ) );
+		$busy = static fn() => new \WP_Error( 'roxyplayer_waveform_busy', __( 'Another waveform change is being saved. Check the saved status and try again.', 'roxyplayer-lite' ) );
+		if ( $wpdb->last_error ) {
+			return $busy();
+		}
+		$previous = is_string( $old ) && strlen( $old ) <= 256 ? json_decode( $old, true, 3 ) : null;
+		if ( is_array( $previous ) && is_int( $previous['expires'] ?? null ) && $previous['expires'] > time() ) {
+			return $busy();
+		}
+		$expires = time() + self::WRITE_LOCK_SECONDS;
+		$value = wp_json_encode( array( 'token' => wp_generate_uuid4(), 'expires' => $expires ) );
+		if ( ! is_string( $value ) ) {
+			return $busy();
+		}
+		$count = null === $old ?
+			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $wpdb->options, self::WRITE_LOCK, $value ) ) :
+			$wpdb->query( $wpdb->prepare( "UPDATE %i SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s", $wpdb->options, $value, self::WRITE_LOCK, $old ) );
+		if ( 1 !== $count ) {
+			return $busy();
+		}
+		self::clear_lock_cache();
+		$owns = static function () use ( $wpdb, $value, $expires ): bool {
+			$current = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::WRITE_LOCK ) );
+			return ! $wpdb->last_error && time() < $expires && is_string( $current ) && hash_equals( $value, $current );
+		};
+		try {
+			return $owns() ? $operation( $owns ) : $busy();
+		} finally {
+			// Never release a later owner's guard.
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s AND BINARY option_value = %s', $wpdb->options, self::WRITE_LOCK, $value ) );
+			self::clear_lock_cache();
+		}
+	}
+
+	/** Ticket snapshot changes if a record or pending job is replaced. */
+	private static function attachment_state( int $id ): string {
+		$epoch = self::epoch( $id );
+		return hash( 'sha256', serialize( array( $epoch, get_post_meta( $id, self::META, false ), Waveform_Queue::pending( $id ) ) ) );
+	}
+
+	private static function external_state( ?array $record ): string {
+		return hash( 'sha256', serialize( $record ) );
 	}
 
 	private static function error( string $message ): \WP_Error {
@@ -134,12 +222,20 @@ final class Waveforms {
 		if ( ! is_array( $stat ) || $stat['size'] < 1 ) {
 			return null;
 		}
+		$fingerprint = array(
+			get_current_blog_id(), $id, wp_normalize_path( $path ), $src,
+			$stat['size'], $stat['mtime'], $stat['ctime'], $stat['ino'], $stat['dev'],
+			get_post_mime_type( $id ),
+		);
+		// Preserve the exact existing v1 revision for untouched recordings.
+		// After an invalidation/removal, old records cannot become readable
+		// again even when the file's stat and native duration are unchanged.
+		$epoch = get_post_meta( $id, self::EPOCH_META, true );
+		if ( is_string( $epoch ) && '' !== $epoch ) {
+			$fingerprint[] = $epoch;
+		}
 		$details = array(
-			'revision' => hash( 'sha256', (string) wp_json_encode( array(
-				get_current_blog_id(), $id, wp_normalize_path( $path ), $src,
-				$stat['size'], $stat['mtime'], $stat['ctime'], $stat['ino'], $stat['dev'],
-				get_post_mime_type( $id ),
-			) ) ),
+			'revision' => hash( 'sha256', (string) wp_json_encode( $fingerprint ) ),
 			'size' => (int) $stat['size'],
 			'modified' => (int) $stat['mtime'],
 		);
@@ -234,7 +330,19 @@ final class Waveforms {
 		);
 	}
 
-	public static function save_attachment( int $id, array $parsed, ?string $expected_revision = null, ?string $expected_pending = null ): true|\WP_Error {
+	public static function save_attachment( int $id, array $parsed, ?string $expected_revision = null, ?string $expected_pending = null, ?string $lease_token = null ): true|\WP_Error {
+		if ( ! self::can_edit_attachment( $id ) ) {
+			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
+		}
+		return self::with_mutation( static fn( callable $owns ) => self::save_attachment_locked( $id, $parsed, $expected_revision, $expected_pending, $lease_token, $owns ) );
+	}
+
+	private static function save_attachment_locked( int $id, array $parsed, ?string $expected_revision, ?string $expected_pending, ?string $lease_token, callable $owns, ?string $expected_state = null ): true|\WP_Error {
+		clean_post_cache( $id );
+		$epoch = self::epoch( $id );
+		if ( null !== $expected_state && ! hash_equals( $expected_state, self::attachment_state( $id ) ) ) {
+			return self::error( __( 'The saved waveform or source changed during generation. Check saved status before generating again.', 'roxyplayer-lite' ) );
+		}
 		if ( ! self::can_edit_attachment( $id ) ) {
 			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
 		}
@@ -255,8 +363,14 @@ final class Waveforms {
 			return self::error( __( 'The waveform duration does not match the attachment duration.', 'roxyplayer-lite' ) );
 		}
 		$pending = Waveform_Queue::pending( $id );
-		if ( null !== $expected_pending &&
-			( ! Waveform_Queue::is_pending( $id, $expected_pending ) || self::attachment_record( $id, true ) ) ) {
+		$job_valid = static fn() => null === $expected_pending ||
+			( is_string( $lease_token ) && Waveform_Queue::owns_pending( $id, $expected_pending, $lease_token ) );
+		if ( ! $owns() || ! $job_valid() || ! hash_equals( $epoch, self::epoch( $id ) ) ||
+			( null !== $expected_state && ! hash_equals( $expected_state, self::attachment_state( $id ) ) ) ||
+			! hash_equals( $revision, self::revision( $id, self::attachment_url( $id ) ) ?? '' ) ) {
+			return self::error( __( 'The waveform job or recording changed. Check saved status before trying again.', 'roxyplayer-lite' ) );
+		}
+		if ( null !== $expected_pending && self::attachment_record( $id, true ) ) {
 			return self::error( __( 'The automatic job changed or a waveform already exists.', 'roxyplayer-lite' ) );
 		}
 		if ( null !== $expected_pending ) {
@@ -268,20 +382,27 @@ final class Waveforms {
 		} else {
 			update_post_meta( $id, self::META, $record );
 		}
-		if ( null !== $expected_pending && ! Waveform_Queue::is_pending( $id, $expected_pending ) ) {
-			// An explicit removal/replacement cancelled this queued result.
-			// Delete only this exact record, never a different concurrent import.
-			delete_post_meta( $id, self::META, $record );
-			return self::error( __( 'The automatic job changed during saving.', 'roxyplayer-lite' ) );
+		wp_cache_delete( $id, 'post_meta' );
+		$still_owned = $owns();
+		if ( ! $still_owned || ! $job_valid() || ! hash_equals( $epoch, self::epoch( $id ) ) ||
+			self::attachment_record( $id, true ) !== $record ) {
+			// Do not remove anything if another guard owner may now be
+			// writing. Otherwise discard only this exact, invalid result.
+			if ( $still_owned ) {
+				delete_post_meta( $id, self::META, $record );
+			}
+			return self::error( __( 'The waveform could not be confirmed or the source changed. Check saved status before trying again.', 'roxyplayer-lite' ) );
 		}
-		if ( self::attachment_record( $id, true ) !== $record ) {
-			return self::error( __( 'The waveform could not be saved or the source changed. Please try again.', 'roxyplayer-lite' ) );
+		// Complete the exact pending generation inside the same short guard.
+		Waveform_Queue::clear_pending( $id, $expected_pending ?? $pending );
+		if ( ! $owns() || ! hash_equals( $epoch, self::epoch( $id ) ) ||
+			self::attachment_record( $id, true ) !== $record ) {
+			return self::error( __( 'The waveform or source changed during completion. Check saved status before trying again.', 'roxyplayer-lite' ) );
 		}
-		if ( null === $expected_pending ) {
-			Waveform_Queue::clear_pending( $id, $pending );
-			wp_cache_delete( $id, 'post_meta' );
-			if ( ! Waveform_Queue::pending( $id ) ) {
-				delete_post_meta( $id, Waveform_Queue::FAILED );
+		if ( ! Waveform_Queue::pending( $id ) ) {
+			$failed = get_post_meta( $id, Waveform_Queue::FAILED, true );
+			if ( is_array( $failed ) ) {
+				delete_post_meta( $id, Waveform_Queue::FAILED, $failed );
 			}
 		}
 		return true;
@@ -291,12 +412,24 @@ final class Waveforms {
 		if ( ! self::can_edit_attachment( $id ) ) {
 			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
 		}
-		Waveform_Queue::cancel_attachment( $id );
-		delete_post_meta( $id, self::META );
-		if ( metadata_exists( 'post', $id, self::META ) ) {
-			return self::error( __( 'The waveform could not be removed.', 'roxyplayer-lite' ) );
-		}
-		return true;
+		return self::with_mutation( static function ( callable $owns ) use ( $id ): true|\WP_Error {
+			if ( ! self::can_edit_attachment( $id ) || ! $owns() ) {
+				return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
+			}
+			// Even an empty-slot removal revokes older generation tickets.
+			$epoch = wp_generate_uuid4();
+			update_post_meta( $id, self::EPOCH_META, $epoch );
+			if ( ! $owns() || ! hash_equals( $epoch, self::epoch( $id ) ) ) {
+				return self::error( __( 'The waveform removal could not be confirmed. Check saved status before trying again.', 'roxyplayer-lite' ) );
+			}
+			Waveform_Queue::cancel_attachment( $id );
+			delete_post_meta( $id, self::META );
+			wp_cache_delete( $id, 'post_meta' );
+			if ( ! $owns() || ! hash_equals( $epoch, self::epoch( $id ) ) || metadata_exists( 'post', $id, self::META ) ) {
+				return self::error( __( 'The waveform removal could not be confirmed. Check saved status before trying again.', 'roxyplayer-lite' ) );
+			}
+			return true;
+		} );
 	}
 
 	/**
@@ -304,7 +437,7 @@ final class Waveforms {
 	 * Compare-and-swap prevents simultaneous admin requests from silently
 	 * overwriting unrelated waveform records. Only this owned option is written.
 	 */
-	private static function change_external( string $key, ?array $record ): true|\WP_Error {
+	private static function change_external( string $key, ?array $record, ?string $expected_state = null ): true|\WP_Error {
 		global $wpdb;
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return self::error( __( 'You cannot modify waveform data.', 'roxyplayer-lite' ) );
@@ -342,6 +475,9 @@ final class Waveforms {
 					unset( $map[ $index ] );
 				}
 			}
+			if ( null !== $expected_state && ! hash_equals( $expected_state, self::external_state( self::record( $map[ $key ] ?? null ) ) ) ) {
+				return self::error( __( 'The saved waveform changed during generation. Check saved status before generating again.', 'roxyplayer-lite' ) );
+			}
 			if ( null === $record ) {
 				unset( $map[ $key ] );
 			} else {
@@ -374,14 +510,14 @@ final class Waveforms {
 		return self::error( __( 'The external waveform cache could not be updated safely. Please try again.', 'roxyplayer-lite' ) );
 	}
 
-	public static function save_external( string $url, array $parsed ): true|\WP_Error {
+	public static function save_external( string $url, array $parsed, ?string $expected_state = null ): true|\WP_Error {
 		$normalized = Playlist_Writer::url( $url );
 		if ( is_wp_error( $normalized ) || '' === $normalized ) {
 			return self::error( __( 'Enter a valid direct audio URL.', 'roxyplayer-lite' ) );
 		}
 		$key = self::external_key( $normalized );
 		$record = self::record( self::make_record( $parsed, $key, time() + self::EXTERNAL_TTL ) );
-		return $record ? self::change_external( $key, $record ) : self::error( __( 'Invalid waveform data.', 'roxyplayer-lite' ) );
+		return $record ? self::change_external( $key, $record, $expected_state ) : self::error( __( 'Invalid waveform data.', 'roxyplayer-lite' ) );
 	}
 
 	public static function remove_external( string $url ): true|\WP_Error {
@@ -416,12 +552,12 @@ final class Waveforms {
 			if ( $duration && $duration > self::GENERATE_MAX_SECONDS ) {
 				return self::error( __( 'This recording exceeds the eight-hour generator limit.', 'roxyplayer-lite' ) );
 			}
-			return array( 'kind' => 'media', 'id' => $id, 'url' => $src, 'duration' => $duration ) + $details;
+			return array( 'kind' => 'media', 'id' => $id, 'url' => $src, 'duration' => $duration, 'state' => self::attachment_state( $id ) ) + $details;
 		}
 		if ( 'url' === $kind ) {
 			$src = Playlist_Writer::url( $url );
 			if ( ! is_wp_error( $src ) && '' !== $src ) {
-				return array( 'kind' => 'url', 'id' => 0, 'url' => $src, 'revision' => self::external_key( $src ), 'size' => null, 'modified' => null, 'duration' => null );
+				return array( 'kind' => 'url', 'id' => 0, 'url' => $src, 'revision' => self::external_key( $src ), 'size' => null, 'modified' => null, 'duration' => null, 'state' => self::external_state( self::external_record( $src ) ) );
 			}
 		}
 		return self::error( __( 'Select an audio attachment or enter a valid direct MP3 URL.', 'roxyplayer-lite' ) );
@@ -429,8 +565,8 @@ final class Waveforms {
 
 	private static function generation_signature( array $source, int $expires ): string {
 		$payload = wp_json_encode( array(
-			'generate-v1', get_current_user_id(), $source['kind'], $source['id'],
-			hash( 'sha256', $source['url'] ), $source['revision'], $source['duration'], $expires,
+			'generate-v2', get_current_user_id(), $source['kind'], $source['id'],
+			hash( 'sha256', $source['url'] ), $source['revision'], $source['duration'], $source['state'], $expires,
 		) );
 		return self::sign( (string) $payload );
 	}
@@ -442,7 +578,7 @@ final class Waveforms {
 		}
 		$expires = time() + self::GENERATE_TICKET_SECONDS;
 		$ticket = $expires . '.' . self::generation_signature( $source, $expires );
-		unset( $source['revision'] );
+		unset( $source['revision'], $source['state'] );
 		return $source + array( 'ticket' => $ticket );
 	}
 
@@ -456,7 +592,7 @@ final class Waveforms {
 			return $source;
 		}
 		if ( ! hash_equals( self::generation_signature( $source, (int) $parts[1] ), $parts[2] ) ) {
-			return self::error( __( 'The recording or its metadata changed during generation. No waveform was saved.', 'roxyplayer-lite' ) );
+			return self::error( __( 'The recording, saved waveform or job changed during generation. No generated waveform was saved.', 'roxyplayer-lite' ) );
 		}
 		return $source;
 	}
@@ -496,22 +632,34 @@ final class Waveforms {
 		return $input;
 	}
 
-	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null ): true|\WP_Error {
-		$source = self::authorized_generation_source( $kind, $id, $url, $ticket );
-		if ( is_wp_error( $source ) ) {
-			return $source;
+	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null, ?string $lease_token = null ): true|\WP_Error {
+		if ( ! current_user_can( 'manage_options' ) || ( 'media' === $kind && ! self::can_edit_attachment( $id ) ) ) {
+			return self::error( __( 'You cannot generate waveforms for this source.', 'roxyplayer-lite' ) );
 		}
 		$parsed = self::parse_import( $json );
 		if ( is_wp_error( $parsed ) ) {
 			return $parsed;
 		}
-		if ( $parsed['duration'] > self::GENERATE_MAX_SECONDS ||
-			( $source['duration'] && ! self::duration_matches( $source['duration'], $parsed['duration'] ) ) ) {
-			return self::error( __( 'The generated duration does not match the permitted recording duration.', 'roxyplayer-lite' ) );
-		}
-		return 'media' === $source['kind'] ?
-			self::save_attachment( $source['id'], $parsed, $source['revision'], $expected_pending ) :
-			self::save_external( $source['url'], $parsed );
+		$save = static function ( ?callable $owns = null ) use ( $kind, $id, $url, $ticket, $parsed, $expected_pending, $lease_token ): true|\WP_Error {
+			if ( 'media' === $kind ) {
+				clean_post_cache( $id );
+				wp_cache_delete( $id, 'post_meta' );
+			}
+			// Verify the ticket after acquiring the write guard, not just
+			// before entering the critical section.
+			$source = self::authorized_generation_source( $kind, $id, $url, $ticket );
+			if ( is_wp_error( $source ) ) {
+				return $source;
+			}
+			if ( $parsed['duration'] > self::GENERATE_MAX_SECONDS ||
+				( $source['duration'] && ! self::duration_matches( $source['duration'], $parsed['duration'] ) ) ) {
+				return self::error( __( 'The generated duration does not match the permitted recording duration.', 'roxyplayer-lite' ) );
+			}
+			return 'media' === $source['kind'] ?
+				self::save_attachment_locked( $source['id'], $parsed, $source['revision'], $expected_pending, $lease_token, $owns, $source['state'] ) :
+				self::save_external( $source['url'], $parsed, $source['state'] );
+		};
+		return 'media' === $kind ? self::with_mutation( $save ) : $save();
 	}
 
 	private static function digest( array $record ): string {
@@ -613,6 +761,8 @@ final class Waveforms {
 	public static function delete_owned_data(): void {
 		Waveform_Queue::delete_owned_data();
 		delete_post_meta_by_key( self::META );
+		delete_post_meta_by_key( self::EPOCH_META );
+		delete_option( self::WRITE_LOCK );
 		delete_option( self::EXTERNAL_OPTION );
 		unset( self::$external_cache[ get_current_blog_id() ] );
 	}

@@ -6,11 +6,11 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readLocalMetadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 	normalizeWaveformRef, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.25';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH } from './engine-view.js?ver=0.0.25';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.25';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.25';
-import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.25';
+} from './engine-media.js?ver=0.0.26';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH } from './engine-view.js?ver=0.0.26';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.26';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.26';
+import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.26';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -25,16 +25,16 @@ const knownDuration = value => typeof value === 'number' && Number.isFinite(valu
 let sequence = 0;
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.25').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.26').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.25').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.26').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.25').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.26').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -1136,7 +1136,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.25';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.26';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

@@ -246,6 +246,8 @@
 				delay=20000;
 			} else if(result?.state==='busy') {
 				render('busy',null,null);delay=15000;
+			} else if(result?.state==='scanning') {
+				hidePanel();delay=3000;
 			} else hidePanel();
 		} catch(error) {
 			if(!suspended) {

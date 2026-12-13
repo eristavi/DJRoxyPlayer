@@ -2,8 +2,8 @@
  * Experimental RP-08.7 browser worker. Exact frame-chain indexing on demand,
  * one small PCM window, no byte/time guess, no full-file decode or save.
  */
-import { frameHeader, layout } from './mp3-layout.js?ver=0.0.25';
-import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS } from './contract.js?ver=0.0.25';
+import { frameHeader, layout } from './mp3-layout.js?ver=0.0.26';
+import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS } from './contract.js?ver=0.0.26';
 
 const L=Object.freeze({
 	bytes:ROLLING_MAX_BYTES,seconds:ROLLING_MAX_SECONDS,window:ROLLING_WINDOW_SECONDS,preroll:2,range:512*1024,
