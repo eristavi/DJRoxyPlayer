@@ -251,11 +251,11 @@ final class Waveforms {
 		if ( ! self::can_edit_attachment( $id ) ) {
 			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
 		}
+		Waveform_Queue::cancel_attachment( $id );
 		delete_post_meta( $id, self::META );
 		if ( metadata_exists( 'post', $id, self::META ) ) {
 			return self::error( __( 'The waveform could not be removed.', 'roxyplayer-lite' ) );
 		}
-		Waveform_Queue::cancel_attachment( $id );
 		return true;
 	}
 

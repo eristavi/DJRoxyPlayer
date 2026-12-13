@@ -30,9 +30,10 @@ final class Waveform_Queue {
 	}
 
 	private static function mp3( int $id ): bool {
-		return 'attachment' === get_post_type( $id ) &&
-			in_array( get_post_mime_type( $id ), array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' ), true ) &&
-			! in_array( get_post_status( $id ), array( 'trash', 'auto-draft' ), true );
+		$post = get_post( $id );
+		return $post && 'attachment' === $post->post_type &&
+			in_array( $post->post_mime_type, array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' ), true ) &&
+			! in_array( $post->post_status, array( 'trash', 'auto-draft' ), true );
 	}
 
 	public static function touch( int $id ): void {
@@ -337,6 +338,7 @@ final class Waveform_Queue {
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'workerUrl' => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/waveform-mp3-worker.js', $plugin_file ) ),
 			'nonce' => wp_create_nonce( self::NONCE ),
+			'manageUrl' => add_query_arg( 'page', 'roxyplayer-waveforms', admin_url( 'admin.php' ) ),
 			'timeout' => Waveforms::GENERATE_TIMEOUT * 1000,
 			'strings' => array(
 				'title' => __( 'RoxyPlayer · Waveform generation', 'roxyplayer-lite' ),
@@ -350,6 +352,7 @@ final class Waveform_Queue {
 				'resume' => __( 'Resume', 'roxyplayer-lite' ),
 				'paused' => __( 'Paused. Recording remains available; generation will restart on resume.', 'roxyplayer-lite' ),
 				'manage' => __( 'Manage waveform', 'roxyplayer-lite' ),
+				'dismiss' => __( 'Dismiss', 'roxyplayer-lite' ),
 				'pending' => __( 'Waiting for a compatible administrator browser.', 'roxyplayer-lite' ),
 				'unsupported' => __( 'Waveform queued. This browser cannot generate it; use a compatible browser or manual import.', 'roxyplayer-lite' ),
 				'network' => __( 'Generation needs consistent readable byte ranges. Check the audio host, then retry in Waveforms.', 'roxyplayer-lite' ),
