@@ -38,11 +38,17 @@ rpci_playlist_assert( is_array( $tracks ) && count( $tracks ) === 2 && $tracks[0
 rpci_playlist_assert( $repo->summary( $id ) === array( 'track_count' => 2, 'known_seconds' => 135.5, 'unknown_count' => 1 ), 'Duration summary mismatch.' );
 $first_id = (int) $tracks[0]['id'];
 $second_id = (int) $tracks[1]['id'];
+$input['revision'] = $repo->editor_snapshot( $id )['revision'];
+$stale = $input;
 $input['tracks'] = array_reverse( $tracks );
 $input['tracks'][0]['title_override'] = 'URL override';
 $input['tracks'][1]['artwork_attachment_id'] = null;
 rpci_playlist_assert( $writer->save( $id, $input ) === $id, 'Edit failed.' );
 $edited = $repo->tracks( $id );
+$stale['name'] = 'Must not overwrite newer edit';
+$conflict = $writer->save( $id, $stale );
+rpci_playlist_assert( is_wp_error( $conflict ) && 'roxyplayer_playlist_conflict' === $conflict->get_error_code(), 'Stale editor revision accepted.' );
+$input['revision'] = $repo->editor_snapshot( $id )['revision'];
 rpci_playlist_assert( (int) $edited[0]['id'] === $second_id && (int) $edited[1]['id'] === $first_id, 'Reorder lost stable IDs.' );
 rpci_playlist_assert( $edited[0]['title_override'] === 'URL override' && $edited[1]['artwork_attachment_id'] === null, 'Metadata or original artwork restoration failed.' );
 
@@ -54,14 +60,17 @@ rpci_playlist_assert( count( $copied ) === 2 && $copied[0]['title_override'] ===
 $bad = $input;
 $bad['name'] = 'Must not persist';
 $bad['tracks'][0]['external_url'] = 'javascript:alert(1)';
-rpci_playlist_assert( is_wp_error( $writer->save( $id, $bad ) ), 'Invalid URL accepted.' );
+$rejected = $writer->save( $id, $bad );
+rpci_playlist_assert( is_wp_error( $rejected ) && 'roxyplayer_invalid_playlist' === $rejected->get_error_code(), 'Invalid URL accepted.' );
 rpci_playlist_assert( $repo->find( $id )['name'] === $input['name'], 'Failed validation modified playlist.' );
 $bad = $input;
 $bad['tracks'][0]['id'] = $copied[0]['id'];
-rpci_playlist_assert( is_wp_error( $writer->save( $id, $bad ) ), 'Foreign track ID accepted.' );
+$rejected = $writer->save( $id, $bad );
+rpci_playlist_assert( is_wp_error( $rejected ) && 'roxyplayer_invalid_playlist' === $rejected->get_error_code(), 'Foreign track ID accepted.' );
 $bad = $input;
 $bad['tracks'][1]['attachment_id'] = $image;
-rpci_playlist_assert( is_wp_error( $writer->save( $id, $bad ) ), 'Image accepted as audio.' );
+$rejected = $writer->save( $id, $bad );
+rpci_playlist_assert( is_wp_error( $rejected ) && 'roxyplayer_invalid_playlist' === $rejected->get_error_code(), 'Image accepted as audio.' );
 rpci_playlist_assert( count( $repo->tracks( $id ) ) === 2, 'Validation failure changed tracks.' );
 
 $input['tracks'] = array( $edited[0] );

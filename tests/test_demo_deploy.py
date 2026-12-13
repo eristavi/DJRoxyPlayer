@@ -2,11 +2,13 @@
 import hashlib
 import importlib.util
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 spec = importlib.util.spec_from_file_location(
     "demo_deploy", Path(__file__).resolve().parents[1] / "tools" / "demo-deploy.py")
 deploy = importlib.util.module_from_spec(spec)
@@ -41,46 +43,50 @@ class InstallerContract(unittest.TestCase):
         with self.assertRaises(deploy.Stop):
             deploy.action_link(deploy.Page(row.replace(b"roxyplayer-lite%2Froxyplayer-lite.php", b"unrelated%2Fplugin.php")).links, "deactivate")
 
-    def test_archive_rejects_unexpected_entries(self):
+    def test_archive_identity_and_checksum(self):
         with tempfile.TemporaryDirectory() as folder:
-            p = Path(folder) / "test.zip"
-            with ZipFile(p, "w") as archive:
-                archive.writestr(deploy.PLUGIN, "<?php\n * Version: 0.0.1\n")
-                archive.writestr("other/plugin.php", "<?php")
+            p = Path(folder) / f"roxyplayer-lite-{deploy.TARGET}.zip"
+            header = ("<?php\n * Plugin Name: RoxyPlayer Lite\n"
+                      f" * Version: {deploy.TARGET}\n * Text Domain: roxyplayer-lite\n")
+            entries = {"roxyplayer-lite/" + name: b"fixture" for name in deploy.runtime_files()}
+            entries[deploy.PLUGIN] = header.encode()
+            def write_zip(files):
+                with ZipFile(p, "w") as archive:
+                    for name, data in files.items():
+                        archive.writestr(name, data)
+                p.with_name(p.name + ".sha256").write_text(
+                    hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.name + "\n",
+                    encoding="ascii")
+            write_zip(entries)
+            self.assertEqual(deploy.checked_zip(p, deploy.TARGET), p.read_bytes())
             with self.assertRaises(deploy.Stop):
                 deploy.checked_zip(p, "0.0.1")
-            with ZipFile(p, "w") as archive:
-                archive.writestr(deploy.PLUGIN, "<?php\n * Version: 0.0.1\n")
+            p.with_name(p.name + ".sha256").write_text("0" * 64, encoding="ascii")
             with self.assertRaises(deploy.Stop):
-                deploy.checked_zip(p, "0.0.1", "0" * 64)
-
-
-    def test_receiver_verifies_all_assets_without_mutation(self):
-        names = deploy.ENGINE_ASSETS + ["brand.svg"]
-        raw = {name: name.encode() for name in names}
-        digests = {name: hashlib.sha256(data).hexdigest() for name, data in raw.items()}
-        shell = (f'<html><head><link id="roxyplayer-engine-css" href="{deploy.ASSET_PATH}engine.css?ver={deploy.TARGET}"></head>'
-                 f'<body data-roxyplayer-window><div data-roxyplayer-deck></div><button data-roxyplayer-load></button><input data-roxyplayer-files>'
-                 f'<script type="module" src="{deploy.ASSET_PATH}engine.js?ver={deploy.TARGET}"></script></body></html>').encode()
-        requested = []
-
-        def response(client, target, data=None, **kwargs):
-            self.assertIsNone(data)
-            requested.append(target)
-            if target == "/?roxyplayer_window=1":
-                return shell
-            return raw[target.split("/")[-1].split("?")[0]]
-
-        with patch.object(deploy.Client, "request", response):
-            deploy.Client().verify_engine(digests)
-            self.assertEqual(len(requested), len(names) + 1)
-            raw["engine-media.js"] = b"wrong bytes"
+                deploy.checked_zip(p, deploy.TARGET)
+            write_zip({**entries, "other/plugin.php": b"<?php"})
             with self.assertRaises(deploy.Stop):
-                deploy.Client().verify_engine(digests)
-            raw["engine-media.js"] = b"engine-media.js"
-            shell += b'<script src="/unrelated.js"></script>'
+                deploy.checked_zip(p, deploy.TARGET)
+            write_zip({**entries, deploy.PLUGIN: header.replace("RoxyPlayer Lite", "Other plugin").encode()})
             with self.assertRaises(deploy.Stop):
-                deploy.Client().verify_engine(digests)
+                deploy.checked_zip(p, deploy.TARGET)
+            missing = dict(entries)
+            missing.pop(next(name for name in missing if name.endswith("engine.js")))
+            write_zip(missing)
+            with self.assertRaises(deploy.Stop):
+                deploy.checked_zip(p, deploy.TARGET)
+
+    def test_missing_native_overwrite_is_not_a_forced_install(self):
+        # The old live receiver verifier was retired; its runtime asset/isolation
+        # assertions are exercised in engine-browser.py against local WordPress.
+        client = deploy.Client()
+        previous = {"version": deploy.PREVIOUS, "active": True, "links": []}
+        form = b'<form method="post" enctype="multipart/form-data" action="update.php?action=upload-plugin"><input type="file" name="pluginzip"><input type="hidden" name="_wpnonce" value="abcdef1234"></form>'
+        with patch.object(client, "request", side_effect=[form, b"Destination folder already exists."]) as request, \
+             patch.object(client, "plugin_state", return_value=previous):
+            with self.assertRaisesRegex(deploy.Stop, "replacement"):
+                client.install(deploy.TARGET, b"fixture ZIP", previous)
+            self.assertEqual(request.call_count, 2)
 
 
 if __name__ == "__main__":

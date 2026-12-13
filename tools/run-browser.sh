@@ -62,7 +62,11 @@ for i in $(seq 1 30); do
   sleep 1
 done
 mkdir -p "$root/test-results"
-if ! python3 "$root/tests/playlists-browser.py" || ! python3 "$root/tests/engine-browser.py"; then
+# Run both suites even if one fails; retain both independent diagnostics.
+failed=0
+python3 "$root/tests/playlists-browser.py" || failed=1
+python3 "$root/tests/engine-browser.py" || failed=1
+if [ "$failed" -ne 0 ]; then
   tail -n 70 "$fixtures/server.log"
   exit 1
 fi
