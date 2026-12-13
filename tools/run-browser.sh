@@ -48,6 +48,9 @@ export RP_CI_AUDIO_URL="$(wp_cmd eval "echo wp_get_attachment_url( (int) getenv(
 python3 "$root/tools/engine-fixtures.py" "$fixtures"
 export RP_CI_ENGINE_AUDIO_ID="$(wp_cmd media import "$fixtures/ci-engine.wav" --title='CI engine tone' --porcelain)"
 export RP_CI_ENGINE_MP3_ID="$(wp_cmd media import "$fixtures/ci-engine.mp3" --title='CI tagged recording' --porcelain)"
+export RP_CI_UNTAGGED_MP3_ID="$(wp_cmd media import "$fixtures/ci-untagged.mp3" --title='Unrelated attachment post title' --porcelain)"
+# Confirm this exercises real extracted ID3 metadata, not a manually set post title.
+wp_cmd eval 'if ( ( wp_get_attachment_metadata( (int) getenv("RP_CI_ENGINE_MP3_ID") )["title"] ?? null ) !== "Embedded fixture title" || ! empty( wp_get_attachment_metadata( (int) getenv("RP_CI_UNTAGGED_MP3_ID") )["title"] ) ) { WP_CLI::error("Incorrect native title fixtures."); }'
 export RP_CI_ENGINE_LONG_ID="$(wp_cmd media import "$fixtures/ci-engine-long.wav" --title='CI long recording' --porcelain)"
 export RP_CI_ENGINE_PAGE="$(wp_cmd post create --post_type=page --post_status=publish --post_name=rp-engine-ci --post_title='Engine CI' --post_content='Native engine fixture' --porcelain)"
 export RP_CI_FIXTURE_DIR="$fixtures"

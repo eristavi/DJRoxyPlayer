@@ -13,27 +13,30 @@ AUDIO = os.environ["RP_CI_AUDIO_ID"]
 COVER = os.environ["RP_CI_COVER_ID"]
 ART = os.environ["RP_CI_ART_ID"]
 AUDIO_URL = os.environ["RP_CI_AUDIO_URL"]
+TAGGED = os.environ["RP_CI_ENGINE_MP3_ID"]
+UNTAGGED = os.environ["RP_CI_UNTAGGED_MP3_ID"]
 
 
 def click_action(page, action, scope=None):
     (scope or page).locator(f'[data-roxyplayer-action="{action}"]').first.click()
 
 
-def choose_media(page, attachment_id):
+def choose_media(page, *attachment_ids):
     modal = page.locator(".media-modal")
     expect(modal).to_have_count(1, timeout=15000)
     expect(modal).to_be_visible(timeout=15000)
     tab = modal.get_by_role('tab', name='Media Library', exact=True)
     if tab.count() and tab.get_attribute('aria-selected') != 'true':
         tab.click()
-    item = modal.locator(f'.attachment[data-id="{attachment_id}"]').first
-    try:
-        expect(item).to_be_visible(timeout=15000)
-    except AssertionError:
-        page.screenshot(path=str(OUT / f'{BROWSER}-media-picker-failure.png'))
-        print('Native media picker: ' + modal.inner_text()[:1000])
-        raise
-    item.click()
+    for attachment_id in attachment_ids:
+        item = modal.locator(f'.attachment[data-id="{attachment_id}"]').first
+        try:
+            expect(item).to_be_visible(timeout=15000)
+        except AssertionError:
+            page.screenshot(path=str(OUT / f'{BROWSER}-media-picker-failure.png'))
+            print('Native media picker: ' + modal.inner_text()[:1000])
+            raise
+        item.click()
     button = modal.locator(".media-button-select").first
     expect(button).to_be_enabled()
     button.click()
@@ -156,12 +159,26 @@ with sync_playwright() as playwright:
     reference.close()
     page.set_viewport_size({"width": 1440, "height": 1050})
 
+    # Select both real MP3 attachments via WordPress's native media picker.
+    # The post title, embedded song title and filename are deliberately different.
+    click_action(page, "media")
+    choose_media(page, TAGGED, UNTAGGED)
+    expect(rows).to_have_count(4)
+    expect(rows.nth(2).locator('[data-roxyplayer-field="title_override"]')).to_have_value("Embedded fixture title")
+    expect(rows.nth(2).locator('[data-roxyplayer-field="artist_override"]')).to_have_value("Embedded fixture artist")
+    expect(rows.nth(3).locator('[data-roxyplayer-field="title_override"]')).to_have_value("ci-untagged.mp3")
+
     with page.expect_navigation(wait_until="load", timeout=30000):
         page.get_by_role("button", name="Save Playlist", exact=True).first.click()
     expect(page.locator("[data-roxyplayer-notice]")).to_contain_text("Playlist saved", timeout=15000)
     expect(page.locator("[data-roxyplayer-notice]")).to_be_visible()
     assert not errors, errors
-    expect(rows).to_have_count(2)
+    expect(rows).to_have_count(4)
+    expect(rows.nth(2).locator('[data-roxyplayer-field="title_override"]')).to_have_value("Embedded fixture title")
+    expect(rows.nth(3).locator('[data-roxyplayer-field="title_override"]')).to_have_value("ci-untagged.mp3")
+    tagged_title = rows.nth(2).locator('[data-roxyplayer-field="title_override"]')
+    tagged_title.fill("Manual MP3 title")
+    tagged_title.press("Enter")
     expect(rows.nth(1).locator('[data-roxyplayer-field="title_override"]')).to_have_value("Edited native title")
     expect(rows.nth(1).locator('[data-roxyplayer-field="artist_override"]')).to_have_value("Edited artist")
     expect(rows.nth(1).locator(".roxyplayer-record-label img")).to_be_visible()
@@ -175,7 +192,9 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name="Save Playlist", exact=True).first.click()
     expect(page.locator("[data-roxyplayer-notice]")).to_contain_text("Playlist saved", timeout=15000)
 
-    expect(rows).to_have_count(2)
+    expect(rows).to_have_count(4)
+    expect(rows.nth(2).locator('[data-roxyplayer-field="title_override"]')).to_have_value("Manual MP3 title")
+    expect(rows.nth(3).locator('[data-roxyplayer-field="title_override"]')).to_have_value("ci-untagged.mp3")
     expect(rows.nth(1).locator(".roxyplayer-record-label img")).to_have_count(0)
     page.goto(ADMIN)
     expect(page.locator(".roxyplayer-playlist-link")).to_have_text("CI Native Playlist")

@@ -212,6 +212,17 @@ final class Engine_Source {
 	}
 
 	/**
+	 * Resolve a nonblank embedded song title from native attachment metadata.
+	 *
+	 * @param mixed $value Stored audio title tag.
+	 * @return string|null Valid title, or null when the tag is absent.
+	 */
+	public static function song_title( mixed $value ): ?string {
+		$title = self::text( $value );
+		return null === $title || '' === $title ? null : $title;
+	}
+
+	/**
 	 * Resolve one native Media Library or direct URL track.
 	 *
 	 * @param array $row Playlist entry or equivalent single-track attributes.
@@ -236,7 +247,7 @@ final class Engine_Source {
 				$meta    = wp_get_attachment_metadata( $id );
 				$meta    = is_array( $meta ) ? $meta : array();
 				$artwork = $this->image( (int) get_post_thumbnail_id( $id ), $preview );
-				$title   = self::text( $meta['title'] ?? null ) ?? $title;
+				$title   = self::song_title( $meta['title'] ?? null );
 				$artist  = self::text( $meta['artist'] ?? null ) ?? $artist;
 				$length  = $meta['length'] ?? $length;
 			}

@@ -1,5 +1,10 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.1 — development candidate
+
+* RP-13.2: resolve a native media track's default title from its embedded song title, not the attachment post title. Expose the stored title to the authorized native media picker; use the filename when no nonblank tag exists and preserve explicit overrides.
+* Add real tagged and tagless MP3 regression fixtures, native picker/save/reopen coverage and current metadata precedence checks. No schema, media-file or approved design changes.
+
 ## 1.0.0
 
 * First public GitHub release, authorized by the maintainer after full v0.0.39 CI and exact-package merge verification.

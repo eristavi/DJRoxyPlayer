@@ -21,6 +21,30 @@ final class Playlist_Admin {
 	 */
 	public static function register(): void {
 		add_action( 'wp_ajax_roxyplayer_playlist_mutation', array( self::class, 'mutate' ) );
+		add_filter( 'wp_prepare_attachment_for_js', array( self::class, 'media_picker_title' ), 10, 3 );
+	}
+
+	/**
+	 * Include the embedded song title in the authorized native media picker.
+	 *
+	 * Core omits the title from its JavaScript ID3 field list; its top-level
+	 * title is the attachment post title, not necessarily the song title.
+	 * Use the metadata already read by WordPress without reopening the audio.
+	 *
+	 * @param array    $response   Native attachment response.
+	 * @param \WP_Post $attachment Attachment represented by the response.
+	 * @param mixed    $metadata   Native attachment metadata.
+	 * @return array Response with an owned field for readable audio only.
+	 */
+	public static function media_picker_title( array $response, \WP_Post $attachment, mixed $metadata ): array {
+		if ( ! is_admin() || ! current_user_can( 'manage_options' ) ||
+			! str_starts_with( (string) $attachment->post_mime_type, 'audio/' ) ||
+			! Engine_Source::readable_attachment( (int) $attachment->ID, true ) ) {
+			return $response;
+		}
+
+		$response['roxyplayer_song_title'] = Engine_Source::song_title( is_array( $metadata ) ? ( $metadata['title'] ?? null ) : null );
+		return $response;
 	}
 
 	/**
@@ -169,9 +193,9 @@ final class Playlist_Admin {
 
 		return array(
 			'id'       => $id,
-			'title'    => $metadata['title'] ?? '',
+			'title'    => Engine_Source::song_title( $metadata['title'] ?? null ) ?? '',
 			'artist'   => $metadata['artist'] ?? '',
-			'filename' => $url ? wp_basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ) : $post->post_title,
+			'filename' => $url ? rawurldecode( wp_basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ) ) : $post->post_title,
 			'duration' => isset( $metadata['length'] ) && is_numeric( $metadata['length'] ) ? (float) $metadata['length'] : null,
 			'cover'    => $cover ? $cover : '',
 			'url'      => $url ? $url : '',

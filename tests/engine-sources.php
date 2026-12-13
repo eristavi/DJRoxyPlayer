@@ -20,6 +20,25 @@ $adapter = new Engine_Source();
 $public_track = $adapter->track( array( 'source_type' => 'media', 'attachment_id' => $public, 'title_override' => 'Manual title', 'artist_override' => '' ) );
 rpci_engine_assert( '' !== $public_track['src'] && 'Manual title' === $public_track['titleOverride'] && '' === $public_track['artistOverride'], 'Public media or explicit overrides lost.' );
 
+// Live native metadata, not the attachment post title or an old snapshot.
+$original_metadata = wp_get_attachment_metadata( $public );
+$metadata = is_array( $original_metadata ) ? $original_metadata : array();
+$metadata['title'] = 'Embedded song title';
+wp_update_attachment_metadata( $public, $metadata );
+$automatic = array( 'source_type' => 'media', 'attachment_id' => $public, 'auto_title' => 'Old snapshot' );
+$track = $adapter->track( $automatic );
+rpci_engine_assert( 'Embedded song title' === $track['autoTitle'] && null === $track['titleOverride'], 'Native song tag did not win.' );
+$metadata['title'] = '0';
+wp_update_attachment_metadata( $public, $metadata );
+rpci_engine_assert( '0' === $adapter->track( $automatic )['autoTitle'], 'Valid numeric-looking song title lost.' );
+$metadata['title'] = "  \t ";
+wp_update_attachment_metadata( $public, $metadata );
+$track = $adapter->track( $automatic );
+rpci_engine_assert( null === $track['autoTitle'] && 'ci-audio' === $track['fallbackTitle'], 'Blank title did not use the filename fallback.' );
+$automatic['title_override'] = 'Explicit custom title';
+rpci_engine_assert( 'Explicit custom title' === $adapter->track( $automatic )['titleOverride'], 'Manual override lost.' );
+wp_update_attachment_metadata( $public, $original_metadata );
+
 $parent = wp_insert_post( array( 'post_title' => 'Protected CI parent', 'post_status' => 'private', 'post_type' => 'post' ), true );
 $private = wp_insert_attachment( array( 'post_title' => 'Private audio metadata', 'post_mime_type' => 'audio/mpeg', 'post_status' => 'inherit', 'post_parent' => $parent ), false, $parent, true );
 update_post_meta( $private, '_wp_attached_file', 'private-audio.mp3' );
