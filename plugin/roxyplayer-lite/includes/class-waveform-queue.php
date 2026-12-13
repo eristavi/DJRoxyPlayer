@@ -1,6 +1,6 @@
 <?php
 /**
- * Durable MP3 upload queue; browser workers, never PHP audio decoding.
+ * Durable MP3 upload queue; browser workers and explicit local CLI provider.
  * @package RoxyPlayer
  */
 
@@ -258,6 +258,57 @@ final class Waveform_Queue {
 		return array( 'state' => 'idle' );
 	}
 
+	/** The explicitly invoked CLI provider shares the browser's site lease,
+	 * source ticket, pending marker and insert-only save. No web execution path.
+	 * Failed local decoding leaves the job pending for browser/manual recovery.
+	 */
+	public static function process_local( callable $generate ): array {
+		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
+			! get_current_user_id() || ! current_user_can( 'manage_options' ) ) {
+			throw new \RuntimeException( 'An authorized WordPress CLI administrator is required.' );
+		}
+		$job = self::claim();
+		if ( 'ready' !== $job['state'] ) {
+			return $job;
+		}
+		$token = $job['lease'];
+		$id = $job['source']['id'];
+		try {
+			$lease = self::owned( $token );
+			if ( ! $lease ) {
+				throw new \RuntimeException( 'The waveform job is no longer owned.' );
+			}
+			$marker = $lease['value']['marker'];
+			$renew = static function () use ( $token, $id, $marker ): void {
+				$lease = self::owned( $token );
+				clean_post_cache( $id );
+				if ( ! $lease || ! Waveforms::can_edit_attachment( $id ) ||
+					! self::is_pending( $id, $marker ) ) {
+					throw new \RuntimeException( 'The waveform job, source or permission changed.' );
+				}
+				$value = $lease['value'];
+				$value['expires'] = max( $value['expires'] + 1, time() + self::LEASE_SECONDS );
+				if ( ! self::write_lease( $lease['raw'], $value ) ) {
+					throw new \RuntimeException( 'The waveform lease changed.' );
+				}
+			};
+			$renew();
+			$json = $generate( $job['source'], $renew );
+			$renew();
+			$result = Waveforms::save_generated( 'media', $id, '', $job['source']['ticket'], $json, $marker );
+			if ( is_wp_error( $result ) ) {
+				throw new \RuntimeException( 'The waveform was not saved; check the recording, source revision and existing waveform in WordPress.' );
+			}
+			self::clear_pending( $id, $marker );
+			if ( ! self::pending( $id ) ) {
+				delete_post_meta( $id, self::FAILED );
+			}
+			return array( 'state' => 'saved', 'id' => $id );
+		} finally {
+			self::release( $token );
+		}
+	}
+
 	private static function posted( string $key ): string {
 		return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : '';
 	}
@@ -356,7 +407,7 @@ final class Waveform_Queue {
 				'decode' => __( 'Generating waveform…', 'roxyplayer-lite' ),
 				'save' => __( 'Saving waveform…', 'roxyplayer-lite' ),
 				'saved' => __( 'Waveform ready.', 'roxyplayer-lite' ),
-				'busy' => __( 'Another administrator or tab is generating a waveform.', 'roxyplayer-lite' ),
+				'busy' => __( 'Another waveform job is running.', 'roxyplayer-lite' ),
 				'pause' => __( 'Pause', 'roxyplayer-lite' ),
 				'resume' => __( 'Resume', 'roxyplayer-lite' ),
 				'paused' => __( 'Paused. Recording remains available; generation will restart on resume.', 'roxyplayer-lite' ),

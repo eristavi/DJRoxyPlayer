@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoxyPlayer Lite
  * Description: WordPress-native audio playlists, shared player engine, global appearance settings and native Single, Playlist and Pop-out Player blocks.
- * Version: 0.0.17
+ * Version: 0.0.18
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Author: Revaz Eristavi
@@ -38,6 +38,12 @@ Settings_Admin::register();
 Waveforms::register();
 Waveform_Admin::register();
 Waveform_Queue::register( __FILE__ );
+
+// Optional local processing is loaded only inside an explicit WP-CLI process.
+if ( defined( 'WP_CLI' ) && WP_CLI && 'cli' === PHP_SAPI ) {
+	require_once __DIR__ . '/includes/class-waveform-local.php';
+	\WP_CLI::add_command( 'roxyplayer waveform process', array( Waveform_Local::class, 'command' ) );
+}
 add_action( 'init', array( Blocks::class, 'register' ) );
 add_action( 'rest_api_init', array( Blocks::class, 'rest_routes' ) );
 add_filter( 'query_vars', array( Engine::class, 'query_vars' ) );

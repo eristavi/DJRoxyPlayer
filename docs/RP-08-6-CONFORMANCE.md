@@ -1,0 +1,31 @@
+# RP-08.6 — Optional offline/local server processing (0.0.18)
+
+Base: c0cbf3b2055fcd92e74059b91a0c252f66c93ec5. RP-08.5.1 v0.0.17 installed and activated on btcy.eu (run 49085554953). Owner authorized the next development batch with the existing design lock and direct demo policy unchanged.
+
+## Operator contract
+
+The native browser generator and progress panel remain the default. A site operator may explicitly invoke a local alternative for **one pending Media Library MP3** using the site's existing WP-CLI environment. It requires 64-bit Linux, PHP CLI POSIX and process/stream support, an explicitly specified trusted FFmpeg executable installed by the operator, and a non-root site account with an authorized WordPress administrator identity. No external service, binary bundled/downloaded, automatic dependency installation, shell command construction, scheduled task, web endpoint, upload decoding, external URL processing or new frontend/admin setting. Other codecs, historical media without a pending marker, and failed jobs remain handled through the existing manual Waveforms workflow.
+
+Example from the WordPress installation directory (adapt the administrator, binary path and --url for Multisite):
+
+```sh
+wp roxyplayer waveform process --user=admin --ffmpeg=/usr/bin/ffmpeg
+```
+
+This is a blocking **CLI** command only, never a blocking web request. If another automatic browser/CLI job holds the site's lease, it exits without work. Local processing failures after claim leave a valid pending marker for a compatible browser or a subsequent explicit invocation; existing source-admission failures retain the previous queue's recovery behavior. No automatic retry loop. Existing explicit imports are not overwritten. A failed prior browser job may be recovered with the existing manual import/generate UI, not automatically requeued by this command.
+
+For fully unattended generation an operator must separately configure an external service or scheduler to invoke this command as the site user. This batch does not enable any service, cron job, or decoder on btcy.eu. Use a patched trusted FFmpeg binary and OS-level CPU/memory/time limits, filesystem permissions and network isolation appropriate for decoding untrusted media. The per-site lease is not a host-wide resource lock across different sites or manual browser jobs. Do not run overlapping host schedulers or run as root. No automated monitoring or schedule is implied.
+
+## Local decoder and boundaries
+
+- Existing WordPress attachment capability, MIME and realpath-under-uploads checks, source revision ticket, regular file/stat identity validation on the already opened file. Only that read-only stream is passed as decoder stdin. No raw path in REST/AJAX output. No media download, arbitrary URL or user-selected FFmpeg arguments. Direct argument-vector process invocation without a shell; explicit absolute executable path, restricted environment, forced MP3 demuxer and pipe-only protocol. Trust the installed executable and system privileges; this is not an OS sandbox.
+- Native FFmpeg decodes the first audio stream to signed 16-bit 44.1 kHz stereo PCM (mono is mapped to stereo). Keep no full PCM/audio copy or temporary file. Stream bounded 32 KiB reads with at most three carried bytes between chunks, take per-channel absolute sample maxima, retain at most 8,192 adaptive fine bins, coarsen by pairwise maxima as necessary and combine into 180 normalized 8-bit peaks. Same version-1 JSON import/metadata and read contract. The local resampler, gapless handling, quantization and fine-bin boundaries may differ slightly from the browser provider; not sample-accurate or an assertion of identical peaks. Silent output yields zero peaks. Reject partial frames, decoder errors, empty PCM and excessive duration.
+- Inherit 1 GiB source, eight-hour duration and 30-minute generation budget. Decoder wall-clock and no-output stall watchdog (60 seconds), bounded stderr (64 KiB, any error output rejects result), one input decoder/filter thread, 64 MiB individual FFmpeg allocation cap; close all pipes and terminate direct child on failure or lease loss. These are not whole-process hard memory/CPU limits; OS limits and actual benchmarks remain separate. The complete PCM stream can be substantial for long files, but stays local and is not retained. The trusted decoder and host filesystem/DB must remain responsive.
+- Reuse the same per-site lease/token and authorized user as automatic browser generation. Renew every 45 seconds and recheck pending/source/permission before final save using the existing source ticket and insert-only pending-marker contract. Save only completed peaks. Existing manual imports, removal, replacement, expiry, lazy read and lifecycle remain intact. Abnormal process death relies on the existing expiring lease; no new DB schema/options, stored paths, logs, scheduled cleanup, or audio mutation. Existing source revision and concurrent metadata-operation limitations remain; no new cross-request transaction.
+- No changes to player rendering, transport, vinyl scratch, Gutenberg attributes, settings appearance, locked prototypes, or playlist management. Shared engine version and JS import versions are cache invalidation only; the existing queue busy message is provider-neutral.
+
+## Source and deployment review
+
+Source review and exact Git tree comparison only under CI-WORKFLOW.md. No CI, lint, automated browser tests, FFmpeg execution, server configuration, live waveform test or benchmarks authorized/performed. The local decoder is not installed or run on the demo. Demo install/activation of v0.0.18 alone is not functional verification. Before enabling unattended processing or stable release, manually verify MP3 with/without tags, CBR/VBR, mono/stereo, corrupt/truncated source, local path/replacement, lease/permissions and concurrent browser/manual import, timeouts, decoder availability, duration/peak comparison against reference, long files, process cleanup and measured memory/CPU. Also review prior RP-08.5.1 automatic browser generation and all approved playback/visual regressions.
+
+Next: RP-08.7 — Adaptive rolling-buffer scratching (optional/experimental for first release), followed by RP-09. No change to approved playback or scratch behavior in this batch.

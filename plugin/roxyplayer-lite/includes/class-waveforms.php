@@ -102,7 +102,7 @@ final class Waveforms {
 	}
 
 	/** No network access or whole-file hash. Only a native local uploads file may be fingerprinted. */
-	private static function revision_details( int $id, string $src ): ?array {
+	private static function revision_details( int $id, string $src, bool $local = false ): ?array {
 		$attached = get_attached_file( $id, true );
 		$uploads = wp_get_upload_dir();
 		if ( ! is_string( $attached ) || '' === $attached || str_contains( $attached, '://' ) || empty( $uploads['basedir'] ) || '' === $src ) {
@@ -121,7 +121,7 @@ final class Waveforms {
 		if ( ! is_array( $stat ) || $stat['size'] < 1 ) {
 			return null;
 		}
-		return array(
+		$details = array(
 			'revision' => hash( 'sha256', (string) wp_json_encode( array(
 				get_current_blog_id(), $id, wp_normalize_path( $path ), $src,
 				$stat['size'], $stat['mtime'], $stat['ctime'], $stat['ino'], $stat['dev'],
@@ -130,6 +130,8 @@ final class Waveforms {
 			'size' => (int) $stat['size'],
 			'modified' => (int) $stat['mtime'],
 		);
+		// The path and stat are strictly local to the CLI input opener.
+		return $local ? $details + array( 'path' => $path, 'stat' => $stat ) : $details;
 	}
 
 	private static function revision( int $id, string $src ): ?string {
@@ -409,7 +411,7 @@ final class Waveforms {
 		return $source + array( 'ticket' => $ticket );
 	}
 
-	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null ): true|\WP_Error {
+	private static function authorized_generation_source( string $kind, int $id, string $url, string $ticket ): array|\WP_Error {
 		if ( ! preg_match( '/^([0-9]{1,12})\.([a-f0-9]{64})$/D', $ticket, $parts ) ||
 			(int) $parts[1] < time() || (int) $parts[1] > time() + self::GENERATE_TICKET_SECONDS ) {
 			return self::error( __( 'Generation authorization expired. Please generate again.', 'roxyplayer-lite' ) );
@@ -420,6 +422,49 @@ final class Waveforms {
 		}
 		if ( ! hash_equals( self::generation_signature( $source, (int) $parts[1] ), $parts[2] ) ) {
 			return self::error( __( 'The recording or its metadata changed during generation. No waveform was saved.', 'roxyplayer-lite' ) );
+		}
+		return $source;
+	}
+
+	/** Open only a locally verified uploads file for the explicit CLI worker.
+	 * The browser ticket, REST response and admin AJAX payload never contain a path.
+	 * @return resource|\WP_Error
+	 */
+	public static function open_local_input( int $id, string $ticket ): mixed {
+		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
+			! in_array( get_post_mime_type( $id ), array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' ), true ) ) {
+			return self::error( __( 'Local generation is only available to the authorized MP3 CLI worker.', 'roxyplayer-lite' ) );
+		}
+		clean_post_cache( $id );
+		wp_cache_delete( $id, 'post_meta' );
+		$source = self::authorized_generation_source( 'media', $id, '', $ticket );
+		if ( is_wp_error( $source ) ) {
+			return $source;
+		}
+		$details = self::revision_details( $id, $source['url'], true );
+		if ( ! $details || ! hash_equals( $source['revision'], $details['revision'] ) ) {
+			return self::error( __( 'The local recording changed before generation.', 'roxyplayer-lite' ) );
+		}
+		$input = @fopen( $details['path'], 'rb' );
+		if ( ! is_resource( $input ) ) {
+			return self::error( __( 'The local recording could not be opened.', 'roxyplayer-lite' ) );
+		}
+		$opened = fstat( $input );
+		$valid = is_array( $opened ) && 0100000 === ( $opened['mode'] & 0170000 );
+		foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime' ) as $key ) {
+			$valid = $valid && $opened[ $key ] === $details['stat'][ $key ];
+		}
+		if ( ! $valid ) {
+			fclose( $input );
+			return self::error( __( 'The local recording changed while opening it.', 'roxyplayer-lite' ) );
+		}
+		return $input;
+	}
+
+	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null ): true|\WP_Error {
+		$source = self::authorized_generation_source( $kind, $id, $url, $ticket );
+		if ( is_wp_error( $source ) ) {
+			return $source;
 		}
 		$parsed = self::parse_import( $json );
 		if ( is_wp_error( $parsed ) ) {
