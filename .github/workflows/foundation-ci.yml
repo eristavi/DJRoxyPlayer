@@ -11,11 +11,11 @@ permissions:
 # Only a deliberate, owner-authorized merged commit triggers installation.
 jobs:
   demo-deploy:
-    name: Build and install RoxyPlayer Lite 0.0.31 on btcy.eu
+    name: Build and install RoxyPlayer Lite 0.0.32 on btcy.eu
     if: >-
       github.repository == 'eristavi/RoxyPlayer' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'RP-10.7: deploy approved v0.0.31 to btcy.eu')
+      startsWith(github.event.head_commit.message, 'RP-11.1: deploy approved v0.0.32 to btcy.eu')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -31,8 +31,8 @@ jobs:
         with:
           name: roxyplayer-lite-demo
           path: |
-            dist/roxyplayer-lite-0.0.31.zip
-            dist/roxyplayer-lite-0.0.31.zip.sha256
+            dist/roxyplayer-lite-0.0.32.zip
+            dist/roxyplayer-lite-0.0.32.zip.sha256
           if-no-files-found: error
           retention-days: 30
       - name: Install and activate on the demo website
@@ -41,4 +41,4 @@ jobs:
           WP_USERNAME: ${{ secrets.WP_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
-        run: python3 tools/demo-deploy.py --target dist/roxyplayer-lite-0.0.31.zip
+        run: python3 tools/demo-deploy.py --target dist/roxyplayer-lite-0.0.32.zip

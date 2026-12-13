@@ -2,8 +2,8 @@
  * Shared frontend/editor launcher presentation. All dynamic text and image
  * URLs are assigned through DOM APIs. No audio or hidden deck is created.
  */
-import { safeUrl } from './engine-media.js?ver=0.0.31';
-import { icon } from './engine-view.js?ver=0.0.31';
+import { safeUrl } from './engine-media.js?ver=0.0.32';
+import { icon } from './engine-view.js?ver=0.0.32';
 
 const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '';
 const choice = (value, options, fallback) => options.includes(value) ? value : fallback;
