@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.17
+Stable tag: 0.0.18
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,11 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.18 =
+* RP-08.6: optional local waveform provider via explicitly invoked WP-CLI on 64-bit Linux. Requires a trusted locally installed FFmpeg executable and an authorized WordPress administrator; the browser generator remains the default.
+* Shares the existing upload queue, per-site automatic lease, source-revision validation, 180-peak format and insert-only save. Processes at most one pending local MP3 per invocation; no web/cron execution, remote decoding, external request, temporary audio or mandatory dependency.
+* Bounded streaming PCM, decoder time and duration limits, limited threads and error output, with local provider failure leaving pending work available for browser/manual recovery. No approved design, playback, schema or media change.
 
 = 0.0.17 =
 * RP-08.5.1: automatically queue new native Media Library MP3 uploads and recognized replacements after normal WordPress media processing. Upload and native playback remain independent of analysis.
