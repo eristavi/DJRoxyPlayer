@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — User guide
 
-This guide describes development version 0.0.35. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
+This guide describes development version 0.0.36. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
 
 ## 1. Install and configure
 
@@ -53,7 +53,7 @@ Playback does not wait for waveform generation. Saved peaks are small and reused
 
 These are optional-processing admission limits, not maximum native listening duration or guarantees of browser/host memory or speed. The browser and media host may refuse a range, codec or playback request. Native playback remains independent.
 
-For advanced operators only: [standalone FFmpeg companion setup and safety guidance](../extras/ffmpeg-cli/README.md). Since v0.0.35, use the separately distributed CLI file with `wp --require=/absolute/path/roxyplayer-ffmpeg-cli.php roxyplayer waveform process --user=admin --ffmpeg=/usr/bin/ffmpeg`. The WordPress plugin does not include or load the companion, install or activate FFmpeg, create cron jobs, or start a web-request decoder.
+For advanced operators only: [standalone FFmpeg companion setup and safety guidance](../extras/ffmpeg-cli/README.md). Since v0.0.36, use the separately distributed CLI file with `wp --require=/absolute/path/roxyplayer-ffmpeg-cli.php roxyplayer waveform process --user=admin --ffmpeg=/usr/bin/ffmpeg`. The WordPress plugin does not include or load the companion, install or activate FFmpeg, create cron jobs, or start a web-request decoder.
 
 ## 5. Listen in the pop-out
 

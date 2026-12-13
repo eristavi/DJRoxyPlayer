@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.35 development build (RP-11.3); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.36 development build (RP-11.4); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
@@ -62,3 +62,5 @@ The owner-provided v0.0.32 Plugin Check report (13 December 2026, 14:50:08 UTC) 
 Owner-provided v0.0.33 scans on 13 December 2026 (14:53:54 and 14:54:28) confirm 9 errors and 78 warnings; all five original SQL preparation findings are cleared, with two extra direct-query/cache notices deferred to RP-11.4. RP-11.2 implements source corrections for the 29 request-input and nonce findings. See [RP-11.2 conformance](RP-11-2-CONFORMANCE.md). Fresh manual Plugin Check and functional cases remain pending.
 
 Owner-provided v0.0.34 Plugin Check scans (13 December 2026 15:08:39 and 15:08:43) confirm 9 errors and 49 warnings, all 29 RP-11.2 findings absent. RP-11.3 moves the native FFmpeg process/descriptor operations into a genuinely separate optional WP-CLI companion, with a guarded local provider API in core. See [RP-11.3 conformance](RP-11-3-CONFORMANCE.md). Verify both package inventories, browser-only operation, and separately loaded CLI processing manually; no CLI companion has been installed on the demo. Fresh scan and WordPress.org manual review remain pending.
+
+Owner-provided v0.0.35 Plugin Check report (13 December 2026 15:15:39) confirms 3 errors and 49 warnings, all six RP-11.3 findings absent from the main distribution. RP-11.4 addresses 36 database/cache findings with per-call justification and actual bounded native/request-local cache improvements. See [RP-11.4 conformance](RP-11-4-CONFORMANCE.md). Fresh manual scan, persistent-cache and concurrency verification remain pending.

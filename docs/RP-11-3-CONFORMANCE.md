@@ -15,3 +15,7 @@ Plugin Check explicitly flags proc_open as forbidden, and the WP_Filesystem abst
 ## Verification
 
 Target 3 errors and 49 warnings in the next owner-run Plugin Check of the core package; no new suppressions. The exact core inventory is reduced by one file; the optional companion archive contains only its module, instructions and licenses. Deployment installs only RoxyPlayer Lite; does not execute FFmpeg or install the companion. Manual verification of no-companion operation, explicit --require with matching and incompatible core, permissions, path replacement/lease and source-ticket rejection, timeout/cleanup, short and long MP3 decoding and peak validity remains outstanding. No CI or automated acceptance, production deployment or stable publication.
+
+## Owner-provided follow-up scan
+
+The owner supplied the v0.0.35 Plugin Check report dated 13 December 2026 15:15:39. It contains 3 errors and 49 warnings, with all six FFmpeg/filesystem findings cleared and no new diagnostics. Separate CLI runtime acceptance and WordPress.org manual review remain outstanding.

@@ -132,6 +132,7 @@ final class Waveform_Queue {
 		$mimes = Waveforms::MP3_MIMES;
 		// Use literal SQL for both keyset directions; all values are prepared.
 		if ( self::FAILED === $key ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live descending keyset scan; native post and metadata caches are primed below, not the changing candidate list.
 			$rows = $wpdb->get_results( $wpdb->prepare(
 				"SELECT p.* FROM %i AS p WHERE p.post_type = 'attachment' AND p.post_status IN ('inherit','publish','private')
 				 AND p.post_mime_type IN (%s,%s,%s) AND (%d = 0 OR p.ID < %d)
@@ -140,6 +141,7 @@ final class Waveform_Queue {
 				$wpdb->posts, $mimes[0], $mimes[1], $mimes[2], $cursor, $cursor, $wpdb->postmeta, $key, $limit
 			) );
 		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live ascending keyset scan; native post and metadata caches are primed below, not the changing candidate list.
 			$rows = $wpdb->get_results( $wpdb->prepare(
 				"SELECT p.* FROM %i AS p WHERE p.post_type = 'attachment' AND p.post_status IN ('inherit','publish','private')
 				 AND p.post_mime_type IN (%s,%s,%s) AND (%d = 0 OR p.ID > %d)
@@ -181,7 +183,8 @@ final class Waveform_Queue {
 	 */
 	private static function lease(): array {
 		global $wpdb;
-		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LEASE ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Current lease bytes are required on every ownership/heartbeat check; cached values could authorize an expired or replaced owner.
+		$raw = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::LEASE ) );
 		$value = is_string( $raw ) && strlen( $raw ) <= 1024 ? json_decode( $raw, true, 4 ) : null;
 		return array( 'raw' => is_string( $raw ) ? $raw : null, 'value' => is_array( $value ) ? $value : array(), 'error' => (bool) $wpdb->last_error );
 	}
@@ -193,14 +196,16 @@ final class Waveform_Queue {
 			return false;
 		}
 		if ( null === $old ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomic first-claim insert; native option caches invalidated after success.
 			$count = $wpdb->query( $wpdb->prepare(
-				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
-				self::LEASE, $next
+				"INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+				$wpdb->options, self::LEASE, $next
 			) );
 		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Exact-value CAS protects owner, heartbeat and cursors; native option caches invalidated after success.
 			$count = $wpdb->query( $wpdb->prepare(
-				"UPDATE {$wpdb->options} SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s",
-				$next, self::LEASE, $old
+				"UPDATE %i SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s",
+				$wpdb->options, $next, self::LEASE, $old
 			) );
 		}
 		if ( 1 !== $count ) {
