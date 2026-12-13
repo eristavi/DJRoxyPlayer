@@ -22,6 +22,7 @@ final class Waveforms {
 	public const GENERATE_MAX_BYTES = 1073741824;
 	public const GENERATE_MAX_SECONDS = 28800;
 	public const GENERATE_TIMEOUT = 1800;
+	public const MP3_MIMES = array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' );
 	private const GENERATE_TICKET_SECONDS = 2100;
 	private const ROUTE = '/waveform';
 
@@ -190,7 +191,14 @@ final class Waveforms {
 		return self::external_by_key( self::external_key( $url ) );
 	}
 
-	/** Shared permission gate for attachment imports and future admin generation. */
+	public static function is_mp3_attachment( int $id ): bool {
+		$post = get_post( $id );
+		return $post && 'attachment' === $post->post_type &&
+			in_array( $post->post_mime_type, self::MP3_MIMES, true ) &&
+			! in_array( $post->post_status, array( 'trash', 'auto-draft' ), true );
+	}
+
+	/** Shared permission gate for attachment imports and generation. */
 	public static function can_edit_attachment( int $id ): bool {
 		return current_user_can( 'manage_options' ) && current_user_can( 'edit_post', $id ) && (bool) self::audio( $id, true );
 	}
@@ -356,16 +364,15 @@ final class Waveforms {
 		return is_wp_error( $normalized ) ? self::error( __( 'Enter a valid direct audio URL.', 'roxyplayer-lite' ) ) : self::change_external( self::external_key( $normalized ), null );
 	}
 
-	/** Only the authorized administrator's browser performs generation.
-	 * The server resolves the exact source and supplies a short-lived source
-	 * revision ticket. It does not retrieve or decode any audio bytes.
+	/** Shared admission for the browser and explicit optional CLI generator.
+	 * This web-safe resolver never retrieves or decodes audio bytes.
 	 */
 	private static function generation_source( string $kind, int $id, string $url ): array|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return self::error( __( 'You cannot generate waveforms.', 'roxyplayer-lite' ) );
 		}
 		if ( 'media' === $kind ) {
-			if ( ! self::can_edit_attachment( $id ) ) {
+			if ( ! self::is_mp3_attachment( $id ) || ! self::can_edit_attachment( $id ) ) {
 				return self::error( __( 'Select an editable MP3 audio attachment.', 'roxyplayer-lite' ) );
 			}
 			$src = self::attachment_url( $id );
@@ -432,7 +439,7 @@ final class Waveforms {
 	 */
 	public static function open_local_input( int $id, string $ticket ): mixed {
 		if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'cli' !== PHP_SAPI ||
-			! in_array( get_post_mime_type( $id ), array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' ), true ) ) {
+			! self::is_mp3_attachment( $id ) ) {
 			return self::error( __( 'Local generation is only available to the authorized MP3 CLI worker.', 'roxyplayer-lite' ) );
 		}
 		clean_post_cache( $id );
@@ -502,7 +509,7 @@ final class Waveforms {
 			}
 			$type = 'a';
 			$key = (string) $id;
-			$private = ! self::audio( $id, false );
+			$private = $preview && ! self::audio( $id, false );
 		} elseif ( 'url' === $kind ) {
 			$key = self::external_key( $src );
 			$record = self::external_by_key( $key );

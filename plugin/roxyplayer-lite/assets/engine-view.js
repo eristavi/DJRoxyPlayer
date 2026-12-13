@@ -2,7 +2,7 @@
  * Shared presentation from Baseline 01. Static approved markup and SVGs only.
  * Dynamic strings are escaped or set through textContent.
  */
-import { N } from './engine-media.js?ver=0.0.19';
+import { N } from './engine-media.js?ver=0.0.20';
 export const $ = (selector, root) => root.querySelector(selector);
 export const esc = (x) => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const fmt=(n)=>{if(!Number.isFinite(n))return'--:--';n=Math.max(0,Math.floor(n));const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
@@ -94,7 +94,8 @@ export function paintCover(el,t) {
 	if (!el) return;
 	const candidates = [...new Set([t.customArtwork, t.embeddedUrl, t.embeddedArtwork].filter(Boolean))];
 	const key = JSON.stringify([candidates, t.metadataTitle, t.metadataArtist]);
-	if (el._roxyplayerCoverKey !== key) {
+	const changed=el._roxyplayerCoverKey !== key;
+	if (changed) {
 		el._roxyplayerCoverKey = key;
 		el._roxyplayerFailedCovers = new Set();
 	}
@@ -106,7 +107,8 @@ export function paintCover(el,t) {
 		showFallback(el,t,true);
 		return;
 	}
-	if (img?.getAttribute('src') === url) {
+	const sameSource=img?.getAttribute('src')===url;
+	if(sameSource&&!changed) {
 		showFallback(el,t,!el.classList.contains('roxyplayer-has-cover'));
 		return;
 	}
@@ -131,9 +133,16 @@ export function paintCover(el,t) {
 		el.classList.remove('roxyplayer-has-cover');
 		paintCover(el,t);
 	};
+	// Metadata may arrive while the same image is still loading. Rebind
+	// the handlers to the new key without restarting that image request.
+	if(sameSource&&img.complete) {
+		if(img.naturalWidth>0)img.onload();
+		else img.onerror();
+		return;
+	}
 	el.classList.remove('roxyplayer-has-cover');
 	showFallback(el,t,true);
-	img.src = url;
+	if(!sameSource)img.src = url;
 }
 
 export function drawWave(wave,t,id,waveStyle){const uid=id+'-clip';let base='',played='';if(!t.peaks){base=`<rect class="roxyplayer-wave-idle" x="0" y="48" width="720" height="4" rx="2"/>`;played=`<rect class="roxyplayer-wave-fill" x="0" y="48" width="720" height="4" rx="2"/>`}else if(waveStyle==='line'){const coords=t.peaks.map((v,i)=>`${(i/(N-1)*720).toFixed(2)},${(50+(i%2===0?-1:1)*v*43).toFixed(2)}`).join(' ');base=`<polyline class="roxyplayer-wave-line" points="${coords}"/>`;played=`<polyline class="roxyplayer-wave-line roxyplayer-played" points="${coords}"/>`}else{const shapes=t.peaks.map((v,i)=>{const h=Math.max(2,v*92);return `<rect x="${i*4+.4}" y="${(50-h/2).toFixed(2)}" width="2.65" height="${h.toFixed(2)}" rx="${waveStyle==='rounded'?1.325:.2}"/>`}).join('');base=`<g class="roxyplayer-wave-idle">${shapes}</g>`;played=`<g class="roxyplayer-wave-fill">${shapes}</g>`}wave.innerHTML=`<defs><clipPath id="${uid}"><rect class="roxyplayer-progress-clip" x="0" y="0" width="0" height="100"/></clipPath></defs>${base}<g clip-path="url(#${uid})">${played}</g>`}

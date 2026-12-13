@@ -6,8 +6,8 @@
  * AudioDecoder. No full compressed file or decoded recording is retained.
  * The decoder's native allocation overhead is not an enforceable JS budget.
  */
-import { N, safeUrl, canProbeUrl, waveformDurationMatches } from './engine-media.js?ver=0.0.19';
-import { frameHeader, layout } from './mp3-layout.js?ver=0.0.19';
+import { N, safeUrl, canProbeUrl, waveformDurationMatches } from './engine-media.js?ver=0.0.20';
+import { frameHeader, layout } from './mp3-layout.js?ver=0.0.20';
 
 const LIMITS=Object.freeze({
 	bytes:1073741824, seconds:28800, milliseconds:1800000,
