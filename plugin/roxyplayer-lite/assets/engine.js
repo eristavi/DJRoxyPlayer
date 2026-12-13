@@ -6,10 +6,10 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readLocalMetadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 	normalizeWaveformRef, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.21';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.21';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.21';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.21';
+} from './engine-media.js?ver=0.0.22';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.22';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.22';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.22';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -24,16 +24,16 @@ const knownDuration = value => typeof value === 'number' && Number.isFinite(valu
 let sequence = 0;
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.21').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.22').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.21').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.22').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.21').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.22').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -146,7 +146,8 @@ class Player {
 		}
 		this.el.innerHTML = markup(this.id,this.playlist,this.popup || this.windowPreview);
 		this.audio = $('audio',this.el);
-		this.audio.volume = Number.isFinite(config.volume) ? clamp(config.volume,0,1) : .8;
+		// Some mobile browsers expose volume but restrict programmatic changes.
+		try {this.audio.volume = Number.isFinite(config.volume) ? clamp(config.volume,0,1) : .8;} catch {}
 		this.audio.muted = !!config.muted;
 		this.wave = $(sel('wave-svg'),this.el);
 		this.vinyl = $(sel('art'),this.el);
@@ -221,8 +222,11 @@ class Player {
 			else if (action === 'prev') this.move(-1);
 			else if (action === 'next') this.move(1);
 			else if (action === 'volume') {
-				if (this.audio.volume === 0) { this.audio.volume=.8; this.volumeInput.value=.8; this.audio.muted=false; }
-				else this.audio.muted=!this.audio.muted;
+				if (this.audio.volume === 0) {
+					try {this.audio.volume=.8;} catch {}
+					this.audio.muted=false;
+					if(this.audio.volume===0)this.setMessage('Use your device volume controls to adjust the sound.');
+				} else this.audio.muted=!this.audio.muted;
 				this.updateVolume();
 			} else if (action === 'repeat') {
 				this.loop=!this.loop; this.toggleButton('repeat',this.loop);
@@ -232,9 +236,15 @@ class Player {
 		});
 		this.on(this.seekInput,'input',()=>this.seek(this.duration*Number(this.seekInput.value)/1000,true));
 		this.on(this.volumeInput,'input',()=>{
-			this.audio.volume=Number(this.volumeInput.value);
-			this.audio.muted=false; this.updateVolume();
+			const requested=Number(this.volumeInput.value);
+			if(!Number.isFinite(requested))return;
+			try {this.audio.volume=clamp(requested,0,1);} catch {}
+			this.audio.muted=false;
+			if(Math.abs(this.audio.volume-requested)>.011)
+				this.setMessage('Use your device volume controls to adjust the sound.');
+			this.updateVolume();
 		});
+		this.on(this.audio,'volumechange',()=>{if(!this.disposed)this.updateVolume();});
 		const syncDuration=()=>{
 			if(this.disposed||!this.track?.url||this.audio.readyState<1)return;
 			const duration=knownDuration(this.audio.duration),track=this.track;
@@ -303,20 +313,29 @@ class Player {
 			this.transport?.failed?.(this);
 		});
 		this.on(this.vinyl,'pointerdown',event=>this.beginScratch(event));
-		this.on(this.vinyl,'pointermove',event=>this.moveScratch(event));
+		this.on(this.vinyl,'pointermove',event=>{if(!this.scratch?.captureFallback)this.moveScratch(event);});
 		for (const name of ['pointerup','pointercancel','lostpointercapture']) {
 			this.on(this.vinyl,name,event=>{ if(this.scratch?.pointer===event.pointerId) this.finishScratch(true); });
 		}
 		this.on(this.vinyl,'keydown',event=>{
-			if(event.key===' '||event.key==='Enter') { event.preventDefault(); this.toggle(); }
-			else if(['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Home','End'].includes(event.key)) {
+			if(event.key===' '||event.key==='Enter') {
 				event.preventDefault();
-				const step=event.shiftKey?5:.25;
-				this.seek(event.key==='Home'?0:event.key==='End'?this.duration:this.time+(['ArrowLeft','ArrowDown'].includes(event.key)?-step:step),true);
+				if(!event.repeat&&this.vinyl.getAttribute('aria-disabled')!=='true')this.toggle();
+			} else if(['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Home','End','PageUp','PageDown'].includes(event.key)) {
+				event.preventDefault();
+				if(this.vinyl.getAttribute('aria-disabled')==='true')return;
+				const step=event.shiftKey||event.key.startsWith('Page')?5:.25;
+				this.seek(event.key==='Home'?0:event.key==='End'?this.duration:this.time+(['ArrowLeft','ArrowDown','PageDown'].includes(event.key)?-step:step),true);
 			}
 		});
 		this.on(this.vinyl,'dragstart',event=>event.preventDefault());
-		this.on(scheme,'change',()=>{ if (this.appearance.theme==='auto') this.setAppearance(this.appearance,false); });
+		// Older implementations of MediaQueryList expose addListener only.
+		const changeScheme=()=>{if(this.appearance.theme==='auto'&&!this.disposed)this.setAppearance(this.appearance,false);};
+		if(typeof scheme.addEventListener==='function')this.on(scheme,'change',changeScheme);
+		else if(typeof scheme.addListener==='function') {
+			scheme.addListener(changeScheme);
+			this.lifetime.signal.addEventListener('abort',()=>scheme.removeListener(changeScheme),{once:true});
+		}
 	}
 
 	setAppearance(value, sync = true) {
@@ -382,10 +401,16 @@ class Player {
 	}
 	updateVolume() {
 		const button=$('[data-roxyplayer-action="volume"]',this.el);
-		const muted=this.audio.muted||this.audio.volume===0;
-		button.innerHTML=icon(muted?'mute':'volume');
-		button.setAttribute('aria-label',muted?'Unmute':'Mute');
-		button.title=muted?'Unmute':'Mute';
+		const volume=this.audio.volume,muted=this.audio.muted||volume===0;
+		const label=muted?'Unmute':'Mute';
+		if(button.getAttribute('aria-label')!==label) {
+			button.innerHTML=icon(muted?'mute':'volume');
+			button.setAttribute('aria-label',label);
+			button.title=label;
+		}
+		if(Number(this.volumeInput.value)!==volume)this.volumeInput.value=String(volume);
+		const description=(this.audio.muted?'Muted, ':'')+Math.round(volume*100)+' percent';
+		if(this.volumeInput.getAttribute('aria-valuetext')!==description)this.volumeInput.setAttribute('aria-valuetext',description);
 	}
 
 	/** Update the collection header without replacing the track rows or audio. */
@@ -441,7 +466,8 @@ class Player {
 		if(selected) row.setAttribute('aria-current','true');
 		else row.removeAttribute('aria-current');
 		row.disabled = !t.url;
-		row.setAttribute('aria-label',(!t.url ? 'Unavailable: ' : playing ? 'Pause ' : 'Play ')+(t.title||t.fallbackTitle));
+		const label=(!t.url ? 'Unavailable: ' : playing ? 'Pause ' : 'Play ')+(t.title||t.fallbackTitle);
+		row.setAttribute('aria-label',[label,t.artist,Number.isFinite(t.duration)&&t.duration>0?fmt(t.duration):''].filter(Boolean).join(', '));
 		$(sel('track-no'),row).innerHTML=playing?icon('logo',15):String(index+1).padStart(2,'0');
 		$(sel('list-title'),row).textContent=t.title;
 		$(sel('list-artist'),row).textContent=t.artist;
@@ -489,17 +515,18 @@ class Player {
 	refreshTime() {
 		if (!this.audio || this.disposed) return;
 		const dur=this.duration,pos=this.time,pct=Number.isFinite(dur)&&dur>0?clamp(pos/dur,0,1):0;
-		const elapsed=fmt(pos),total=fmt(dur),description=elapsed+' of '+total;
+		const seekable=Number.isFinite(dur)&&dur>0&&!!this.track.url;
+		const elapsed=fmt(pos),total=fmt(dur),description=seekable?elapsed+' of '+total:'Playback position unavailable';
 		if(this.elapsed.textContent!==elapsed) this.elapsed.textContent=elapsed;
 		if(this.total.textContent!==total) this.total.textContent=total;
 		const percent=String(Math.round(pct*100));
 		if(this.vinyl.getAttribute('aria-valuenow')!==percent)this.vinyl.setAttribute('aria-valuenow',percent);
-		const unavailable=String(!Number.isFinite(dur)||!this.track.url);
+		const unavailable=String(!seekable);
 		if(this.vinyl.getAttribute('aria-disabled')!==unavailable)this.vinyl.setAttribute('aria-disabled',unavailable);
 		if(this.vinyl.getAttribute('aria-valuetext')!==description) this.vinyl.setAttribute('aria-valuetext',description);
 		const seekValue=String(Math.round(pct*1000));
 		if(this.seekInput.value!==seekValue)this.seekInput.value=seekValue;
-		this.seekInput.disabled=!Number.isFinite(dur)||!this.track.url;
+		this.seekInput.disabled=!seekable;
 		if(this.seekInput.getAttribute('aria-valuetext')!==description) this.seekInput.setAttribute('aria-valuetext',description);
 		if(this.lastProgress!==pct) {
 			this.progressClip?.setAttribute('width',String(pct*720));
@@ -833,7 +860,7 @@ class Player {
 	}
 
 	beginScratch(event) {
-		if(this.scratch||event.button!==0||!this.track?.url||!Number.isFinite(this.duration)||this.duration<=0) return;
+		if(this.scratch||event.isPrimary===false||event.button!==0||!this.track?.url||!Number.isFinite(this.duration)||this.duration<=0) return;
 		event.preventDefault();
 		this.transport?.manual?.(this);
 		this.transport?.beforeScratch?.(this);
@@ -842,8 +869,23 @@ class Player {
 		players.forEach(player=>{if(player!==this)player.pause();});
 		const gesture={pointer:event.pointerId,resume,position,track,angle:this.vinylAngle(event),last:performance.now(),rotation:0,buffer:null,voice:null,lease:null};
 		this.scratch=gesture; this.el.classList.add(cls('is-scratching'));
-		try { this.vinyl.setPointerCapture(event.pointerId); } catch {}
-		(this.vinyl.ownerDocument.defaultView || window).getComputedStyle(this.vinyl).animationPlayState;
+		const doc=this.vinyl.ownerDocument,view=doc.defaultView||window;
+		// Own fallback listeners only for this gesture. A release outside the
+		// deck must not leave the audio paused if capture is denied/unavailable.
+		gesture.events=new AbortController();
+		const signal=gesture.events.signal;
+		try {this.vinyl.setPointerCapture(event.pointerId);} catch {}
+		gesture.captureFallback=!this.vinyl.hasPointerCapture?.(event.pointerId);
+		if(gesture.captureFallback)view.addEventListener('pointermove',ev=>this.moveScratch(ev),{capture:true,passive:false,signal});
+		const finish=ev=>{if(this.scratch===gesture&&ev.pointerId===gesture.pointer)this.finishScratch(true);};
+		view.addEventListener('pointerup',finish,{capture:true,signal});
+		view.addEventListener('pointercancel',finish,{capture:true,signal});
+		view.addEventListener('blur',()=>{if(this.scratch===gesture)this.finishScratch(true);},{signal});
+		doc.addEventListener('visibilitychange',()=>{
+			// A hidden document is an interrupted gesture, not a new play action.
+			if(doc.hidden&&this.scratch===gesture)this.finishScratch(false);
+		},{signal});
+		view.getComputedStyle(this.vinyl).animationPlayState;
 		gesture.animation=this.vinyl.getAnimations?.().find(a=>a.animationName==='roxyplayer-spin');
 		if(gesture.animation) gesture.animationTime=Number(gesture.animation.currentTime)||0;
 		if(track.demo) return; // Silent illustrative recordings support native seek and jog only.
@@ -937,7 +979,7 @@ class Player {
 	finishScratch(resume) {
 		const g=this.scratch;
 		if(!g)return;
-		this.scratch=null;this.releaseScratchGesture(g);this.el.classList.remove(cls('is-scratching'));
+		this.scratch=null;g.events?.abort();this.releaseScratchGesture(g);this.el.classList.remove(cls('is-scratching'));
 		if(this.message?.textContent==='Preparing scratch audio...')this.setMessage('');
 		if(this.vinyl.hasPointerCapture?.(g.pointer))try{this.vinyl.releasePointerCapture(g.pointer);}catch{}
 		if(this.track===g.track) {this.seek(g.position);if(resume&&g.resume)this.play();}
@@ -1093,7 +1135,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.21';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.22';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

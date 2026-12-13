@@ -42,7 +42,7 @@
 	}
 
 	function isolateKeyboard(event) {
-		if (event.target.closest('button,input,[role="slider"]') && [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) event.stopPropagation();
+		if (event.target.closest('button,input,[role="slider"]') && [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) event.stopPropagation();
 	}
 
 	/** Same interactive canvas for both Gutenberg players. */

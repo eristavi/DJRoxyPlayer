@@ -64,3 +64,11 @@
 	.roxyplayer-launcher .roxyplayer-launcher-button,.roxyplayer-launcher .roxyplayer-launcher-art { transition:none; }
 	.roxyplayer-launcher .roxyplayer-launcher-art:hover:not(:disabled),.roxyplayer-launcher .roxyplayer-launcher-button:active:not(:disabled) { transform:none; }
 }
+
+/* High contrast preserves a visible boundary and keyboard focus for artwork
+ * launchers even when the browser suppresses author background colors. */
+@media (forced-colors:active) {
+  .roxyplayer-launcher :is(.roxyplayer-launcher-button,.roxyplayer-launcher-art) { border:1px solid ButtonText; }
+  .roxyplayer-launcher button:focus-visible { outline:2px solid Highlight;box-shadow:none; }
+  .roxyplayer-launcher .roxyplayer-launcher-play-overlay { border:1px solid ButtonText;background:ButtonFace;color:ButtonText; }
+}
