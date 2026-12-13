@@ -314,3 +314,97 @@ export function wavePeaks(buffer) {
 	const max = Math.max(...peaks, .001);
 	return peaks.map(p => Math.max(.015, p / max));
 }
+
+/* Shared admission policy and scratch ownership remain available even if
+ * the optional decoder module cannot load. Native playback has no dependency
+ * on that module. */
+export const ANALYSIS_LIMITS = Object.freeze({
+	sampleRate: 44100,
+	pcmBytes: SCRATCH_MAX_BYTES,
+	pcmHeadroomSeconds: 1,
+	waitingJobs: 8,
+	maxWavChunks: 4096,
+	maxSourceRate: 192000,
+});
+const L = ANALYSIS_LIMITS;
+
+export const pcmBytes = (seconds, rate, channels) =>
+	Math.ceil((seconds + L.pcmHeadroomSeconds) * rate) * channels * 4;
+export const finiteDuration = seconds => Number.isFinite(seconds) && seconds > 0 && seconds <= MAX_WAVE_SECONDS;
+
+/** Refuse clearly oversized work before making an optional full-file request.
+ * Unknown channel count is conservatively treated as stereo.
+ */
+export function canAnalyzeDuration(seconds) {
+	return finiteDuration(seconds) && pcmBytes(seconds,L.sampleRate,2) <= L.pcmBytes;
+}
+
+let scratchContext = null;
+let scratch = null;
+
+function dropScratch() {
+	if(!scratch)return;
+	if(scratch.leases) scratch.retired=true;
+	else scratch=null;
+}
+
+export function forgetFile(key) {
+	if(scratch?.key===key)dropScratch();
+}
+
+export function hasScratch(key) {
+	return scratch?.key===key&&!scratch.retired;
+}
+
+/** Only an active vinyl gesture borrows PCM. No queued decode may evict
+ * a borrowed buffer or allocate another legacy PCM buffer while it is held.
+ */
+export function acquireScratch(key) {
+	if(!hasScratch(key))return null;
+	const entry=scratch;
+	entry.leases++;
+	let released=false;
+	return { buffer:entry.buffer, release() {
+		if(released)return;
+		released=true;
+		entry.leases--;
+		if(entry.retired&&!entry.leases&&scratch===entry)scratch=null;
+	}};
+}
+
+/** Live Web Audio is needed only for a trusted scratch gesture. */
+export function audioContext() {
+	const Ctx=window.AudioContext||window.webkitAudioContext;
+	if(!Ctx)throw new Error('Web Audio unavailable');
+	return scratchContext ||= new Ctx();
+}
+
+/** Read only compact cached peaks, without borrowing PCM. */
+export function cachedPeaks(key) {
+	return hasScratch(key)?scratch.peaks:null;
+}
+
+/** Called only by the serial optional decoder. A live lease blocks admission. */
+export function reserveLegacyDecode() {
+	if(scratch?.leases)return false;
+	dropScratch();
+	return true;
+}
+
+/** Admit decoded PCM to the single cache only after the actual-byte check. */
+export function retainScratch(key,buffer,peaks) {
+	const bytes=buffer.length*buffer.numberOfChannels*4;
+	if(scratch?.leases||!Number.isSafeInteger(bytes)||bytes<1||bytes>SCRATCH_MAX_BYTES)return false;
+	scratch={key,buffer,peaks,leases:0,retired:false};
+	return true;
+}
+
+/** Release the single live scratch context. An in-progress offline decode
+ * retains its queue slot until it completes; its cancelled result is dropped.
+ */
+export function releaseAnalysis() {
+	dropScratch();
+	const old=scratchContext;
+	scratchContext=null;
+	if(old)try {old.close().catch(()=>{});} catch {}
+}

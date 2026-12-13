@@ -7,33 +7,13 @@
  * Incremental decoding and persistent peaks are separate future providers.
  */
 import {
-	MAX_INPUT, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS, SCRATCH_MAX_BYTES,
+	MAX_INPUT, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS,
 	analysisFile, createOptionalQueue, readMP3Metadata, wavePeaks,
+	ANALYSIS_LIMITS, pcmBytes, finiteDuration, canAnalyzeDuration, cachedPeaks, reserveLegacyDecode, retainScratch,
 } from './engine-media.js?ver=0.0.14';
 
-export const ANALYSIS_LIMITS = Object.freeze({
-	sampleRate: 44100,
-	pcmBytes: SCRATCH_MAX_BYTES,
-	pcmHeadroomSeconds: 1,
-	waitingJobs: 8,
-	maxWavChunks: 4096,
-	maxSourceRate: 192000,
-});
 const L = ANALYSIS_LIMITS;
 const schedule = createOptionalQueue(L.waitingJobs);
-let scratchContext = null;
-let scratch = null;
-
-const pcmBytes = (seconds, rate, channels) =>
-	Math.ceil((seconds + L.pcmHeadroomSeconds) * rate) * channels * 4;
-const finiteDuration = seconds => Number.isFinite(seconds) && seconds > 0 && seconds <= MAX_WAVE_SECONDS;
-
-/** Refuse clearly oversized work before making an optional full-file request.
- * Unknown channel count is conservatively treated as stereo.
- */
-export function canAnalyzeDuration(seconds) {
-	return finiteDuration(seconds) && pcmBytes(seconds,L.sampleRate,2) <= L.pcmBytes;
-}
 
 const matches = (bytes, at, label) => at >= 0 && at + label.length <= bytes.length &&
 	Array.from(label).every((c,i) => bytes[at+i] === c.charCodeAt(0));
@@ -118,57 +98,21 @@ function inspectInput(input, duration) {
 	return {...info,seconds};
 }
 
-function dropScratch() {
-	if(!scratch)return;
-	if(scratch.leases) scratch.retired=true;
-	else scratch=null;
-}
-
-export function forgetFile(key) {
-	if(scratch?.key===key)dropScratch();
-}
-
-export function hasScratch(key) {
-	return scratch?.key===key&&!scratch.retired;
-}
-
-/** Only an active vinyl gesture borrows PCM. No queued decode may evict
- * a borrowed buffer or allocate another legacy PCM buffer while it is held.
- */
-export function acquireScratch(key) {
-	if(!hasScratch(key))return null;
-	const entry=scratch;
-	entry.leases++;
-	let released=false;
-	return { buffer:entry.buffer, release() {
-		if(released)return;
-		released=true;
-		entry.leases--;
-		if(entry.retired&&!entry.leases&&scratch===entry)scratch=null;
-	}};
-}
-
-/** Live Web Audio is needed only for a trusted scratch gesture. */
-export function audioContext() {
-	const Ctx=window.AudioContext||window.webkitAudioContext;
-	if(!Ctx)throw new Error('Web Audio unavailable');
-	return scratchContext ||= new Ctx();
-}
-
 /** Return compact peaks and optional bounded tags, never decoded PCM. */
 export async function analyzeTrack(track, signal) {
 	const unavailable = (reason,tags=null) => ({state:'unavailable',reason,tags});
 	if(!canAnalyzeDuration(track?.duration)||!track?.url||track.demo||
 		(track.file&&track.file.size>MAX_INPUT))return unavailable('limit');
 	if(signal?.aborted)return {state:'cancelled'};
-	if(hasScratch(track))return {state:'ready',peaks:scratch.peaks,scratchEligible:true,tags:null};
+	const cached=cachedPeaks(track);
+	if(cached)return {state:'ready',peaks:cached,scratchEligible:true,tags:null};
 	try {
 		const result=await schedule(signal,async()=>{
 			if(signal.aborted)return {state:'cancelled'};
-			if(hasScratch(track))return {state:'ready',peaks:scratch.peaks,scratchEligible:true,tags:null};
-			if(scratch?.leases)return {state:'deferred'};
+			const cached=cachedPeaks(track);
+			if(cached)return {state:'ready',peaks:cached,scratchEligible:true,tags:null};
 			// Drop unborrowed PCM before downloading or decoding a new source.
-			dropScratch();
+			if(!reserveLegacyDecode())return {state:'deferred'};
 			const Ctx=window.OfflineAudioContext||window.webkitOfflineAudioContext;
 			if(!Ctx)return unavailable('decoder');
 			const duration=track.duration;
@@ -196,20 +140,9 @@ export async function analyzeTrack(track, signal) {
 				buffer.length>Math.ceil((info.seconds+L.pcmHeadroomSeconds)*L.sampleRate))
 				return unavailable('decoded-limit',tags);
 			const peaks=wavePeaks(buffer);
-			const eligible=info.seconds<=MAX_SCRATCH_SECONDS&&bytes<=SCRATCH_MAX_BYTES;
-			if(eligible)scratch={key:track,buffer,peaks,leases:0,retired:false};
+			const eligible=info.seconds<=MAX_SCRATCH_SECONDS&&retainScratch(track,buffer,peaks);
 			return {state:'ready',peaks,scratchEligible:eligible,tags};
 		});
 		return result||{state:signal.aborted?'cancelled':'deferred'};
 	} catch {return signal?.aborted?{state:'cancelled'}:unavailable('decode');}
-}
-
-/** Release the single live scratch context. An in-progress offline decode
- * retains its queue slot until it completes; its cancelled result is dropped.
- */
-export function releaseAnalysis() {
-	dropScratch();
-	const old=scratchContext;
-	scratchContext=null;
-	if(old)try {old.close().catch(()=>{});} catch {}
 }

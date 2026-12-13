@@ -17,7 +17,7 @@ Deactivation and default uninstall retain existing data. Media files are not del
 == Changelog ==
 
 = 0.0.14 =
-* RP-08.3: isolate optional legacy waveform and scratch analysis behind a bounded, cancellable provider. Native audio starts independently, without a live Web Audio context.
+* RP-08.3: isolate optional legacy waveform and scratch analysis behind a lazy-loaded, bounded, cancellable provider. Native audio starts independently, without a live Web Audio context.
 * Pre-admission PCM estimates, strict MP3/PCM WAV structure checks, fixed-rate offline decode, bounded waiting queues, and a single leased scratch cache. Unsupported or over-budget analysis retains native playback and plain seek/silent jog.
 * No persistent waveform storage or incremental decoding yet. Actual browser memory usage is not guaranteed by the admission estimates.
 

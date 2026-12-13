@@ -4,11 +4,8 @@
  */
 import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readMP3Metadata,
-	readRemoteMetadata, ScratchVoice,
+	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 } from './engine-media.js?ver=0.0.14';
-import {
-	analyzeTrack, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
-} from './engine-analysis.js?ver=0.0.14';
 import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.14';
 import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.14';
 import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.14';
@@ -24,6 +21,10 @@ const clean = value => typeof value === 'string' ? value.slice(0,512) : '';
 const optional = value => typeof value === 'string' ? clean(value) : null;
 const knownDuration = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : NaN;
 let sequence = 0;
+let legacyProviderPromise;
+function loadLegacyProvider() {
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.14').catch(error=>{legacyProviderPromise=null;throw error;});
+}
 
 function displayMetadata(track) {
 	track.metadataTitle = track.titleOverride ?? track.autoTitle;
@@ -612,7 +613,11 @@ class Player {
 		this.analysisController=controller;
 		this.analysisTrack=track;
 		if(!track.peaks)this.status.textContent='Analyzing…';
-		this.analysisTask=Promise.resolve().then(()=>analyzeTrack(track,signal)).then(result=>{
+		this.analysisTask=Promise.resolve().then(async()=>{
+			if(signal.aborted)return {state:'cancelled'};
+			const provider=await loadLegacyProvider();
+			return signal.aborted?{state:'cancelled'}:provider.analyzeTrack(track,signal);
+		}).then(result=>{
 			if(signal.aborted||this.disposed||this.track!==track)return;
 			if(result.tags)this.applyTags(track,result.tags);
 			if(result.state==='ready') {
@@ -634,7 +639,10 @@ class Player {
 			}
 		}).catch(()=>{
 			if(!signal.aborted&&!this.disposed&&this.track===track) {
+				track.legacyUnavailable=true;
+				this.analysisComplete=true;
 				if(!track.peaks)this.status.textContent='Progress only';
+				if(!this.message?.textContent)this.setMessage('Optional audio analysis unavailable. Playback is still supported.');
 			}
 		}).finally(()=>{
 			if(this.analysisController===controller)this.analysisTask=null;
@@ -644,6 +652,7 @@ class Player {
 
 	attachScratch(gesture) {
 		if(this.scratch!==gesture)return false;
+		if(gesture.lease)return true;
 		const lease=acquireScratch(gesture.track);
 		if(!lease)return false;
 		gesture.lease=lease;
@@ -719,14 +728,19 @@ class Player {
 		} else this.vinyl.style.transform='rotate('+g.rotation+'deg)';
 		if(g.buffer&&g.voice) {
 			try {g.voice.play(g.buffer,from,to,dt,this.audio.muted?0:this.audio.volume);}
-			catch {g.voice.stop();g.lease?.release();g.lease=null;g.buffer=null;this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');}
+			catch {this.releaseScratchGesture(g);this.setMessage('Scratch audio unavailable. Vinyl seeking still works.');}
 		}
 		this.refreshTime();
+	}
+	releaseScratchGesture(g) {
+		try {g.voice?.stop();} catch {}
+		g.lease?.release();
+		g.lease=null;g.buffer=null;g.voice=null;
 	}
 	finishScratch(resume) {
 		const g=this.scratch;
 		if(!g)return;
-		this.scratch=null;g.voice?.stop();g.lease?.release();g.lease=null;g.buffer=null;this.el.classList.remove(cls('is-scratching'));
+		this.scratch=null;this.releaseScratchGesture(g);this.el.classList.remove(cls('is-scratching'));
 		if(this.vinyl.hasPointerCapture?.(g.pointer))try{this.vinyl.releasePointerCapture(g.pointer);}catch{}
 		if(this.track===g.track) {this.seek(g.position);if(resume&&g.resume)this.play();}
 	}
