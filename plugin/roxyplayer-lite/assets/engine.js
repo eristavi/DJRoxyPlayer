@@ -2,18 +2,19 @@
  * Shared RoxyPlayer Lite player. Baseline 01 control geometry, transport,
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
-import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis } from './engine-media.js?ver=0.0.29';
-import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=0.0.29';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.29';
-import { Launcher } from './engine-launcher-controller.js?ver=0.0.29';
-import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.29';
-import * as events from './engine-player-events.js?ver=0.0.29';
-import * as render from './engine-player-render.js?ver=0.0.29';
-import * as transport from './engine-player-transport.js?ver=0.0.29';
-import * as analysis from './engine-player-analysis.js?ver=0.0.29';
-import * as scratch from './engine-player-scratch.js?ver=0.0.29';
-export { localTrack } from './engine-tracks.js?ver=0.0.29';
-export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=0.0.29';
+import { t } from './engine-messages.js?ver=0.0.30';
+import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis } from './engine-media.js?ver=0.0.30';
+import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=0.0.30';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.30';
+import { Launcher } from './engine-launcher-controller.js?ver=0.0.30';
+import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.30';
+import * as events from './engine-player-events.js?ver=0.0.30';
+import * as render from './engine-player-render.js?ver=0.0.30';
+import * as transport from './engine-player-transport.js?ver=0.0.30';
+import * as analysis from './engine-player-analysis.js?ver=0.0.30';
+import * as scratch from './engine-player-scratch.js?ver=0.0.30';
+export { localTrack } from './engine-tracks.js?ver=0.0.30';
+export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=0.0.30';
 
 const players = new Set();
 const pauseOthers = current => players.forEach(player => { if (player !== current) player.pause(); });
@@ -50,6 +51,8 @@ class Player {
 		this.loop = !!config.loop;
 		this.shuffle = !!config.shuffle;
 		this.playing = false;
+		this.statusCode = 'statusUnavailable';
+		this.messageCode = '';
 		this.playRevision = 0;
 		this.disposed = false;
 		this.scratch = null;
@@ -63,7 +66,7 @@ class Player {
 			const message = document.createElement('p');
 			message.className = cls('waiting');
 			message.setAttribute('role','status');
-			message.textContent = this.playlist ? 'Playlist unavailable or empty.' : 'Audio unavailable.';
+			message.textContent = this.playlist ? t('playlistUnavailable') : t('audioUnavailable');
 			this.el.append(message);
 			paintAppearance(root,this.el,this.appearance,scheme,this.popup);
 			this.updateWindowCaption();
@@ -142,7 +145,8 @@ class Player {
 	updateWindowCaption() { return render.updateWindowCaption(this); }
 	notifyMetadata() { return render.notifyMetadata(this); }
 	setTrackOverrides(values = {}) { return render.setTrackOverrides(this, values); }
-	setMessage(value) { return render.setMessage(this, value); }
+	setMessage(code) { return render.setMessage(this, code); }
+	setStatus(code) { return render.setStatus(this, code); }
 	toggleButton(name,on) { return render.toggleButton(this, name, on); }
 	updateVolume() { return render.updateVolume(this); }
 	renderCollection() { return render.renderCollection(this); }
@@ -244,7 +248,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.29';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.30';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
@@ -272,7 +276,7 @@ function bootstrap() {
 			mountLauncher(root,config);
 		} catch {
 			const view = $('[data-roxyplayer-launcher-view]',root);
-			if (view) view.textContent = 'Audio unavailable.';
+			if (view) view.textContent = t('audioUnavailable');
 		}
 	}
 	for(const root of document.querySelectorAll('[data-roxyplayer-engine]')) {
@@ -282,7 +286,7 @@ function bootstrap() {
 			mountPlayer(root,config);
 		} catch {
 			const deck=$('[data-roxyplayer-deck]',root);
-			if(deck)deck.textContent='Audio unavailable.';
+			if(deck)deck.textContent=t('audioUnavailable');
 		}
 	}
 }

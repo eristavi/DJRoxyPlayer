@@ -438,7 +438,7 @@ final class Waveform_Queue {
 			$renew();
 			$result = Waveforms::save_generated( 'media', $id, '', $job['source']['ticket'], $json, $marker, $token );
 			if ( is_wp_error( $result ) ) {
-				throw new \RuntimeException( 'The waveform was not saved; check the recording, source revision and existing waveform in WordPress.' );
+				throw new \RuntimeException( 'The waveform save could not be confirmed; check the recording, source revision and existing waveform in WordPress.' );
 			}
 			// The guarded save has completed the exact pending marker.
 			return array( 'state' => 'saved', 'id' => $id );
@@ -515,10 +515,12 @@ final class Waveform_Queue {
 		}
 		$result = Waveforms::save_generated( 'media', $id, '', self::posted( 'ticket' ), self::posted( 'waveform_json' ), $marker, $token );
 		if ( is_wp_error( $result ) ) {
-			// Guard contention is transient, not a permanent source error.
-			if ( 'roxyplayer_waveform_busy' === $result->get_error_code() ) {
+			// Contention or an unconfirmed write is not a permanent source
+			// error. Let a later claim recheck saved data and pending work.
+			$code = $result->get_error_code();
+			if ( in_array( $code, array( 'roxyplayer_waveform_busy', 'roxyplayer_waveform_uncertain' ), true ) ) {
 				self::release( $token );
-				wp_send_json_error( array( 'code' => 'busy' ), 409 );
+				wp_send_json_error( array( 'code' => 'roxyplayer_waveform_busy' === $code ? 'busy' : 'saveUnknown' ), 409 );
 			}
 			wp_cache_delete( $id, 'post_meta' );
 			if ( Waveforms::attachment_record( $id, true ) ) {
@@ -577,6 +579,7 @@ final class Waveform_Queue {
 				'source' => __( 'Source could not be verified or saved. Check it in Waveforms.', 'roxyplayer-lite' ),
 				'error' => __( 'Waveform generation could not finish. Check saved status in Waveforms.', 'roxyplayer-lite' ),
 				'connection' => __( 'Connection interrupted. The pending recording will be checked again.', 'roxyplayer-lite' ),
+				'saveUnknown' => __( 'The save response could not be confirmed. The saved waveform will be checked before processing again.', 'roxyplayer-lite' ),
 				'authorization' => __( 'Waveform queue authorization expired. Refresh the administration page.', 'roxyplayer-lite' ),
 				'progress' => __( 'Waveform generation progress', 'roxyplayer-lite' ),
 			),

@@ -1,7 +1,8 @@
 /** Native audio transport, playlist navigation and animation-frame lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { clamp } from './engine-media.js?ver=0.0.29';
+import { playbackErrorCode } from './engine-messages.js?ver=0.0.30';
+import { clamp } from './engine-media.js?ver=0.0.30';
 
 export function startFrame(player) {
 	if(player.frame) return;
@@ -43,7 +44,7 @@ export async function play(player, {handover=false} = {}, pauseOthers) {
 		if(player.disposed||player.track!==track||revision!==player.playRevision||error?.name==='AbortError') return false;
 		player.playing=false; player.refreshPlay();
 		if(error?.name==='NotAllowedError'&&player.transport?.blocked?.(player)) return false;
-		player.setMessage('Playback could not start. Try pressing Play again or choose another audio file.');
+		player.setMessage(playbackErrorCode(error));
 		return false;
 	}
 }

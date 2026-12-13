@@ -90,6 +90,7 @@ final class Settings_Admin {
 				}
 				Admin_Menu::enqueue_common_assets( $plugin_file );
 				Engine::register();
+				Messages::enqueue();
 				wp_enqueue_style( Engine::STYLE );
 				wp_enqueue_style( 'roxyplayer-settings', plugins_url( 'assets/settings.css', $plugin_file ), array( Admin_Menu::STYLE, Engine::STYLE ), Engine::VERSION );
 				// The studio imports the very same shared engine ES module.

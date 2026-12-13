@@ -6,7 +6,7 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 
 <img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-**Development version: 0.0.29** · GPL-2.0-or-later WordPress distribution · First stable release pending
+**Development version: 0.0.30** · GPL-2.0-or-later WordPress distribution · First stable release pending
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
@@ -47,7 +47,7 @@ Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared play
 ### Install the development plugin
 
 1. Build the installable ZIP from the tagged or pinned source commit as described below, or obtain the matching ZIP from a successful [demo deployment artifact](https://github.com/eristavi/RoxyPlayer/actions/workflows/foundation-ci.yml). GitHub Actions artifacts can expire and may require sign-in.
-2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.29.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
+2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.30.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
 3. Go to **RoxyPlayer → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
 4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **RoxyPlayer → Playlists** to create and organize reusable collections.
 5. In the block editor, search for **RoxyPlayer**. Add the Single Player, Playlist Player or Pop-out Player block, select its source, and publish the page.
@@ -77,7 +77,7 @@ cd RoxyPlayer
 python3 tools/build-package.py
 ```
 
-The versioned ZIP and its SHA-256 checksum are written to `dist/`. The version and shared configuration are maintained in [`config/contract.json`](config/contract.json), and scoped design tokens plus the light/dark palette in [`config/design-tokens.json`](config/design-tokens.json). After changing either source, run `python3 tools/sync-contract.py` to regenerate the committed PHP/JavaScript constants, header, module cache stamps, scoped CSS tokens, palette and initial CSS fallback before building. No generator is needed on the WordPress site. Use the version matching the checked-out source. The build packages the production files and license notices, not the mockups, tests, development tools or Git history.
+The versioned ZIP and its SHA-256 checksum are written to `dist/`. The version and shared configuration are maintained in [`config/contract.json`](config/contract.json), and scoped design tokens plus the light/dark palette in [`config/design-tokens.json`](config/design-tokens.json). Player messages and their generated English fallback are maintained in [`config/messages.json`](config/messages.json). After changing any of these sources, run `python3 tools/sync-contract.py` to regenerate the committed PHP/JavaScript constants, header, module cache stamps, scoped CSS tokens, palette and initial CSS fallback before building. No generator is needed on the WordPress site. Use the version matching the checked-out source. The build packages the production files and license notices, not the mockups, tests, development tools or Git history.
 
 The archive uses sorted paths, fixed metadata and maximum ZIP deflate compression. Identical byte-for-byte output is expected with identical sources and a consistent Python/zlib toolchain; reproducibility across environments has not yet been measured.
 
@@ -101,3 +101,7 @@ For non-security bugs, open a [GitHub issue](https://github.com/eristavi/RoxyPla
 The original repository [MIT license](LICENSE) is preserved. The WordPress package is declared [GPL-2.0-or-later](plugin/roxyplayer-lite/LICENSE.txt) and retains the [original MIT notice](plugin/roxyplayer-lite/LICENSE-MIT.txt). See [package license notices](plugin/roxyplayer-lite/LICENSE-NOTICES.txt). Copyright and license provenance still require final maintainer confirmation before stable distribution.
 
 RoxyPlayer does not distribute a music catalogue. Publish only recordings and artwork you have permission to use.
+
+### Translation development
+
+RoxyPlayer uses the `roxyplayer-lite` text domain. WordPress supplies locale-specific PHP translations and native script translation JSON for the classic editor and playlist manager. The shared player, including the independent window, receives a scoped inert gettext catalogue from the current WordPress document. No external translation service or separate locale selector is required. See [translation workflow](docs/TRANSLATIONS.md). Translation readiness does not mean that translated language packs are already included.

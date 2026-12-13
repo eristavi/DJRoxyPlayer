@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.29 development build (RP-10.5); subsequent RP-10 batches pending. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.30 development build (RP-10.6); RP-10.7 pending. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
@@ -26,6 +26,7 @@ The three runtime matrices total **43 open manual scenarios**. Their existing ID
 - [ ] Complete the shared-parser and bounded-I/O regression scenarios in [RP-10.3](RP-10-3-CONFORMANCE.md); verify real decoder output and optional failure isolation on ordinary hosting.
 - [ ] Complete the player lifecycle, multi-player, editor, independent-window and visual regression scenarios in [RP-10.4](RP-10-4-CONFORMANCE.md). Measure the additional static module requests and cold/cached loading cost in RP-10.7.
 - [ ] Verify the actual rendered appearance, scoped inheritance, native admin/editor/portal compatibility and all responsive/accessibility scenarios in [RP-10.5](RP-10-5-CONFORMANCE.md); measure compressed CSS and style cost in RP-10.7.
+- [ ] Verify native gettext extraction and real translated language packs, plural forms, editor/receiver locale, escaped translated strings, stable message states and authorization/ambiguous-write errors in [RP-10.6](RP-10-6-CONFORMANCE.md).
 - [ ] Verify and record exact installed candidate version, commit, ZIP filename, size, SHA-256 and deployment result.
 - [ ] Complete all manual runtime cases in the three linked matrices on the same candidate or explicitly document intervening changes and regression scope.
 - [ ] Record real compatibility with supported WordPress/PHP/database combinations, ordinary shared/managed hosting and relevant browsers. No invented Tested up to field or WCAG claim.

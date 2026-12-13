@@ -1,8 +1,9 @@
 /** Track normalization, metadata precedence and owned media lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { N, safeUrl, normalizeWaveformRef, forgetFile } from './engine-media.js?ver=0.0.29';
-import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.29';
+import { t } from './engine-messages.js?ver=0.0.30';
+import { N, safeUrl, normalizeWaveformRef, forgetFile } from './engine-media.js?ver=0.0.30';
+import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.30';
 
 export const clean = value => typeof value === 'string' ? value.slice(0,MAX_METADATA_LENGTH) : '';
 export const optional = value => typeof value === 'string' ? clean(value) : null;
@@ -11,7 +12,7 @@ export const knownDuration = value => typeof value === 'number' && Number.isFini
 export function displayMetadata(track) {
 	track.metadataTitle = track.titleOverride ?? track.autoTitle;
 	track.metadataArtist = track.artistOverride ?? track.autoArtist;
-	track.title = track.titleOverride ?? (track.autoTitle || track.fallbackTitle || 'Audio recording');
+	track.title = track.titleOverride ?? (track.autoTitle || track.fallbackTitle || t('recording'));
 	track.artist = track.artistOverride ?? (track.autoArtist || '');
 }
 
@@ -27,7 +28,7 @@ export function normalizeTrack(raw) {
 		artistOverride: optional(raw.artistOverride),
 		autoTitle: clean(raw.autoTitle),
 		autoArtist: clean(raw.autoArtist),
-		fallbackTitle: clean(raw.fallbackTitle) || (file ? file.name.replace(/\.[^.]+$/,'') : src ? 'Audio recording' : 'Audio unavailable'),
+		fallbackTitle: clean(raw.fallbackTitle) || (file ? file.name.replace(/\.[^.]+$/,'') : src ? t('recording') : t('unavailableTitle')),
 		customArtwork: safeUrl(raw.customArtwork),
 		embeddedArtwork: safeUrl(raw.embeddedArtwork),
 		embeddedUrl: '',

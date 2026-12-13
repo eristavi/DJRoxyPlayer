@@ -1,10 +1,11 @@
 /** Deck rendering, presentation state and editor updates.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { clamp, safeUrl } from './engine-media.js?ver=0.0.29';
-import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=0.0.29';
-import { optional, displayMetadata } from './engine-tracks.js?ver=0.0.29';
-import { sourceKey } from './engine-popup.js?ver=0.0.29';
+import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=0.0.30';
+import { clamp, safeUrl } from './engine-media.js?ver=0.0.30';
+import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=0.0.30';
+import { optional, displayMetadata } from './engine-tracks.js?ver=0.0.30';
+import { sourceKey } from './engine-popup.js?ver=0.0.30';
 
 export function setAppearance(player, value, sync, scheme) {
 	player.appearance = appearance(value);
@@ -62,7 +63,14 @@ export function setTrackOverrides(player, values = {}) {
 	}
 }
 
-export function setMessage(player, value) { if (player.message) player.message.textContent=value; }
+export function setMessage(player, code) {
+	player.messageCode = code;
+	if (player.message) player.message.textContent = messageText(code);
+}
+export function setStatus(player, code) {
+	player.statusCode = code;
+	if (player.status) player.status.textContent = statusText(code);
+}
 export function toggleButton(player, name,on) {
 	const button=$('[data-roxyplayer-action="'+name+'"]',player.el);
 	if (button) { button.classList.toggle(cls('active'),on); button.setAttribute('aria-pressed',String(on)); }
@@ -70,14 +78,15 @@ export function toggleButton(player, name,on) {
 export function updateVolume(player) {
 	const button=$('[data-roxyplayer-action="volume"]',player.el);
 	const volume=player.audio.volume,muted=player.audio.muted||volume===0;
-	const label=muted?'Unmute':'Mute';
-	if(button.getAttribute('aria-label')!==label) {
+	const label=t(muted?'unmute':'mute');
+	if(player.volumeMuted !== muted || button.getAttribute('aria-label')!==label) {
+		player.volumeMuted = muted;
 		button.innerHTML=icon(muted?'mute':'volume');
 		button.setAttribute('aria-label',label);
 		button.title=label;
 	}
 	if(Number(player.volumeInput.value)!==volume)player.volumeInput.value=String(volume);
-	const description=(player.audio.muted?'Muted, ':'')+Math.round(volume*100)+' percent';
+	const description=phrase(player.audio.muted?'mutedPercent':'volumePercent',Math.round(volume*100));
 	if(player.volumeInput.getAttribute('aria-valuetext')!==description)player.volumeInput.setAttribute('aria-valuetext',description);
 }
 
@@ -85,7 +94,7 @@ export function updateVolume(player) {
 export function renderCollection(player) {
 	if (!player.list) return;
 	const name = $(sel('collection-name'),player.el);
-	name.textContent = player.name || 'Playlist';
+	name.textContent = player.name || t('playlist');
 	name.hidden = !player.showName;
 	const record = $(sel('collection-record'),player.el);
 	record.hidden = !player.showCover;
@@ -102,7 +111,7 @@ export function renderCollection(player) {
 		label.removeAttribute('src');
 		label.hidden = true;
 	}
-	$(sel('collection-count'),player.el).textContent = player.tracks.length+' '+(player.tracks.length===1?'track':'tracks');
+	$(sel('collection-count'),player.el).textContent = trackCount(player.tracks.length);
 }
 
 export function setPlaylistDisplay(player, values = {}, sync = true) {
@@ -134,7 +143,7 @@ export function updateRow(player, index) {
 	if(selected) row.setAttribute('aria-current','true');
 	else row.removeAttribute('aria-current');
 	row.disabled = !t.url;
-	const label=(!t.url ? 'Unavailable: ' : playing ? 'Pause ' : 'Play ')+(t.title||t.fallbackTitle);
+	const label=phrase(!t.url?'rowUnavailable':playing?'rowPause':'rowPlay',t.title||t.fallbackTitle);
 	row.setAttribute('aria-label',[label,t.artist,Number.isFinite(t.duration)&&t.duration>0?fmt(t.duration):''].filter(Boolean).join(', '));
 	$(sel('track-no'),row).innerHTML=playing?icon('logo',15):String(index+1).padStart(2,'0');
 	$(sel('list-title'),row).textContent=t.title;
@@ -152,8 +161,8 @@ export function renderTrack(player) {
 	player.updateWindowCaption();
 	paintCover(player.coverHolder,t);
 	$(sel('format'),player.el).textContent=t.format;
-	player.status.textContent=t.demo ? 'Demo' : t.url ? (t.peaks?'Audio':'Progress only') : 'Unavailable';
-	player.setMessage(t.url?'':'This audio source is unavailable.');
+	player.setStatus(t.demo?'statusDemo':t.url?(t.peaks?'statusAudio':'statusProgress'):'statusUnavailable');
+	player.setMessage(t.url?'':'sourceUnavailable');
 	player.playButton.disabled=!t.url;
 	player.audio.pause();
 	player.audio.preload=player.visible||player.popup?'metadata':'none';
@@ -184,7 +193,7 @@ export function refreshTime(player) {
 	if (!player.audio || player.disposed) return;
 	const dur=player.duration,pos=player.time,pct=Number.isFinite(dur)&&dur>0?clamp(pos/dur,0,1):0;
 	const seekable=Number.isFinite(dur)&&dur>0&&!!player.track.url;
-	const elapsed=fmt(pos),total=fmt(dur),description=seekable?elapsed+' of '+total:'Playback position unavailable';
+	const elapsed=fmt(pos),total=fmt(dur),description=seekable?phrase('timePosition',elapsed,total):t('positionUnavailable');
 	if(player.elapsed.textContent!==elapsed) player.elapsed.textContent=elapsed;
 	if(player.total.textContent!==total) player.total.textContent=total;
 	const percent=String(Math.round(pct*100));
@@ -205,9 +214,10 @@ export function refreshTime(player) {
 
 export function refreshPlay(player) {
 	if (!player.audio || player.disposed) return;
-	const value=player.playing?'Pause':'Play';
+	const value=t(player.playing?'pause':'play');
 	player.el.classList.toggle(cls('is-playing'),player.playing);
-	if(player.playButton.getAttribute('aria-label')!==value) {
+	if(player.renderedPlaying !== player.playing || player.playButton.getAttribute('aria-label')!==value) {
+		player.renderedPlaying = player.playing;
 		player.playButton.innerHTML=icon(player.playing?'pause':'play',22);
 		player.playButton.setAttribute('aria-label',value);
 		player.playButton.title=value;

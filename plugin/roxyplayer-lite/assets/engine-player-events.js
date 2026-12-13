@@ -1,8 +1,9 @@
 /** Native audio, control, keyboard and lifetime-scoped event bindings.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { clamp, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.29';
-import { knownDuration } from './engine-tracks.js?ver=0.0.29';
+import { mediaErrorCode } from './engine-messages.js?ver=0.0.30';
+import { clamp, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.30';
+import { knownDuration } from './engine-tracks.js?ver=0.0.30';
 
 export function bind(player, scheme) {
 	player.on(player.el,'click',event => {
@@ -23,7 +24,7 @@ export function bind(player, scheme) {
 			if (player.audio.volume === 0) {
 				try {player.audio.volume=.8;} catch {}
 				player.audio.muted=false;
-				if(player.audio.volume===0)player.setMessage('Use your device volume controls to adjust the sound.');
+				if(player.audio.volume===0)player.setMessage('deviceVolume');
 			} else player.audio.muted=!player.audio.muted;
 			player.updateVolume();
 		} else if (action === 'repeat') {
@@ -39,7 +40,7 @@ export function bind(player, scheme) {
 		try {player.audio.volume=clamp(requested,0,1);} catch {}
 		player.audio.muted=false;
 		if(Math.abs(player.audio.volume-requested)>.011)
-			player.setMessage('Use your device volume controls to adjust the sound.');
+			player.setMessage('deviceVolume');
 		player.updateVolume();
 	});
 	player.on(player.audio,'volumechange',()=>{if(!player.disposed)player.updateVolume();});
@@ -57,7 +58,7 @@ export function bind(player, scheme) {
 			track.scratchUnavailable=false;
 			if(track.savedWaveformDuration===null&&track.peaks) {
 				track.peaks=null;
-				player.status.textContent='Progress only';
+				player.setStatus('statusProgress');
 				player.redraw();
 			}
 		}
@@ -68,7 +69,7 @@ export function bind(player, scheme) {
 			if(!Number.isFinite(duration)||(Number.isFinite(scratchDuration)&&Math.abs(duration-scratchDuration)>.25)) {
 				player.releaseScratchGesture(gesture);
 				forgetFile(track);
-				player.setMessage('Scratch audio unavailable. Vinyl seeking still works.');
+				player.setMessage('scratchUnavailable');
 			}
 		}
 		if(player.analysisTask&&!waveformDurationMatches(player.analysisDuration,duration))player.cancelAnalysis();
@@ -77,7 +78,7 @@ export function bind(player, scheme) {
 			track.peaks=null;
 			track.waveformChecked=true;
 			player.analysisComplete=false;
-			player.status.textContent='Progress only';
+			player.setStatus('statusProgress');
 			player.redraw();
 		}
 		player.updateRow(player.index);
@@ -107,7 +108,7 @@ export function bind(player, scheme) {
 		player.finishScratch(false);
 		player.cancelAnalysis();
 		player.playing=false; player.stopFrame(); player.refreshPlay();
-		if (player.track?.url) player.setMessage('This audio file cannot be played by your browser. Try MP3 or WAV.');
+		if (player.track?.url) player.setMessage(mediaErrorCode(player.audio.error));
 		player.transport?.failed?.(player);
 	});
 	player.on(player.vinyl,'pointerdown',event=>player.beginScratch(event));

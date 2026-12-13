@@ -53,31 +53,33 @@ final class Playlist_Admin {
 	 */
 	public static function mutate(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'roxyplayer-lite' ) ), 403 );
+			wp_send_json_error( array( 'code' => 'roxyplayer_permission', 'message' => __( 'Permission denied.', 'roxyplayer-lite' ) ), 403 );
 		}
 		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
-			wp_send_json_error( array( 'message' => __( 'A POST request is required.', 'roxyplayer-lite' ) ), 405 );
+			wp_send_json_error( array( 'code' => 'roxyplayer_method', 'message' => __( 'A POST request is required.', 'roxyplayer-lite' ) ), 405 );
 		}
-		check_ajax_referer( 'roxyplayer_playlist_mutation', 'nonce' );
+		if ( ! check_ajax_referer( 'roxyplayer_playlist_mutation', 'nonce', false ) ) {
+			wp_send_json_error( array( 'code' => 'roxyplayer_authorization', 'message' => __( 'Playlist authorization expired. Copy unsaved edits and reload the page.', 'roxyplayer-lite' ) ), 403 );
+		}
 
 		if ( Schema::VERSION !== (int) get_option( Schema::OPTION, 0 ) ) {
-			wp_send_json_error( array( 'message' => __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) ), 409 );
+			wp_send_json_error( array( 'code' => 'roxyplayer_storage_unavailable', 'message' => __( 'The RoxyPlayer database is unavailable or incompatible.', 'roxyplayer-lite' ) ), 409 );
 		}
 
 		// JSON fields are validated individually by Playlist_Writer before persistence.
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Structured JSON must not be sanitized before decoding.
 		$raw = isset( $_POST['payload'] ) && is_string( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
 		if ( strlen( $raw ) > 4000000 ) {
-			wp_send_json_error( array( 'message' => __( 'Playlist request is too large.', 'roxyplayer-lite' ) ), 413 );
+			wp_send_json_error( array( 'code' => 'roxyplayer_request_size', 'message' => __( 'Playlist request is too large.', 'roxyplayer-lite' ) ), 413 );
 		}
 		$data = json_decode( $raw, true, 16 );
 		if ( ! is_array( $data ) ) {
-			wp_send_json_error( array( 'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ) ), 400 );
+			wp_send_json_error( array( 'code' => 'roxyplayer_invalid_request', 'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ) ), 400 );
 		}
 
 		$id     = Playlist_Writer::id( $data['id'] ?? 0 );
 		if ( null === $id || ( 'save' !== ( $data['operation'] ?? '' ) && 0 === $id ) ) {
-			wp_send_json_error( array( 'message' => __( 'Invalid playlist ID.', 'roxyplayer-lite' ) ), 400 );
+			wp_send_json_error( array( 'code' => 'roxyplayer_invalid_playlist', 'message' => __( 'Invalid playlist ID.', 'roxyplayer-lite' ) ), 400 );
 		}
 		$writer = new Playlist_Writer();
 		$result = match ( $data['operation'] ?? '' ) {

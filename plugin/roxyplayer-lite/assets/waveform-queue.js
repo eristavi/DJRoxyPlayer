@@ -6,7 +6,7 @@
 (() => {
 	const config=window.roxyplayerWaveformQueue;
 	if(!config?.generation||!document.body)return;
-	const tr=key=>config.strings?.[key]||config.strings?.error||'Waveform generation could not finish.';
+	const tr=key=>Object.prototype.hasOwnProperty.call(config.strings||{},key)?config.strings[key]:config.strings?.error||'Waveform generation could not finish.';
 	const endpoint=new URL(config.ajaxUrl,location.href);
 	const workerUrl=new URL(config.workerUrl,location.href);
 	if(endpoint.origin!==location.origin||workerUrl.origin!==location.origin)return;
@@ -87,7 +87,11 @@
 		ui.hide.hidden=!!active||paused;
 	}
 	function hidePanel(){if(panel)panel.hidden=true;}
-	function makeError(code){const err=Error(code);err.code=code;return err;}
+	const requestCodes=new Set(['authorization','changed','invalid','busy','source','connection','error','saveUnknown']);
+	class QueueRequestError extends Error {
+		constructor(code){super(code);this.code=requestCodes.has(code)?code:'error';}
+	}
+	const makeError=code=>new QueueRequestError(code);
 	async function request(operation,fields={},signal=null,keepalive=false) {
 		const controller=new AbortController();
 		const abort=()=>controller.abort();
@@ -98,7 +102,10 @@
 			const body=new URLSearchParams({action:'roxyplayer_waveform_queue',_ajax_nonce:config.nonce,operation,...fields});
 			const response=await fetch(endpoint.href,{method:'POST',body,signal:controller.signal,keepalive,
 				credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'same-origin'});
-			if(response.status===403)throw makeError('authorization');
+			if(response.status===401||response.status===403) {
+				try {await response.body?.cancel();} catch {}
+				throw makeError('authorization');
+			}
 			if(!response.body)throw makeError('connection');
 			const reader=response.body.getReader(),bytes=new Uint8Array(16384);
 			let used=0;
@@ -109,12 +116,12 @@
 					if(used+value.byteLength>bytes.length)throw makeError('connection');
 					bytes.set(value,used);used+=value.byteLength;
 				}
-			} finally {await reader.cancel().catch(()=>{});}
+			} finally {await reader.cancel().catch(()=>{});reader.releaseLock();}
 			const data=JSON.parse(new TextDecoder().decode(bytes.subarray(0,used)));
 			if(!response.ok||data?.success!==true)throw makeError(data?.data?.code||'connection');
 			return data.data;
 		} catch(error) {
-			if(error?.code)throw error;
+			if(error instanceof QueueRequestError)throw error;
 			throw makeError(signal?.aborted?'changed':'connection');
 		} finally {
 			clearTimeout(timeout);
@@ -180,7 +187,7 @@
 		} catch(error) {
 			// A lost save response may mean it already succeeded. The next
 			// claim rechecks persisted peaks instead of overwriting them.
-			lost(job,error.code||'connection');
+			lost(job,error.code==='authorization'?'authorization':'saveUnknown');
 		}
 	}
 	function start(result) {

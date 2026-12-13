@@ -2,9 +2,10 @@
  * Settings-only Design Studio. All transports, waveforms, vinyl and popup
  * behavior use the existing shared player engine.
  */
-import { mountPlayer, updateStudioAppearance } from './engine.js?ver=0.0.29';
-import { resolveAppearance } from './engine-view.js?ver=0.0.29';
-import { createDemoPlaylist } from './engine-demo.js?ver=0.0.29';
+import { phrase } from './engine-messages.js?ver=0.0.30';
+import { mountPlayer, updateStudioAppearance } from './engine.js?ver=0.0.30';
+import { resolveAppearance } from './engine-view.js?ver=0.0.30';
+import { createDemoPlaylist } from './engine-demo.js?ver=0.0.30';
 
 const studio = document.querySelector('[data-roxyplayer-studio]');
 
@@ -47,7 +48,7 @@ if (studio) {
 			button.setAttribute('aria-pressed', String(button.dataset.roxyplayerSwatch.toLowerCase() === draft.accent.toLowerCase()));
 		}
 		studio.querySelector('[data-roxyplayer-accent-value]').textContent = draft.accent.toUpperCase();
-		studio.querySelector('[data-roxyplayer-height-value]').textContent = draft.waveHeight + ' px';
+		studio.querySelector('[data-roxyplayer-height-value]').textContent = phrase('pixels',draft.waveHeight);
 		studio.style.setProperty('--roxyplayer-studio-radius', draft.cornerRadius + 'px');
 		updateStudioAppearance(draft);
 	}

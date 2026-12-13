@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugin" / "roxyplayer-lite"
 SOURCE = ROOT / "config" / "contract.json"
 DESIGN = ROOT / "config" / "design-tokens.json"
+MESSAGES = ROOT / "config" / "messages.json"
 PHP = PLUGIN / "includes" / "class-contract.php"
 JS = PLUGIN / "assets" / "contract.js"
 
@@ -118,6 +119,48 @@ def design_sources(defaults, outputs):
     )
 
 
+def message_sources(outputs):
+    """Emit the PHP literal gettext map and independent English fallback."""
+    data = json.loads(MESSAGES.read_text(encoding="utf-8"))
+    strings = data["strings"]
+    comments = data["comments"]
+    if not isinstance(strings, dict) or not strings or not isinstance(comments, dict):
+        raise SystemExit("Invalid message catalogue.")
+    if any(not re.fullmatch(r"[a-z][A-Za-z0-9]*", key) or
+           not isinstance(value, str) or not value or
+           re.search(r"[\r\n\x00]", value) for key, value in strings.items()):
+        raise SystemExit("Invalid presentation message.")
+    if not set(comments) <= set(strings) or any(
+        not isinstance(value, str) or "*/" in value or re.search(r"[\r\n]", value)
+        for value in comments.values()
+    ):
+        raise SystemExit("Invalid translator comment.")
+    path = PLUGIN / "includes" / "class-messages.php"
+    start = "// BEGIN GENERATED ROXYPLAYER GETTEXT MESSAGES"
+    end = "// END GENERATED ROXYPLAYER GETTEXT MESSAGES"
+    lines = []
+    for key, value in strings.items():
+        if key in comments:
+            lines.append("\t\t\t/* translators: " + comments[key] + " */")
+        lines.append("\t\t\t" + php_value(key) + " => __( " + php_value(value) + ", 'roxyplayer-lite' ),")
+    block = start + "\n" + "\n".join(lines) + "\n\t\t\t" + end
+    outputs[path] = replace_one(
+        path.read_text(encoding="utf-8"),
+        re.escape(start) + r"[\s\S]*?" + re.escape(end),
+        lambda _: block, "PHP gettext messages",
+    )
+    path = PLUGIN / "assets" / "engine-messages.js"
+    start = "// BEGIN GENERATED ROXYPLAYER ENGLISH MESSAGES"
+    end = "// END GENERATED ROXYPLAYER ENGLISH MESSAGES"
+    block = start + "\nconst english = Object.freeze(" + json.dumps(
+        strings, ensure_ascii=False, indent=2
+    ) + ");\n" + end
+    outputs[path] = replace_one(
+        outputs[path], re.escape(start) + r"[\s\S]*?" + re.escape(end),
+        lambda _: block, "English fallback messages",
+    )
+
+
 def generated_sources():
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     version = data["RELEASE_VERSION"]
@@ -168,6 +211,7 @@ final class Contract {
             version, content,
         )
     design_sources(data["APPEARANCE_DEFAULTS"], outputs)
+    message_sources(outputs)
     return outputs
 
 

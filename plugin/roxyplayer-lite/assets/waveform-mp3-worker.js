@@ -6,10 +6,10 @@
  * AudioDecoder. No full compressed file or decoded recording is retained.
  * The decoder's native allocation overhead is not an enforceable JS budget.
  */
-import { safeUrl, canProbeUrl, waveformDurationMatches, strongETag, delay } from './media-utils.js?ver=0.0.29';
-import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=0.0.29';
-import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=0.0.29';
-import { GENERATE_MAX_BYTES, GENERATE_MAX_SECONDS, GENERATE_TIMEOUT_SECONDS, PEAK_HISTOGRAM_BINS, WAVEFORM_VERSION, WAVEFORM_ALGORITHM, WAVEFORM_POINTS as N } from './contract.js?ver=0.0.29';
+import { safeUrl, canProbeUrl, waveformDurationMatches, strongETag, delay } from './media-utils.js?ver=0.0.30';
+import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=0.0.30';
+import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=0.0.30';
+import { GENERATE_MAX_BYTES, GENERATE_MAX_SECONDS, GENERATE_TIMEOUT_SECONDS, PEAK_HISTOGRAM_BINS, WAVEFORM_VERSION, WAVEFORM_ALGORITHM, WAVEFORM_POINTS as N } from './contract.js?ver=0.0.30';
 
 const LIMITS=Object.freeze({
 	bytes:GENERATE_MAX_BYTES, seconds:GENERATE_MAX_SECONDS, milliseconds:GENERATE_TIMEOUT_SECONDS*1000,

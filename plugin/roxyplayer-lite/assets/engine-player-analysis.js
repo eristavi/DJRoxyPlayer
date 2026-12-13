@@ -1,17 +1,17 @@
 /** Selected/visible track metadata and optional analysis orchestration.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.29';
-import { clean, displayMetadata } from './engine-tracks.js?ver=0.0.29';
-import { paintCover } from './engine-view.js?ver=0.0.29';
+import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.30';
+import { clean, displayMetadata } from './engine-tracks.js?ver=0.0.30';
+import { paintCover } from './engine-view.js?ver=0.0.30';
 
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.29').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.30').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.29').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.30').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 export function readMetadata(player, track) {
@@ -74,7 +74,7 @@ export function cancelAnalysis(player) {
 	player.analysisComplete=false;
 	player.analysisWantsScratch=false;
 	player.analysisTask=null;
-	if(player.status?.textContent==='Analyzing…')player.status.textContent=player.track?.peaks?'Audio':'Progress only';
+	if(player.statusCode==='statusAnalyzing')player.setStatus(player.track?.peaks?'statusAudio':'statusProgress');
 }
 
 export function legacyEligible(player, track,duration,forceScratch) {
@@ -107,7 +107,7 @@ export function prepare(player, forceScratch=false) {
 	player.analysisDuration=duration;
 	player.analysisWantsScratch=forceScratch;
 	const current=()=>!signal.aborted&&!player.disposed&&player.track===track&&player.analysisController===controller;
-	if(!track.peaks)player.status.textContent='Analyzing…';
+	if(!track.peaks)player.setStatus('statusAnalyzing');
 	player.analysisTask=Promise.resolve().then(async()=>{
 		if(!current())return {state:'cancelled'};
 		if(wantsSaved) {
@@ -122,7 +122,7 @@ export function prepare(player, forceScratch=false) {
 			if(saved.state==='ready'&&waveformDurationMatches(saved.duration,player.audio.duration)) {
 				track.peaks=saved.peaks;
 				track.savedWaveformDuration=saved.duration;
-				player.status.textContent='Audio';
+				player.setStatus('statusAudio');
 				player.redraw();
 				// No automatic full-file decoding just to prewarm scratching.
 				// An explicit vinyl gesture may still request eligible PCM.
@@ -145,7 +145,7 @@ export function prepare(player, forceScratch=false) {
 			if(track.savedWaveformDuration===null)track.peaks=result.peaks;
 			track.scratchUnavailable=!result.scratchEligible;
 			player.analysisComplete=true;
-			player.status.textContent='Audio';
+			player.setStatus('statusAudio');
 			player.redraw();
 		} else if(result.state!=='saved') {
 			if(result.state==='unavailable') {
@@ -153,13 +153,13 @@ export function prepare(player, forceScratch=false) {
 				player.analysisComplete=true;
 			}
 			if(!track.peaks) {
-				player.status.textContent='Progress only';
-				if(result.state==='unavailable'&&!player.message?.textContent)
-					player.setMessage('Waveform unavailable for this file. Playback is still supported.');
+				player.setStatus('statusProgress');
+				if(result.state==='unavailable'&&!player.messageCode)
+					player.setMessage('waveformUnavailable');
 			}
 		}
 	}).catch(()=>{
-		if(current()&&!track.peaks)player.status.textContent='Progress only';
+		if(current()&&!track.peaks)player.setStatus('statusProgress');
 	}).finally(()=>{
 		if(player.analysisController===controller) {
 			player.analysisTask=null;

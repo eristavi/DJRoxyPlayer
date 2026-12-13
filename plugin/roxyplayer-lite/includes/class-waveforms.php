@@ -140,8 +140,8 @@ final class Waveforms {
 		return hash( 'sha256', serialize( $record ) );
 	}
 
-	private static function error( string $message ): \WP_Error {
-		return new \WP_Error( 'roxyplayer_waveform', $message );
+	private static function error( string $message, string $code = 'roxyplayer_waveform' ): \WP_Error {
+		return new \WP_Error( $code, $message );
 	}
 
 	private static function positive_duration( mixed $value ): bool {
@@ -391,13 +391,13 @@ final class Waveforms {
 			if ( $still_owned ) {
 				delete_post_meta( $id, self::META, $record );
 			}
-			return self::error( __( 'The waveform could not be confirmed or the source changed. Check saved status before trying again.', 'roxyplayer-lite' ) );
+			return self::error( __( 'The waveform could not be confirmed or the source changed. Check saved status before trying again.', 'roxyplayer-lite' ), 'roxyplayer_waveform_uncertain' );
 		}
 		// Complete the exact pending generation inside the same short guard.
 		Waveform_Queue::clear_pending( $id, $expected_pending ?? $pending );
 		if ( ! $owns() || ! hash_equals( $epoch, self::epoch( $id ) ) ||
 			self::attachment_record( $id, true ) !== $record ) {
-			return self::error( __( 'The waveform or source changed during completion. Check saved status before trying again.', 'roxyplayer-lite' ) );
+			return self::error( __( 'The waveform or source changed during completion. Check saved status before trying again.', 'roxyplayer-lite' ), 'roxyplayer_waveform_uncertain' );
 		}
 		if ( ! Waveform_Queue::pending( $id ) ) {
 			$failed = get_post_meta( $id, Waveform_Queue::FAILED, true );
@@ -420,13 +420,13 @@ final class Waveforms {
 			$epoch = wp_generate_uuid4();
 			update_post_meta( $id, self::EPOCH_META, $epoch );
 			if ( ! $owns() || ! hash_equals( $epoch, self::epoch( $id ) ) ) {
-				return self::error( __( 'The waveform removal could not be confirmed. Check saved status before trying again.', 'roxyplayer-lite' ) );
+				return self::error( __( 'The waveform removal could not be confirmed. Check saved status before trying again.', 'roxyplayer-lite' ), 'roxyplayer_waveform_uncertain' );
 			}
 			Waveform_Queue::cancel_attachment( $id );
 			delete_post_meta( $id, self::META );
 			wp_cache_delete( $id, 'post_meta' );
 			if ( ! $owns() || ! hash_equals( $epoch, self::epoch( $id ) ) || metadata_exists( 'post', $id, self::META ) ) {
-				return self::error( __( 'The waveform removal could not be confirmed. Check saved status before trying again.', 'roxyplayer-lite' ) );
+				return self::error( __( 'The waveform removal could not be confirmed. Check saved status before trying again.', 'roxyplayer-lite' ), 'roxyplayer_waveform_uncertain' );
 			}
 			return true;
 		} );
@@ -507,7 +507,7 @@ final class Waveforms {
 				break;
 			}
 		}
-		return self::error( __( 'The external waveform cache could not be updated safely. Please try again.', 'roxyplayer-lite' ) );
+		return self::error( __( 'The external waveform cache update could not be confirmed. Check saved status before trying again.', 'roxyplayer-lite' ), 'roxyplayer_waveform_uncertain' );
 	}
 
 	public static function save_external( string $url, array $parsed, ?string $expected_state = null ): true|\WP_Error {

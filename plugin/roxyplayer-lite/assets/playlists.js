@@ -9,7 +9,6 @@
 	root.dataset.roxyplayerMounted = 'true';
 
 	const { __, _n, sprintf } = wp.i18n;
-	const tr = (message) => __(message, 'roxyplayer-lite');
 	const find = (selector, scope = root) => scope.querySelector(selector);
 	const config = JSON.parse(find('[data-roxyplayer-config]').textContent);
 	const notice = find('[data-roxyplayer-notice]');
@@ -31,9 +30,12 @@
 	};
 	const REQUEST_TIMEOUT = 60000;
 	let reloadRequired = false;
-	const unknownResult = () => tr('The request result could not be confirmed. Copy any unsaved edits, reload the page and check the saved playlist before retrying.');
+	class PlaylistRequestError extends Error {
+		constructor(code, message) { super(message); this.code = code; }
+	}
+	const unknownResult = () => __('The request result could not be confirmed. Copy any unsaved edits, reload the page and check the saved playlist before retrying.', 'roxyplayer-lite');
 	const request = async (data) => {
-		if (reloadRequired) throw new Error(unknownResult());
+		if (reloadRequired) throw new PlaylistRequestError('unknown', unknownResult());
 		const body = new URLSearchParams({
 			action: 'roxyplayer_playlist_mutation',
 			nonce: config.nonce,
@@ -45,22 +47,32 @@
 			let response, json;
 			try {
 				response = await fetch(config.ajax, { method: 'POST', credentials: 'same-origin', body, signal: controller.signal });
+				if (response.status === 401 || response.status === 403) {
+					reloadRequired = true;
+					try { await response.body?.cancel(); } catch {}
+					throw new PlaylistRequestError('authorization', __('Playlist authorization could not be confirmed. Copy unsaved edits, reload the page and check saved status.', 'roxyplayer-lite'));
+				}
 				json = await response.json();
-			} catch {
+			} catch (error) {
 				reloadRequired = true;
-				throw new Error(unknownResult());
+				if (error instanceof PlaylistRequestError) throw error;
+				throw new PlaylistRequestError('unknown', unknownResult());
 			}
 			if (!response.ok || json?.success !== true) {
-				if (json?.success !== false || !json?.data?.message) {
+				if (json?.success !== false || typeof json?.data?.message !== 'string' || typeof json?.data?.code !== 'string' || !/^roxyplayer_[a-z_]+$/.test(json.data.code)) {
 					reloadRequired = true;
-					throw new Error(unknownResult());
+					throw new PlaylistRequestError('unknown', unknownResult());
 				}
-				if (response.status >= 500 || ['roxyplayer_playlist_conflict', 'roxyplayer_playlist_write'].includes(json.data.code)) reloadRequired = true;
-				throw new Error(json.data.message);
+				if (response.status >= 500) {
+					reloadRequired = true;
+					throw new PlaylistRequestError('unknown', unknownResult());
+				}
+				if (['roxyplayer_playlist_conflict', 'roxyplayer_playlist_write', 'roxyplayer_storage_unavailable'].includes(json.data.code)) reloadRequired = true;
+				throw new PlaylistRequestError(json.data.code, json.data.message.slice(0, 1000));
 			}
 			if (!Number.isSafeInteger(json.data?.id) || json.data.id < 1) {
 				reloadRequired = true;
-				throw new Error(unknownResult());
+				throw new PlaylistRequestError('unknown', unknownResult());
 			}
 			return json.data;
 		} finally {
@@ -79,7 +91,7 @@
 				await request({ operation, id });
 				location.reload();
 			} catch (error) {
-				showNotice(error.message, true);
+				showNotice(error instanceof PlaylistRequestError ? error.message : unknownResult(), true);
 				busy = false;
 			}
 		};
@@ -157,7 +169,7 @@
 
 	const setDirty = () => {
 		dirty = true;
-		state.textContent = tr('Unsaved changes');
+		state.textContent = __('Unsaved changes', 'roxyplayer-lite');
 		state.removeAttribute('data-roxyplayer-saved');
 	};
 	if (playlist.id) state.setAttribute('data-roxyplayer-saved', '');
@@ -189,19 +201,19 @@
 	const filename = (url) => {
 		try {
 			const name = new URL(url).pathname.split('/').pop();
-			return decodeURIComponent(name || '') || tr('Online audio');
+			return decodeURIComponent(name || '') || __('Online audio', 'roxyplayer-lite');
 		} catch {
-			return tr('Online audio');
+			return __('Online audio', 'roxyplayer-lite');
 		}
 	};
-	const title = (track) => track.title_override ?? (track.auto_title || track.media?.title || track.media?.filename || (track.source_type === 'media' ? tr('Missing audio') : filename(track.external_url)));
+	const title = (track) => track.title_override ?? (track.auto_title || track.media?.title || track.media?.filename || (track.source_type === 'media' ? __('Missing audio', 'roxyplayer-lite') : filename(track.external_url)));
 	const artist = (track) => track.artist_override ?? (track.auto_artist || track.media?.artist || '');
 	const updateSummary = () => {
 		const known = tracks.reduce((sum, track) => sum + (track.duration_seconds ?? 0), 0);
 		const unknown = tracks.filter((track) => track.duration_seconds === null).length;
 		find('[data-roxyplayer-summary]').textContent =
 			sprintf(_n('%d track', '%d tracks', tracks.length, 'roxyplayer-lite'), tracks.length) + ' · ' + time(known) +
-			(unknown ? ' + ' + sprintf(tr('%d unknown'), unknown) : '');
+			(unknown ? ' + ' + sprintf(__('%d unknown', 'roxyplayer-lite'), unknown) : '');
 		find('[data-roxyplayer-empty]').hidden = tracks.length !== 0;
 	};
 	const image = (url, alt = '') => {
@@ -215,9 +227,9 @@
 		const box = find('[data-roxyplayer-cover]');
 		box.replaceChildren();
 		if (cover) box.append(image(cover));
-		else box.append(icon('format-image'), element('span', '', tr('Cover artwork')));
+		else box.append(icon('format-image'), element('span', '', __('Cover artwork', 'roxyplayer-lite')));
 		find('[data-roxyplayer-action="remove-cover"]').hidden = !coverId;
-		find('[data-roxyplayer-action="cover"]').textContent = coverId ? tr('Change cover') : tr('Select cover');
+		find('[data-roxyplayer-action="cover"]').textContent = coverId ? __('Change cover', 'roxyplayer-lite') : __('Select cover', 'roxyplayer-lite');
 	};
 	const actionButton = (action, label, glyph) => {
 		const button = element('button', 'roxyplayer-icon-button');
@@ -232,8 +244,8 @@
 		const button = element('button', 'roxyplayer-artwork');
 		button.type = 'button';
 		button.dataset.roxyplayerAction = 'artwork';
-		button.title = tr('Change track artwork');
-		button.setAttribute('aria-label', tr('Change track artwork'));
+		button.title = __('Change track artwork', 'roxyplayer-lite');
+		button.setAttribute('aria-label', __('Change track artwork', 'roxyplayer-lite'));
 		const vinyl = element('span', 'roxyplayer-record');
 		const label = element('span', 'roxyplayer-record-label');
 		const automaticTitle = track.title_override || track.auto_title || track.media?.title || '';
@@ -282,7 +294,7 @@
 			row.dataset.roxyplayerIndex = String(index);
 			row.setAttribute('role', 'row');
 			const gripCell = element('td');
-			const grip = actionButton('drag', tr('Drag to reorder'), 'menu');
+			const grip = actionButton('drag', __('Drag to reorder', 'roxyplayer-lite'), 'menu');
 			grip.classList.add('roxyplayer-drag');
 			grip.draggable = true;
 			gripCell.append(grip);
@@ -291,8 +303,8 @@
 			const cell = element('div', 'roxyplayer-track-cell');
 			const metadata = element('div', 'roxyplayer-track-meta');
 			metadata.append(
-				inlineField(track, 'title_override', tr('Track name'), title(track), index),
-				inlineField(track, 'artist_override', tr('Artist'), artist(track), index)
+				inlineField(track, 'title_override', __('Track name', 'roxyplayer-lite'), title(track), index),
+				inlineField(track, 'artist_override', __('Artist', 'roxyplayer-lite'), artist(track), index)
 			);
 			if (track.source_type === 'url') {
 				const source = element('button', 'roxyplayer-source roxyplayer-link');
@@ -300,11 +312,11 @@
 				source.dataset.roxyplayerAction = 'edit-url';
 				let host = '';
 				try { host = new URL(track.external_url).hostname; } catch {}
-				source.append(icon('admin-links'), element('span', '', tr('From URL') + ' · ' + host + (track.unverified ? ' · ' + tr('Unverified') : '')));
+				source.append(icon('admin-links'), element('span', '', __('From URL', 'roxyplayer-lite') + ' · ' + host + (track.unverified ? ' · ' + __('Unverified', 'roxyplayer-lite') : '')));
 				metadata.append(source);
 			} else {
 				const source = element('span', 'roxyplayer-source');
-				source.append(icon('open-folder'), element('span', '', tr('Media Library') + (track.media ? '' : ' · ' + tr('Missing source'))));
+				source.append(icon('open-folder'), element('span', '', __('Media Library', 'roxyplayer-lite') + (track.media ? '' : ' · ' + __('Missing source', 'roxyplayer-lite'))));
 				metadata.append(source);
 			}
 			cell.append(artwork(track), metadata);
@@ -312,13 +324,13 @@
 			const duration = element('td', 'roxyplayer-num', track.duration_seconds === null ? '—' : time(track.duration_seconds));
 			const controls = element('td');
 			const buttons = element('div', 'roxyplayer-track-actions');
-			const up = actionButton('up', tr('Move up'), 'arrow-up-alt2');
-			const down = actionButton('down', tr('Move down'), 'arrow-down-alt2');
+			const up = actionButton('up', __('Move up', 'roxyplayer-lite'), 'arrow-up-alt2');
+			const down = actionButton('down', __('Move down', 'roxyplayer-lite'), 'arrow-down-alt2');
 			up.disabled = index === 0;
 			down.disabled = index === tracks.length - 1;
-			buttons.append(up, down, actionButton('remove', tr('Remove track'), 'trash'));
+			buttons.append(up, down, actionButton('remove', __('Remove track', 'roxyplayer-lite'), 'trash'));
 			controls.append(buttons);
-			duration.dataset.roxyplayerLabel = tr('Duration');
+			duration.dataset.roxyplayerLabel = __('Duration', 'roxyplayer-lite');
 			for (const item of [gripCell, number, content, duration, controls]) item.setAttribute('role', 'cell');
 			row.append(gripCell, number, content, duration, controls);
 			fragment.append(row);
@@ -344,9 +356,9 @@
 	const selectMedia = (kind, callback, restore) => {
 		releaseMediaFrame();
 		mediaFrame = wp.media({
-			title: kind === 'audio' ? tr('Add audio to playlist') : tr('Select artwork'),
+			title: kind === 'audio' ? __('Add audio to playlist', 'roxyplayer-lite') : __('Select artwork', 'roxyplayer-lite'),
 			library: { type: kind },
-			button: { text: kind === 'audio' ? tr('Add to Playlist') : tr('Select artwork') },
+			button: { text: kind === 'audio' ? __('Add to Playlist', 'roxyplayer-lite') : __('Select artwork', 'roxyplayer-lite') },
 			// Native additive selection keeps previous audio choices on ordinary clicks/taps.
 			// Images remain single-select (cover and per-track artwork).
 			multiple: kind === 'audio' ? 'add' : false,
@@ -366,7 +378,7 @@
 				const toolbar = frame.toolbar.get();
 				if (toolbar?.set) {
 					toolbar.set('roxyplayer-restore', {
-						text: tr('Restore original artwork'),
+						text: __('Restore original artwork', 'roxyplayer-lite'),
 						priority: -10,
 						click: () => { restore(); frame.close(); },
 					});
@@ -410,16 +422,16 @@
 			added++;
 		}
 		if (added) { setDirty(); renderTracks(); }
-		if (tracks.length >= config.limit) showNotice(sprintf(tr('Editor limit: %d tracks.'), config.limit), true);
+		if (tracks.length >= config.limit) showNotice(sprintf(__('Editor limit: %d tracks.', 'roxyplayer-lite'), config.limit), true);
 	};
 
 	// Use a detached native audio element. Metadata-only requests are not full
 	// downloads controlled by our script; abort promptly on timeout or close.
 	const validUrl = (value) => {
 		const trimmed=value.trim();
-		if(trimmed.length>config.urlMaxLength||/[\x00-\x20\\]/.test(trimmed))throw new Error(tr('Enter a direct HTTP(S) audio URL.'));
+		if(trimmed.length>config.urlMaxLength||/[\x00-\x20\\]/.test(trimmed))throw new Error(__('Enter a direct HTTP(S) audio URL.', 'roxyplayer-lite'));
 		const url = new URL(trimmed);
-		if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(tr('Enter a direct HTTP(S) audio URL.'));
+		if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(__('Enter a direct HTTP(S) audio URL.', 'roxyplayer-lite'));
 		return url.href;
 	};
 	const probeDuration = (url, signal) => new Promise((resolve) => {
@@ -474,11 +486,11 @@
 		discardProbe();
 		let url;
 		try { url = validUrl(urlForm.elements.url.value); }
-		catch { urlStatus.textContent = tr('Enter a direct HTTP(S) audio URL.'); return; }
+		catch { urlStatus.textContent = __('Enter a direct HTTP(S) audio URL.', 'roxyplayer-lite'); return; }
 		const controller = new AbortController();
 		probeController = controller;
 		const timeout = setTimeout(() => controller.abort(), 9000);
-		urlStatus.textContent = tr('Checking audio metadata…');
+		urlStatus.textContent = __('Checking audio metadata…', 'roxyplayer-lite');
 		const [duration, tags] = await Promise.all([
 			safeDuration(url, controller.signal),
 			readTags(url, controller.signal),
@@ -489,7 +501,7 @@
 			return;
 		}
 		urlResult = { url, duration, ...tags };
-		urlStatus.textContent = duration === null ? tr('Audio could not be verified. You can still add the URL.') : tr('Audio metadata available: ') + time(duration);
+		urlStatus.textContent = duration === null ? __('Audio could not be verified. You can still add the URL.', 'roxyplayer-lite') : sprintf(__('Audio metadata available: %s', 'roxyplayer-lite'), time(duration));
 	};
 	const openUrl = (index = null) => {
 		discardProbe();
@@ -499,7 +511,7 @@
 		urlForm.elements.title.value = track?.title_override ?? '';
 		urlForm.elements.artist.value = track?.artist_override ?? '';
 		urlStatus.textContent = '';
-		find('[data-roxyplayer-url-submit]').textContent = track ? tr('Save Track') : tr('Add Track');
+		find('[data-roxyplayer-url-submit]').textContent = track ? __('Save Track', 'roxyplayer-lite') : __('Add Track', 'roxyplayer-lite');
 		urlDialog.showModal();
 	};
 	urlForm.elements.url.addEventListener('input', () => { discardProbe(); urlStatus.textContent = ''; });
@@ -508,9 +520,9 @@
 		event.preventDefault();
 		let url;
 		try { url = validUrl(urlForm.elements.url.value); }
-		catch { urlStatus.textContent = tr('Enter a direct HTTP(S) audio URL.'); return; }
+		catch { urlStatus.textContent = __('Enter a direct HTTP(S) audio URL.', 'roxyplayer-lite'); return; }
 		if (editingUrl === null && tracks.length >= config.limit) {
-			urlStatus.textContent = sprintf(tr('Editor limit: %d tracks.'), config.limit);
+			urlStatus.textContent = sprintf(__('Editor limit: %d tracks.', 'roxyplayer-lite'), config.limit);
 			return;
 		}
 		const submit = find('[data-roxyplayer-url-submit]');
@@ -627,7 +639,7 @@
 			url.searchParams.set('saved', '1');
 			location.assign(url.href);
 		} catch (error) {
-			showNotice(error.message, true);
+			showNotice(error instanceof PlaylistRequestError ? error.message : unknownResult(), true);
 			notice.scrollIntoView({ block: 'nearest' });
 			busy = false;
 			form.querySelectorAll('button[type="submit"]').forEach((button) => { button.disabled = false; });

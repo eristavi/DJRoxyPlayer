@@ -31,6 +31,7 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 	</div>
 	<?php
+	Messages::print_catalog();
 	// Use the native script tag helper in this standalone document; no theme hooks or third-party asset queues.
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core creates and escapes the script tag attributes.
 	echo wp_get_script_tag(

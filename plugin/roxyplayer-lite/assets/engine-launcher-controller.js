@@ -1,11 +1,12 @@
 /** Independent launcher controller. No hidden audio element or player mount.
  * The composition root supplies the existing shared Sender and owns registration.
  */
-import { MAX_TRACKS, safeUrl, readLocalMetadata, readRemoteMetadata } from './engine-media.js?ver=0.0.29';
-import { appearance } from './engine-view.js?ver=0.0.29';
-import { sourceKey } from './engine-popup.js?ver=0.0.29';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.29';
-import { clean, displayMetadata, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.29';
+import { messageText } from './engine-messages.js?ver=0.0.30';
+import { MAX_TRACKS, safeUrl, readLocalMetadata, readRemoteMetadata } from './engine-media.js?ver=0.0.30';
+import { appearance } from './engine-view.js?ver=0.0.30';
+import { sourceKey } from './engine-popup.js?ver=0.0.30';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.30';
+import { clean, displayMetadata, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.30';
 
 /** Reuse the bounded metadata queue without creating an audio element. */
 export async function probeLauncherMetadata(track, signal) {
@@ -80,7 +81,7 @@ export class Launcher {
 	sourceArtwork() {
 		return this.playlist ? this.cover : this.track?.customArtwork || this.track?.embeddedArtwork || '';
 	}
-	setMessage(value) { this.view.setMessage(value); }
+	setMessage(code) { this.view.setMessage(messageText(code)); }
 	snapshot() {
 		return {
 			key:this.key, playlist:this.playlist, playlistId:this.playlistId, name:this.name,

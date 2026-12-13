@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — User guide
 
-This guide describes development version 0.0.29. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
+This guide describes development version 0.0.30. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
 
 ## 1. Install and configure
 
@@ -94,3 +94,7 @@ See [security guidance](../SECURITY.md), [license notices](../plugin/roxyplayer-
 If another administrator saves a playlist after you opened the editor, your stale save is rejected. Copy any unsaved edits you need, reload and reconcile them with the current saved playlist. If the save response times out or cannot be confirmed, check the saved state before trying again; a timeout does not prove that the server discarded the request.
 
 A generation ticket can become invalid if the source, saved waveform or pending job changes. Reload or check saved status and generate again if needed. Automatic queue scanning rotates through bounded candidate sets rather than repeatedly examining the first pending recordings. A brief competing metadata write may defer a job; the separate three-minute processing lease and ordinary browser-generation workflow remain.
+
+### Language and error messages
+
+RoxyPlayer follows the current WordPress page or administration locale. Translated interface strings require the corresponding installed WordPress language pack; if a translation is missing, the English interface remains available. Recording titles, artist information, playlist names and user-entered launcher captions are not machine-translated. Optional waveform and scratch failures do not disable native playback. If a playlist or waveform save result cannot be confirmed, check the stored state before retrying. Browser autoplay or connection failures now have distinct user-facing guidance. Translation packages and multilingual/RTL visual acceptance remain separate work.
