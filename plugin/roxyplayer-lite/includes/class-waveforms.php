@@ -205,7 +205,7 @@ final class Waveforms {
 		);
 	}
 
-	public static function save_attachment( int $id, array $parsed, ?string $expected_revision = null ): true|\WP_Error {
+	public static function save_attachment( int $id, array $parsed, ?string $expected_revision = null, ?string $expected_pending = null ): true|\WP_Error {
 		if ( ! self::can_edit_attachment( $id ) ) {
 			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
 		}
@@ -225,16 +225,46 @@ final class Waveforms {
 			! self::duration_matches( $record['duration'], (float) $meta['length'] ) ) {
 			return self::error( __( 'The waveform duration does not match the attachment duration.', 'roxyplayer-lite' ) );
 		}
-		update_post_meta( $id, self::META, $record );
-		return self::attachment_record( $id, true ) === $record ? true : self::error( __( 'The waveform could not be saved or the source changed. Please try again.', 'roxyplayer-lite' ) );
+		$pending = Waveform_Queue::pending( $id );
+		if ( null !== $expected_pending &&
+			( ! Waveform_Queue::is_pending( $id, $expected_pending ) || self::attachment_record( $id, true ) ) ) {
+			return self::error( __( 'The automatic job changed or a waveform already exists.', 'roxyplayer-lite' ) );
+		}
+		if ( null !== $expected_pending ) {
+			// Native replacement hooks remove the old record. An automatic job
+			// only inserts into an empty slot; never replace an existing import.
+			if ( ! add_post_meta( $id, self::META, $record, true ) ) {
+				return self::error( __( 'A waveform record already exists. Check or regenerate it manually.', 'roxyplayer-lite' ) );
+			}
+		} else {
+			update_post_meta( $id, self::META, $record );
+		}
+		if ( null !== $expected_pending && ! Waveform_Queue::is_pending( $id, $expected_pending ) ) {
+			// An explicit removal/replacement cancelled this queued result.
+			// Delete only this exact record, never a different concurrent import.
+			delete_post_meta( $id, self::META, $record );
+			return self::error( __( 'The automatic job changed during saving.', 'roxyplayer-lite' ) );
+		}
+		if ( self::attachment_record( $id, true ) !== $record ) {
+			return self::error( __( 'The waveform could not be saved or the source changed. Please try again.', 'roxyplayer-lite' ) );
+		}
+		if ( null === $expected_pending ) {
+			Waveform_Queue::clear_pending( $id, $pending );
+			delete_post_meta( $id, Waveform_Queue::FAILED );
+		}
+		return true;
 	}
 
 	public static function remove_attachment( int $id ): true|\WP_Error {
 		if ( ! self::can_edit_attachment( $id ) ) {
 			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
 		}
+		Waveform_Queue::cancel_attachment( $id );
 		delete_post_meta( $id, self::META );
-		return ! metadata_exists( 'post', $id, self::META ) ? true : self::error( __( 'The waveform could not be removed.', 'roxyplayer-lite' ) );
+		if ( metadata_exists( 'post', $id, self::META ) ) {
+			return self::error( __( 'The waveform could not be removed.', 'roxyplayer-lite' ) );
+		}
+		return true;
 	}
 
 	/**
@@ -379,7 +409,7 @@ final class Waveforms {
 		return $source + array( 'ticket' => $ticket );
 	}
 
-	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json ): true|\WP_Error {
+	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null ): true|\WP_Error {
 		if ( ! preg_match( '/^([0-9]{1,12})\.([a-f0-9]{64})$/D', $ticket, $parts ) ||
 			(int) $parts[1] < time() || (int) $parts[1] > time() + self::GENERATE_TICKET_SECONDS ) {
 			return self::error( __( 'Generation authorization expired. Please generate again.', 'roxyplayer-lite' ) );
@@ -400,7 +430,7 @@ final class Waveforms {
 			return self::error( __( 'The generated duration does not match the permitted recording duration.', 'roxyplayer-lite' ) );
 		}
 		return 'media' === $source['kind'] ?
-			self::save_attachment( $source['id'], $parsed, $source['revision'] ) :
+			self::save_attachment( $source['id'], $parsed, $source['revision'], $expected_pending ) :
 			self::save_external( $source['url'], $parsed );
 	}
 
@@ -501,6 +531,7 @@ final class Waveforms {
 
 	/** Explicit opted-in uninstall only; no source media is affected. */
 	public static function delete_owned_data(): void {
+		Waveform_Queue::delete_owned_data();
 		delete_post_meta_by_key( self::META );
 		delete_option( self::EXTERNAL_OPTION );
 		unset( self::$external_cache[ get_current_blog_id() ] );

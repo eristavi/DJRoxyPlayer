@@ -102,6 +102,7 @@
 		job.worker?.terminate();
 		job.controller.abort();
 		active=null;
+		window.roxyplayerManualWaveformBusy=false;
 		lock(false);
 		report(message,value);
 	}
@@ -114,12 +115,13 @@
 	});
 	generate.addEventListener('click',async()=>{
 		if(active)return;
+		if(window.roxyplayerAutoWaveformBusy){report(tr('autoBusy'));return;}
 		if(!window.isSecureContext||typeof Worker!=='function') {report(tr('unsupported'));return;}
 		const nonce=form.querySelector('input[name="_wpnonce"]')?.value;
 		if(!nonce){report(tr('request'));return;}
 		const selection={waveform_source:source.value,attachment_id:source.value==='media'?id.value:'0',audio_url:source.value==='url'?url.value:''};
 		const job={nonce,controller:new AbortController(),worker:null,timer:null,saving:false};
-		active=job;clearStatus();lock(true);report(tr('prepare'),0);
+		active=job;window.roxyplayerManualWaveformBusy=true;clearStatus();lock(true);report(tr('prepare'),0);
 		job.timer=setTimeout(()=>{if(active===job&&!job.saving)finish(job,tr('timeout'));},config.timeout);
 		try {
 			const details=await request(job,'roxyplayer_waveform_prepare',selection);
