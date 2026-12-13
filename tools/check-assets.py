@@ -91,6 +91,14 @@ for path in root.glob("*.css"):
     print(f"Scoped CSS: {path.name}")
 for path in root.glob("*.js"):
     text = path.read_text()
-    if re.search(r"\b(?:window|document|globalThis)\.[\w.]+\s*=(?!=)|\.prototype\.[\w]+\s*=(?!=)", text):
-        raise SystemExit(f"Global modification in {path.name}")
+    # The two existing, owned admin flags coordinate mutually exclusive
+    # manual and automatic generation. Permit only these exact writes in
+    # their owning modules; all other global/prototype writes remain errors.
+    owned_flags = {
+        "waveform-queue.js": "window.roxyplayerAutoWaveformBusy",
+        "waveforms-admin.js": "window.roxyplayerManualWaveformBusy",
+    }
+    for match in re.finditer(r"\b(?:window|document|globalThis)\.[\w.]+\s*=(?!=)|\.prototype\.[\w]+\s*=(?!=)", text):
+        if match.group(0).rsplit("=", 1)[0].strip() != owned_flags.get(path.name):
+            raise SystemExit(f"Global modification in {path.name}: {match.group(0)}")
     print(f"JS namespace check: {path.name}")

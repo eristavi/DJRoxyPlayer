@@ -145,7 +145,11 @@ with sync_playwright() as playwright:
     page.set_viewport_size({"width": 390, "height": 844})
     reference.set_viewport_size({"width": 390, "height": 844})
     assert geometry(page, ".roxyplayer-cover-preview", "height") == geometry(reference, ".cover-preview", "height")
-    assert geometry(page, ".roxyplayer-record", "width") == geometry(reference, "#playlist-editor-view .tracks-table .mini-record", "width")
+    # RP-04.1 (50ee2ac) approved the 40px mobile card artwork instead
+    # of the original 30px miniature; desktop parity above is unchanged.
+    assert geometry(reference, "#playlist-editor-view .tracks-table .mini-record", "width") == "30px"
+    assert geometry(page, ".roxyplayer-record", "width") == "40px"
+    assert geometry(page, ".roxyplayer-record", "height") == "40px"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Mobile document overflows"
     page.screenshot(path=str(OUT / f"{BROWSER}-editor-mobile.png"), full_page=True)
     reference.screenshot(path=str(OUT / f"{BROWSER}-approved-editor-mobile.png"), full_page=True)

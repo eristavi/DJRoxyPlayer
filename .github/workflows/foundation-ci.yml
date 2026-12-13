@@ -63,6 +63,21 @@ jobs:
         run: |
           composer install --no-interaction --no-progress --prefer-dist
           composer lint
+      - name: Produce review-only coding standard correction patch
+        if: failure()
+        run: |
+          set -euo pipefail
+          test -x vendor/bin/phpcbf
+          status=0
+          vendor/bin/phpcbf --standard=phpcs.xml.dist --report=summary || status=$?
+          if [ "$status" -gt 2 ]; then exit "$status"; fi
+          git diff --binary -- plugin/roxyplayer-lite > /tmp/roxyplayer-format.patch
+          echo RP_CBF_PATCH_BEGIN
+          cat /tmp/roxyplayer-format.patch
+          echo RP_CBF_PATCH_END
+          vendor/bin/phpcs --standard=phpcs.xml.dist -s --report=full || true
+        # The earlier strict lint result still fails the job. No source commit,
+        # push, release, site credentials or automatic acceptance from the fixer.
 
   integration:
     name: WP ${{ matrix.wp }} / PHP ${{ matrix.php }} / ${{ matrix.database }}
