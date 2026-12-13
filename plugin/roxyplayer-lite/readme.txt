@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.21
+Stable tag: 0.0.22
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,12 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.22 =
+* RP-09.3: scoped responsive, accessibility and browser compatibility corrections. Retain the approved compact/micro layout and provide conservative wrapping when CSS container queries are unavailable; keep playlist controls and rows reachable in exceptionally short pop-out windows.
+* Improve keyboard focus and forced-colors waveform feedback, touch volume hit area, meaningful slider and playlist row labels, and reduced risk of repeated-key playback toggles. Respect the native audio volume state on devices that restrict programmatic volume changes.
+* Recover pointer release outside the vinyl when pointer capture fails; release gesture-owned listeners and audio resources on interruption. Preserve the existing native player and optional decoder architecture.
+* Document pending manual responsive, accessibility and browser checks; no runtime compliance certification.
 
 = 0.0.21 =
 * RP-09.2: audio-transport source review and targeted corrections for rapid play/pause requests, obsolete native events and playback promise failures; preserve play intent while buffering during playlist navigation and pop-out handover.

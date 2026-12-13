@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Engine {
 
-	public const VERSION = '0.0.21';
+	public const VERSION = '0.0.22';
 	public const STYLE   = 'roxyplayer-engine';
 	public const MODULE  = 'roxyplayer/engine';
 
