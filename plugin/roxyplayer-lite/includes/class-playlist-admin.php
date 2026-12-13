@@ -88,7 +88,8 @@ final class Playlist_Admin {
 		};
 
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+			$code = $result->get_error_code();
+			wp_send_json_error( array( 'message' => $result->get_error_message(), 'code' => $code ), 'roxyplayer_playlist_conflict' === $code ? 409 : 400 );
 		}
 		wp_send_json_success( array( 'id' => true === $result ? $id : $result ) );
 	}
@@ -180,23 +181,11 @@ final class Playlist_Admin {
 			);
 		}
 
-		$row = $repo->find( $id );
-		if ( ! is_array( $row ) ) {
-			return new \WP_Error( 'roxyplayer_missing_playlist', __( 'This playlist no longer exists or could not be loaded.', 'roxyplayer-lite' ) );
+		$row = $repo->editor_snapshot( $id );
+		if ( is_wp_error( $row ) ) {
+			return $row;
 		}
-		$summary = $repo->summary( $id );
-		if ( is_wp_error( $summary ) || $summary['track_count'] > Playlist_Writer::MAX_TRACKS ) {
-			return new \WP_Error( 'roxyplayer_playlist_limit', __( 'This playlist exceeds the supported editor size or could not be loaded.', 'roxyplayer-lite' ) );
-		}
-
-		$tracks = array();
-		for ( $offset = 0; $offset < $summary['track_count']; $offset += Playlist_Repository::TRACK_BATCH_SIZE ) {
-			$batch = $repo->tracks( $id, Playlist_Repository::TRACK_BATCH_SIZE, $offset );
-			if ( is_wp_error( $batch ) ) {
-				return $batch;
-			}
-			array_push( $tracks, ...$batch );
-		}
+		$tracks = $row['tracks'];
 
 		$media = array();
 		foreach ( $tracks as &$track ) {

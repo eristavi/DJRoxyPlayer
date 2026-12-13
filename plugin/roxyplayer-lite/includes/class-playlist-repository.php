@@ -48,6 +48,55 @@ final class Playlist_Repository {
 	}
 
 	/**
+	 * Read one consistent, bounded editor snapshot under the same parent lock
+	 * used by the writer. No media or external I/O while the lock is held.
+	 * Caller of locked_snapshot must own a transaction.
+	 */
+	public function locked_snapshot( int $playlist_id ): array|WP_Error {
+		global $wpdb;
+		if ( $playlist_id < 1 ) {
+			return $this->error();
+		}
+		$tables = Schema::tables();
+		$parent = $wpdb->get_row( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE id = %d FOR UPDATE', $tables['playlists'], $playlist_id ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $parent ) ) {
+			return new WP_Error( 'roxyplayer_playlist_conflict', __( 'The playlist no longer exists or could not be read. Reload the page before editing.', 'roxyplayer-lite' ) );
+		}
+		$tracks = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d FOR UPDATE', $tables['tracks'], $playlist_id, Playlist_Writer::MAX_TRACKS + 1 ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $tracks ) ) {
+			return $this->error();
+		}
+		if ( count( $tracks ) > Playlist_Writer::MAX_TRACKS ) {
+			return new WP_Error( 'roxyplayer_playlist_limit', __( 'This playlist exceeds the supported editor size.', 'roxyplayer-lite' ) );
+		}
+		// Exact persisted fields and order, not derived media data or a
+		// second-resolution timestamp alone. The hash is a revision, not auth.
+		$parent['revision'] = hash( 'sha256', serialize( array( $parent, $tracks ) ) );
+		$parent['tracks'] = $tracks;
+		return $parent;
+	}
+
+	public function editor_snapshot( int $playlist_id ): array|WP_Error {
+		global $wpdb;
+		if ( ! Schema::transactional() || false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return $this->error();
+		}
+		$committed = false;
+		try {
+			$snapshot = $this->locked_snapshot( $playlist_id );
+			if ( is_wp_error( $snapshot ) ) {
+				return $snapshot;
+			}
+			$committed = false !== $wpdb->query( 'COMMIT' );
+			return $committed ? $snapshot : $this->error();
+		} finally {
+			if ( ! $committed ) {
+				$wpdb->query( 'ROLLBACK' );
+			}
+		}
+	}
+
+	/**
 	 * Return a bounded page in stable order.
 	 *
 	 * @param int    $page     One-based page number.

@@ -29,18 +29,43 @@
 		notice.hidden = false;
 		notice.toggleAttribute('data-roxyplayer-error', error);
 	};
+	const REQUEST_TIMEOUT = 60000;
+	let reloadRequired = false;
+	const unknownResult = () => tr('The request result could not be confirmed. Copy any unsaved edits, reload the page and check the saved playlist before retrying.');
 	const request = async (data) => {
+		if (reloadRequired) throw new Error(unknownResult());
 		const body = new URLSearchParams({
 			action: 'roxyplayer_playlist_mutation',
 			nonce: config.nonce,
 			payload: JSON.stringify(data),
 		});
-		const response = await fetch(config.ajax, { method: 'POST', credentials: 'same-origin', body });
-		const json = await response.json().catch(() => null);
-		if (!response.ok || !json?.success) {
-			throw new Error(json?.data?.message || tr('The request failed. Your changes were not saved.'));
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+		try {
+			let response, json;
+			try {
+				response = await fetch(config.ajax, { method: 'POST', credentials: 'same-origin', body, signal: controller.signal });
+				json = await response.json();
+			} catch {
+				reloadRequired = true;
+				throw new Error(unknownResult());
+			}
+			if (!response.ok || json?.success !== true) {
+				if (json?.success !== false || !json?.data?.message) {
+					reloadRequired = true;
+					throw new Error(unknownResult());
+				}
+				if (response.status >= 500 || ['roxyplayer_playlist_conflict', 'roxyplayer_playlist_write'].includes(json.data.code)) reloadRequired = true;
+				throw new Error(json.data.message);
+			}
+			if (!Number.isSafeInteger(json.data?.id) || json.data.id < 1) {
+				reloadRequired = true;
+				throw new Error(unknownResult());
+			}
+			return json.data;
+		} finally {
+			clearTimeout(timeout);
 		}
-		return json.data;
 	};
 
 	if (config.mode === 'overview') {
@@ -586,7 +611,7 @@
 		busy = true;
 		form.querySelectorAll('button[type="submit"]').forEach((button) => { button.disabled = true; });
 		const payload = {
-			operation: 'save', id: Number(playlist.id), name: form.elements.name.value,
+			operation: 'save', id: Number(playlist.id), revision: playlist.revision ?? null, name: form.elements.name.value,
 			description: form.elements.description.value, cover_attachment_id: coverId,
 			tracks: tracks.map((track) => Object.fromEntries(
 				['id', 'source_type', 'attachment_id', 'external_url', 'title_override', 'artist_override', 'artwork_attachment_id', 'duration_seconds', 'auto_title', 'auto_artist']

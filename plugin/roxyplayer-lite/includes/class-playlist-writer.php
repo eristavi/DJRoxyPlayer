@@ -200,6 +200,10 @@ final class Playlist_Writer {
 			return self::invalid();
 		}
 
+		$revision = $input['revision'] ?? null;
+		if ( $id && ( ! is_string( $revision ) || ! preg_match( '/^[a-f0-9]{64}$/D', $revision ) ) ) {
+			return self::conflict();
+		}
 		$tables = Schema::tables();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic writes to plugin-owned InnoDB tables.
@@ -210,27 +214,21 @@ final class Playlist_Writer {
 		$committed = false;
 		try {
 			$old = array();
+			$existing = array();
 			if ( $id ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock parent to serialize all playlist mutations.
-				$old = $wpdb->get_row( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, updated_at FROM %i WHERE id = %d FOR UPDATE', $tables['playlists'], $id ), ARRAY_A );
-				if ( ! is_array( $old ) ) {
-					return self::failure();
+				$old = ( new Playlist_Repository() )->locked_snapshot( $id );
+				if ( is_wp_error( $old ) ) {
+					return $old;
 				}
+				if ( ! hash_equals( $old['revision'], $revision ) ) {
+					return self::conflict();
+				}
+				$existing = array_column( $old['tracks'], null, 'id' );
 			}
 
 			$cover = self::image( $input['cover_attachment_id'] ?? 0, (int) ( $old['cover_attachment_id'] ?? 0 ) );
 			if ( is_wp_error( $cover ) ) {
 				return $cover;
-			}
-
-			$existing = array();
-			if ( $id ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded existing entries for validation and update.
-				$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, attachment_id, artwork_attachment_id FROM %i WHERE playlist_id = %d LIMIT %d', $tables['tracks'], $id, self::MAX_TRACKS + 1 ), ARRAY_A );
-				if ( $wpdb->last_error || count( $rows ) > self::MAX_TRACKS ) {
-					return self::failure();
-				}
-				$existing = array_column( $rows, null, 'id' );
 			}
 
 			$normalized = array();
@@ -444,6 +442,10 @@ final class Playlist_Writer {
 	 */
 	private static function invalid(): WP_Error {
 		return new WP_Error( 'roxyplayer_invalid_playlist', __( 'Check the playlist name, track information, media references and audio URLs.', 'roxyplayer-lite' ) );
+	}
+
+	private static function conflict(): WP_Error {
+		return new WP_Error( 'roxyplayer_playlist_conflict', __( 'This playlist changed after you opened it, or your editor is out of date. Your changes were not applied. Copy any unsaved edits you need, reload the playlist and reconcile the changes before saving.', 'roxyplayer-lite' ) );
 	}
 
 	private static function storage_error(): WP_Error {

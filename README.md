@@ -6,7 +6,7 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 
 <img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-**Development version: 0.0.25** · GPL-2.0-or-later WordPress distribution · First stable release pending
+**Development version: 0.0.26** · GPL-2.0-or-later WordPress distribution · First stable release pending
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
@@ -47,7 +47,7 @@ Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared play
 ### Install the development plugin
 
 1. Build the installable ZIP from the tagged or pinned source commit as described below, or obtain the matching ZIP from a successful [demo deployment artifact](https://github.com/eristavi/RoxyPlayer/actions/workflows/foundation-ci.yml). GitHub Actions artifacts can expire and may require sign-in.
-2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.25.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
+2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.26.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
 3. Go to **RoxyPlayer → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
 4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **RoxyPlayer → Playlists** to create and organize reusable collections.
 5. In the block editor, search for **RoxyPlayer**. Add the Single Player, Playlist Player or Pop-out Player block, select its source, and publish the page.

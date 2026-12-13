@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.25 development build (RP-10.1); subsequent RP-10 batches pending. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.26 development build (RP-10.2); subsequent RP-10 batches pending. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
@@ -22,6 +22,7 @@ The three runtime matrices total **43 open manual scenarios**. Their existing ID
 ## Candidate checklist
 
 - [ ] Complete RP-10.1 through RP-10.7 and document any remaining risks; verify the centralized configuration and version synchronization in the actual artifact.
+- [ ] Complete the concurrency-specific scenarios in [RP-10.2](RP-10-2-CONFORMANCE.md), including stale editor saves, queue cursor wraparound, guard expiry/contended writes, source replacement, older tickets and actual persistent object caching.
 - [ ] Verify and record exact installed candidate version, commit, ZIP filename, size, SHA-256 and deployment result.
 - [ ] Complete all manual runtime cases in the three linked matrices on the same candidate or explicitly document intervening changes and regression scope.
 - [ ] Record real compatibility with supported WordPress/PHP/database combinations, ordinary shared/managed hosting and relevant browsers. No invented Tested up to field or WCAG claim.

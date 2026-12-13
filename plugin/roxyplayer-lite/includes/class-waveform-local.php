@@ -72,7 +72,10 @@ final class Waveform_Local {
 				\WP_CLI::success( 'Waveform saved for attachment ' . $result['id'] . '.' );
 				break;
 			case 'busy':
-				\WP_CLI::log( 'Another waveform job owns the site lease; no work started.' );
+				\WP_CLI::log( 'Another waveform job or write is active; no work started.' );
+				break;
+			case 'scanning':
+				\WP_CLI::log( 'The bounded queue scan advanced. A later explicit invocation can check the next batch; no work started.' );
 				break;
 			case 'failed':
 				\WP_CLI::warning( 'A recording requires manual recovery in RoxyPlayer > Waveforms; no failed job was automatically retried.' );

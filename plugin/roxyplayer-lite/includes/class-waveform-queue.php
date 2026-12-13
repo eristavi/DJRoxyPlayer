@@ -13,6 +13,8 @@ final class Waveform_Queue {
 	public const FAILED = '_roxyplayer_waveform_failed_v1';
 	private const LEASE = 'roxyplayer_waveform_auto_lease_v1';
 	private const LEASE_SECONDS = 180;
+	private const PENDING_BATCH = 20;
+	private const FAILED_BATCH = 8;
 	private const NONCE = 'roxyplayer_waveform_queue';
 	private static array $touched = array();
 
@@ -31,7 +33,7 @@ final class Waveform_Queue {
 
 	public static function touch( int $id ): void {
 		if ( Schema::available() && Waveforms::is_mp3_attachment( $id ) ) {
-			self::$touched[ get_current_blog_id() ][ $id ] = true;
+			self::$touched[ get_current_blog_id() ][ $id ] = Waveforms::epoch( $id );
 		}
 	}
 
@@ -41,6 +43,14 @@ final class Waveform_Queue {
 				( metadata_exists( 'post', $id, self::PENDING ) || metadata_exists( 'post', $id, Waveforms::META ) ||
 					metadata_exists( 'post', $id, self::FAILED ) ) ) ) {
 			self::touch( $id );
+		}
+	}
+
+	/** Called by the invalidation hook after the source fence is changed. */
+	public static function source_invalidated( int $id, string $epoch ): void {
+		$site = get_current_blog_id();
+		if ( isset( self::$touched[ $site ][ $id ] ) ) {
+			self::$touched[ $site ][ $id ] = $epoch;
 		}
 	}
 
@@ -57,10 +67,26 @@ final class Waveform_Queue {
 				if ( ! Schema::available() ) {
 					continue;
 				}
-				foreach ( array_keys( $ids ) as $id ) {
-					if ( Waveforms::is_mp3_attachment( (int) $id ) ) {
-						update_post_meta( (int) $id, self::PENDING, wp_generate_uuid4() );
-						delete_post_meta( (int) $id, self::FAILED );
+				foreach ( $ids as $raw_id => $epoch ) {
+					$id = (int) $raw_id;
+					if ( ! Waveforms::is_mp3_attachment( $id ) || ! hash_equals( $epoch, Waveforms::epoch( $id ) ) || Waveforms::attachment_record( $id, true ) ) {
+						continue;
+					}
+					// The native upload lifecycle is independent of the short
+					// plugin write guard. Never wait for a decoder or admin.
+					// A source epoch is also the pending marker when available,
+					// making repeated enqueue for the same source idempotent.
+					$marker = preg_match( '/^[a-f0-9-]{36}$/D', $epoch ) ? $epoch : wp_generate_uuid4();
+					$previous = self::pending( $id );
+					if ( $previous !== $marker && hash_equals( $epoch, Waveforms::epoch( $id ) ) ) {
+						if ( '' === $previous ) {
+							add_post_meta( $id, self::PENDING, $marker, true );
+						} else {
+							update_post_meta( $id, self::PENDING, $marker, $previous );
+						}
+					}
+					if ( ! hash_equals( $epoch, Waveforms::epoch( $id ) ) ) {
+						self::clear_pending( $id, $marker );
 					}
 				}
 			} finally {
@@ -100,31 +126,39 @@ final class Waveform_Queue {
 		delete_option( self::LEASE );
 	}
 
-	private static function ids( string $key, int $limit ): array {
-		$query = new \WP_Query( array(
-			'post_type' => 'attachment',
-			'post_status' => array( 'inherit', 'publish', 'private' ),
-			'post_mime_type' => Waveforms::MP3_MIMES,
-			'meta_key' => $key,
-			'posts_per_page' => $limit,
-			'orderby' => 'ID',
-			'order' => self::FAILED === $key ? 'DESC' : 'ASC',
-			'no_found_rows' => true,
-			'ignore_sticky_posts' => true,
-			'update_post_meta_cache' => false,
-			'update_post_term_cache' => false,
-			'cache_results' => false,
+	/** Bounded keyset traversal. A cursor is not permission or job ownership. */
+	private static function ids( string $key, int $limit, int $cursor ): ?array {
+		global $wpdb;
+		$failed = self::FAILED === $key;
+		// Only internally selected operators/order, no request-supplied SQL.
+		$comparison = $failed ? '<' : '>';
+		$order = $failed ? 'DESC' : 'ASC';
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT p.* FROM %i AS p WHERE p.post_type = 'attachment' AND p.post_status IN ('inherit','publish','private')
+			 AND p.post_mime_type IN (%s,%s,%s) AND (%d = 0 OR p.ID $comparison %d)
+			 AND EXISTS (SELECT 1 FROM %i AS m WHERE m.post_id = p.ID AND m.meta_key = %s)
+			 ORDER BY p.ID $order LIMIT %d",
+			$wpdb->posts, ...array_merge( Waveforms::MP3_MIMES, array( $cursor, $cursor, $wpdb->postmeta, $key, $limit ) )
 		) );
-		// Prime only the bounded candidate set. Avoid one post/meta query per
-		// queued recording while leaving this mutable query uncached.
-		if ( ! $query->posts ) {
+		if ( $wpdb->last_error || ! is_array( $rows ) ) {
+			return null;
+		}
+		if ( ! $rows ) {
 			return array();
 		}
-		update_post_cache( $query->posts );
-		$ids = array_map( 'intval', wp_list_pluck( $query->posts, 'ID' ) );
+		update_post_cache( $rows );
+		$ids = array_map( 'intval', wp_list_pluck( $rows, 'ID' ) );
 		update_meta_cache( 'post', $ids );
 		return $ids;
 	}
+
+	private static function cursors( array $value ): array {
+		return array(
+			'cursor' => Playlist_Writer::id( $value['cursor'] ?? 0 ) ?? 0,
+			'failedCursor' => Playlist_Writer::id( $value['failedCursor'] ?? 0 ) ?? 0,
+		);
+	}
+
 
 	private static function label( int $id ): string {
 		return mb_substr( wp_strip_all_tags( get_the_title( $id ) ), 0, 180 );
@@ -197,6 +231,12 @@ final class Waveform_Queue {
 		return $lease;
 	}
 
+	/** Recheck the exact automatic owner and source marker at persistence. */
+	public static function owns_pending( int $id, string $marker, string $token ): bool {
+		$lease = self::owned( $token );
+		return $lease && $lease['value']['id'] === $id && hash_equals( $lease['value']['marker'], $marker ) && self::is_pending( $id, $marker );
+	}
+
 	/** Renew at most three minutes from now, never accumulate time by
 	 * repeatedly renewing in the same second. An unchanged expiry needs
 	 * no write; callers have already verified the live owner and marker.
@@ -216,16 +256,62 @@ final class Waveform_Queue {
 		// Retry only while the same user/token still owns this exact lease.
 		for ( $attempt = 0; $attempt < 3; ++$attempt ) {
 			$lease = self::owned( $token, false );
-			if ( ! $lease || self::write_lease( $lease['raw'], array() ) ) {
+			if ( ! $lease || self::write_lease( $lease['raw'], self::cursors( $lease['value'] ) ) ) {
 				return;
 			}
 		}
 	}
 
-	private static function fail_job( int $id, string $marker, string $code ): void {
-		if ( self::is_pending( $id, $marker ) && delete_post_meta( $id, self::PENDING, $marker ) ) {
-			update_post_meta( $id, self::FAILED, array( 'code' => $code, 'time' => time() ) );
-		}
+	/** A competing save/import must not be changed into a failed job. */
+	private static function fail_job( int $id, string $marker, string $code, string $token ): bool {
+		$result = Waveforms::with_mutation( static function ( callable $owns ) use ( $id, $marker, $code, $token ): bool {
+			$epoch = Waveforms::epoch( $id );
+			if ( ! $owns() || ! self::owns_pending( $id, $marker, $token ) || ! Waveforms::can_edit_attachment( $id ) || Waveforms::attachment_record( $id, true ) ) {
+				return false;
+			}
+			// Persist the recovery marker before consuming the pending job.
+			// If the write fails or source changes, leave pending work intact.
+			$failure = array( 'code' => $code, 'time' => time(), 'marker' => $marker, 'epoch' => $epoch );
+			update_post_meta( $id, self::FAILED, $failure );
+			if ( ! $owns() || ! self::owns_pending( $id, $marker, $token ) ||
+				! hash_equals( $epoch, Waveforms::epoch( $id ) ) || get_post_meta( $id, self::FAILED, true ) !== $failure ||
+				! delete_post_meta( $id, self::PENDING, $marker ) ) {
+				if ( $owns() ) {
+					delete_post_meta( $id, self::FAILED, $failure );
+				}
+				return false;
+			}
+			if ( ! $owns() ) {
+				return false;
+			}
+			if ( ! hash_equals( $epoch, Waveforms::epoch( $id ) ) || self::pending( $id ) ) {
+				delete_post_meta( $id, self::FAILED, $failure );
+				return false;
+			}
+			return true;
+		} );
+		return true === $result;
+	}
+
+	private static function settle_saved( int $id, string $marker, ?string $token = null ): bool {
+		$result = Waveforms::with_mutation( static function ( callable $owns ) use ( $id, $marker, $token ): bool {
+			$epoch = Waveforms::epoch( $id );
+			if ( ! $owns() || ! Waveforms::can_edit_attachment( $id ) ||
+				( null === $token ? ! self::is_pending( $id, $marker ) : ! self::owns_pending( $id, $marker, $token ) ) ||
+				! Waveforms::attachment_record( $id, true ) ) {
+				return false;
+			}
+			self::clear_pending( $id, $marker );
+			if ( $owns() && hash_equals( $epoch, Waveforms::epoch( $id ) ) && ! self::pending( $id ) && Waveforms::attachment_record( $id, true ) ) {
+				$failed = get_post_meta( $id, self::FAILED, true );
+				if ( is_array( $failed ) ) {
+					delete_post_meta( $id, self::FAILED, $failed );
+				}
+				return true;
+			}
+			return false;
+		} );
+		return true === $result;
 	}
 
 	private static function failure( int $id, string $code ): array {
@@ -238,7 +324,12 @@ final class Waveform_Queue {
 		if ( $lease['error'] || self::live( $lease['value'] ) ) {
 			return array( 'state' => 'busy' );
 		}
-		foreach ( self::ids( self::PENDING, 20 ) as $raw_id ) {
+		$cursors = self::cursors( $lease['value'] );
+		$pending_ids = self::ids( self::PENDING, self::PENDING_BATCH, $cursors['cursor'] );
+		if ( null === $pending_ids ) {
+			return array( 'state' => 'busy' );
+		}
+		foreach ( $pending_ids as $raw_id ) {
 			$id = (int) $raw_id;
 			if ( ! Waveforms::can_edit_attachment( $id ) || ! Waveforms::is_mp3_attachment( $id ) ) {
 				continue;
@@ -248,17 +339,16 @@ final class Waveform_Queue {
 				continue;
 			}
 			if ( Waveforms::attachment_record( $id, true ) ) {
-				self::clear_pending( $id, $marker );
-				wp_cache_delete( $id, 'post_meta' );
-				if ( ! self::pending( $id ) ) {
-					delete_post_meta( $id, self::FAILED );
-				}
+				// A temporary or persistent cleanup failure must not pin the
+				// traversal to this already-saved candidate.
+				self::settle_saved( $id, $marker );
 				continue;
 			}
 			$token = wp_generate_uuid4();
 			$record = array(
 				'id' => $id, 'marker' => $marker, 'token' => $token,
 				'user' => get_current_user_id(), 'expires' => time() + self::LEASE_SECONDS,
+				'cursor' => $id, 'failedCursor' => $cursors['failedCursor'],
 			);
 			if ( ! self::write_lease( $lease['raw'], $record ) ) {
 				return array( 'state' => 'busy' );
@@ -269,26 +359,46 @@ final class Waveform_Queue {
 			}
 			$details = Waveforms::prepare_generation( 'media', $id, '' );
 			if ( is_wp_error( $details ) ) {
-				self::fail_job( $id, $marker, 'source' );
+				$failed = self::fail_job( $id, $marker, 'source', $token );
 				self::release( $token );
-				return self::failure( $id, 'source' );
+				return $failed ? self::failure( $id, 'source' ) : array( 'state' => 'busy' );
 			}
 			return array( 'state' => 'ready', 'lease' => $token, 'source' => $details, 'title' => self::label( $id ), 'url' => self::manage_url( $id ) );
 		}
-		// Surface an editable failed upload for recovery, without retry storms.
-		foreach ( self::ids( self::FAILED, 8 ) as $raw_id ) {
+		// Advance across skipped candidates, then wrap at the end of the ring.
+		// This cursor survives admin tabs and individual CLI invocations.
+		$next = $cursors;
+		$next['cursor'] = count( $pending_ids ) === self::PENDING_BATCH ? (int) end( $pending_ids ) : 0;
+		$failed_ids = self::ids( self::FAILED, self::FAILED_BATCH, $cursors['failedCursor'] );
+		if ( null === $failed_ids ) {
+			return array( 'state' => 'busy' );
+		}
+		$next['failedCursor'] = count( $failed_ids ) === self::FAILED_BATCH ? (int) end( $failed_ids ) : 0;
+		$recovery = null;
+		// Surface one editable failed upload, without retry storms.
+		foreach ( $failed_ids as $raw_id ) {
 			$id = (int) $raw_id;
 			if ( ! Waveforms::can_edit_attachment( $id ) || self::pending( $id ) ) {
 				continue;
 			}
 			if ( Waveforms::attachment_record( $id, true ) ) {
-				delete_post_meta( $id, self::FAILED );
 				continue;
 			}
+			$epoch = Waveforms::epoch( $id );
 			$failed = get_post_meta( $id, self::FAILED, true );
-			return self::failure( $id, is_array( $failed ) && is_string( $failed['code'] ?? null ) ? $failed['code'] : 'error' );
+			// Legacy recovery markers remain readable. New markers are bound
+			// to their source epoch and never shown for a superseding job.
+			if ( ! is_array( $failed ) || ( isset( $failed['epoch'] ) && $failed['epoch'] !== $epoch ) || self::pending( $id ) ) {
+				continue;
+			}
+			$recovery = self::failure( $id, is_array( $failed ) && is_string( $failed['code'] ?? null ) ? $failed['code'] : 'error' );
+			$next['failedCursor'] = $id;
+			break;
 		}
-		return array( 'state' => 'idle' );
+		if ( $next !== $lease['value'] && ! self::write_lease( $lease['raw'], $next ) ) {
+			return array( 'state' => 'busy' );
+		}
+		return $recovery ?? array( 'state' => $next['cursor'] ? 'scanning' : 'idle' );
 	}
 
 	/** The explicitly invoked CLI provider shares the browser's site lease,
@@ -326,14 +436,11 @@ final class Waveform_Queue {
 			$renew();
 			$json = $generate( $job['source'], $renew );
 			$renew();
-			$result = Waveforms::save_generated( 'media', $id, '', $job['source']['ticket'], $json, $marker );
+			$result = Waveforms::save_generated( 'media', $id, '', $job['source']['ticket'], $json, $marker, $token );
 			if ( is_wp_error( $result ) ) {
 				throw new \RuntimeException( 'The waveform was not saved; check the recording, source revision and existing waveform in WordPress.' );
 			}
-			self::clear_pending( $id, $marker );
-			if ( ! self::pending( $id ) ) {
-				delete_post_meta( $id, self::FAILED );
-			}
+			// The guarded save has completed the exact pending marker.
 			return array( 'state' => 'saved', 'id' => $id );
 		} finally {
 			self::release( $token );
@@ -390,32 +497,41 @@ final class Waveform_Queue {
 			}
 			$allowed = array( 'network', 'changed', 'format', 'limit', 'decoder', 'duration', 'timeout', 'error' );
 			$code = in_array( $code, $allowed, true ) ? $code : 'error';
-			self::fail_job( $id, $marker, $code );
+			$failed = self::fail_job( $id, $marker, $code, $token );
 			self::release( $token );
+			if ( ! $failed ) {
+				wp_send_json_error( array( 'code' => 'busy' ), 409 );
+			}
 			wp_send_json_success( self::failure( $id, $code ) );
 		}
 		// Existing explicit import wins; never overwrite it with an auto job.
 		if ( Waveforms::attachment_record( $id, true ) ) {
-			self::clear_pending( $id, $marker );
+			$saved = self::settle_saved( $id, $marker, $token );
 			self::release( $token );
+			if ( ! $saved ) {
+				wp_send_json_error( array( 'code' => 'busy' ), 409 );
+			}
 			wp_send_json_success( array( 'state' => 'saved' ) );
 		}
-		$result = Waveforms::save_generated( 'media', $id, '', self::posted( 'ticket' ), self::posted( 'waveform_json' ), $marker );
+		$result = Waveforms::save_generated( 'media', $id, '', self::posted( 'ticket' ), self::posted( 'waveform_json' ), $marker, $token );
 		if ( is_wp_error( $result ) ) {
-			// A manual import may have completed while this job was saving.
+			// Guard contention is transient, not a permanent source error.
+			if ( 'roxyplayer_waveform_busy' === $result->get_error_code() ) {
+				self::release( $token );
+				wp_send_json_error( array( 'code' => 'busy' ), 409 );
+			}
 			wp_cache_delete( $id, 'post_meta' );
 			if ( Waveforms::attachment_record( $id, true ) ) {
-				self::clear_pending( $id, $marker );
+				$saved = self::settle_saved( $id, $marker, $token );
 				self::release( $token );
-				wp_send_json_success( array( 'state' => 'saved' ) );
+				if ( $saved ) {
+					wp_send_json_success( array( 'state' => 'saved' ) );
+				}
+				wp_send_json_error( array( 'code' => 'changed' ), 409 );
 			}
-			self::fail_job( $id, $marker, 'source' );
+			$failed = self::fail_job( $id, $marker, 'source', $token );
 			self::release( $token );
-			wp_send_json_error( array( 'code' => 'source' ), 409 );
-		}
-		self::clear_pending( $id, $marker );
-		if ( ! self::pending( $id ) ) {
-			delete_post_meta( $id, self::FAILED );
+			wp_send_json_error( array( 'code' => $failed ? 'source' : 'changed' ), 409 );
 		}
 		self::release( $token );
 		wp_send_json_success( array( 'state' => 'saved' ) );

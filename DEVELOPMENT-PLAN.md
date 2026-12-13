@@ -65,11 +65,13 @@ Owner-approved pre-release engineering phase, following the RP-09.5 development 
 | Batch | Scope |
 | --- | --- |
 | RP-10.1 — v0.0.25 | Shared release/configuration contract, typed validation limits, generated version stamps and initial CSS fallback; source implementation documented in docs/RP-10-1-CONFORMANCE.md. |
-| RP-10.2 | Concurrent playlist editing, waveform persistence and fair bounded queue traversal. |
+| RP-10.2 — v0.0.26 | Stale playlist edit protection, guarded waveform mutations and ticket fencing, bounded queue traversal and uncertain-request recovery; see docs/RP-10-2-CONFORMANCE.md. |
 | RP-10.3 | Common JS utilities, MP3 parser and range/resource management. |
 | RP-10.4 | Behavior-preserving player modularization and source readability. |
 | RP-10.5 | Scoped design tokens and redundant CSS cleanup. |
 | RP-10.6 | Internationalization and standardized internal states/errors. |
 | RP-10.7 | Measured performance review, complete runtime package inventory and final source review. |
 
-Next implementation batch: RP-10.2. Manual acceptance and stable publication remain separate.
+RP-10.1 v0.0.25 deployed successfully (run 49114063451). RP-10.2 v0.0.26 implements the concurrency corrections. Runtime concurrency and failure-recovery acceptance remains outstanding.
+
+Next implementation batch: RP-10.3. Manual acceptance and stable publication remain separate.

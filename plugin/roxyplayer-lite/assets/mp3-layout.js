@@ -1,7 +1,7 @@
 /** Shared, strict MP3 frame and file layout validation. No decoder or network. */
 const fail=code=>{throw new Error(code);};
 const ascii=(b,at,s)=>at>=0&&at+s.length<=b.length&&Array.from(s).every((c,i)=>b[at+i]===c.charCodeAt(0));
-import { MP3_MAX_TAG_BYTES } from './contract.js?ver=0.0.25';
+import { MP3_MAX_TAG_BYTES } from './contract.js?ver=0.0.26';
 const MAX_TAG=MP3_MAX_TAG_BYTES;
 
 const HIGH=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0];
