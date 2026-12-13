@@ -13,7 +13,7 @@ final class Waveform_Local {
 	private const RATE = 44100;
 	private const CHANNELS = 2;
 	private const FRAME_BYTES = 4;
-	private const BINS = 8192;
+	private const BINS = Contract::PEAK_HISTOGRAM_BINS;
 	private const READ_BYTES = 32768;
 	private const STDERR_LIMIT = 65536;
 	private const STALL_SECONDS = 60;

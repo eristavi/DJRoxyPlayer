@@ -2,12 +2,13 @@
  * Experimental RP-08.7 browser worker. Exact frame-chain indexing on demand,
  * one small PCM window, no byte/time guess, no full-file decode or save.
  */
-import { frameHeader, layout } from './mp3-layout.js?ver=0.0.24';
+import { frameHeader, layout } from './mp3-layout.js?ver=0.0.25';
+import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS } from './contract.js?ver=0.0.25';
 
 const L=Object.freeze({
-	bytes:1073741824,seconds:28800,window:12,preroll:2,range:512*1024,
+	bytes:ROLLING_MAX_BYTES,seconds:ROLLING_MAX_SECONDS,window:ROLLING_WINDOW_SECONDS,preroll:2,range:512*1024,
 	transfer:16*1024*1024,requests:96,rangeTimeout:5000,windowTimeout:18000,
-	sessionTimeout:120000,windows:16,queue:32,inFlight:96*1152,outputFrames:16384,checkpoint:15,
+	sessionTimeout:ROLLING_SESSION_MS,windows:ROLLING_MAX_WINDOWS,queue:32,inFlight:96*1152,outputFrames:16384,checkpoint:15,
 });
 const fail=code=>{throw new Error(code);};
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));

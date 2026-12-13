@@ -1,0 +1,53 @@
+{
+  "RELEASE_VERSION": "0.0.25",
+  "APPEARANCE_DEFAULTS": {
+    "theme": "dark",
+    "accent": "#F6CB49",
+    "waveStyle": "bars",
+    "waveHeight": 72,
+    "cornerRadius": 18,
+    "showArtwork": true,
+    "showBranding": false
+  },
+  "THEMES": [
+    "dark",
+    "light",
+    "auto"
+  ],
+  "WAVE_STYLES": [
+    "bars",
+    "rounded",
+    "line"
+  ],
+  "PLAYER_RADII": [
+    4,
+    18,
+    28
+  ],
+  "WAVE_HEIGHT_MIN": 36,
+  "WAVE_HEIGHT_MAX": 100,
+  "WAVE_HEIGHT_STEP": 4,
+  "MAX_TRACKS": 2000,
+  "MAX_URL_LENGTH": 4096,
+  "MAX_METADATA_LENGTH": 512,
+  "MAX_METADATA_BYTES": 2048,
+  "WAVEFORM_VERSION": 1,
+  "WAVEFORM_POINTS": 180,
+  "WAVEFORM_ALGORITHM": "normalized-peak-180-v1",
+  "WAVEFORM_IMPORT_BYTES": 8192,
+  "GENERATE_MAX_BYTES": 1073741824,
+  "GENERATE_MAX_SECONDS": 28800,
+  "GENERATE_TIMEOUT_SECONDS": 1800,
+  "DURATION_TOLERANCE_MIN": 2,
+  "DURATION_TOLERANCE_MAX": 5,
+  "DURATION_TOLERANCE_FRACTION": 0.005,
+  "REST_NAMESPACE": "roxyplayer/v1",
+  "WAVEFORM_ROUTE": "/waveform",
+  "MP3_MAX_TAG_BYTES": 16777216,
+  "PEAK_HISTOGRAM_BINS": 8192,
+  "ROLLING_MAX_BYTES": 1073741824,
+  "ROLLING_MAX_SECONDS": 28800,
+  "ROLLING_WINDOW_SECONDS": 12,
+  "ROLLING_SESSION_MS": 120000,
+  "ROLLING_MAX_WINDOWS": 16
+}

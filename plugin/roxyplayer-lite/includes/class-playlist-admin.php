@@ -250,6 +250,8 @@ final class Playlist_Admin {
 			'brand' => $brand,
 			'nonce' => wp_create_nonce( 'roxyplayer_playlist_mutation' ),
 			'limit' => Playlist_Writer::MAX_TRACKS,
+			'urlMaxLength' => Contract::MAX_URL_LENGTH,
+			'metadataMaxLength' => Contract::MAX_METADATA_LENGTH,
 			'metadataUrl' => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/engine-media.js', dirname( __DIR__ ) . '/roxyplayer-lite.php' ) ),
 		);
 

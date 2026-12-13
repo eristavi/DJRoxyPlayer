@@ -113,7 +113,8 @@ $swatches = array(
 				</header>
 				<div class="roxyplayer-studio-custom-body">
 					<?php
-					$segments( 'theme', __( 'Theme', 'roxyplayer-lite' ), array( 'dark' => array( __( 'Dark', 'roxyplayer-lite' ), 'moon' ), 'light' => array( __( 'Light', 'roxyplayer-lite' ), 'sun' ), 'auto' => array( __( 'Auto', 'roxyplayer-lite' ), 'monitor' ) ) );
+					$theme_labels = array( 'dark' => array( __( 'Dark', 'roxyplayer-lite' ), 'moon' ), 'light' => array( __( 'Light', 'roxyplayer-lite' ), 'sun' ), 'auto' => array( __( 'Auto', 'roxyplayer-lite' ), 'monitor' ) );
+					$segments( 'theme', __( 'Theme', 'roxyplayer-lite' ), array_intersect_key( $theme_labels, array_fill_keys( Contract::THEMES, true ) ) );
 					?>
 					<fieldset class="roxyplayer-studio-setting">
 						<legend class="roxyplayer-studio-label"><?php esc_html_e( 'Accent color', 'roxyplayer-lite' ); ?> <output data-roxyplayer-accent-value><?php echo esc_html( $appearance['accent'] ); ?></output></legend>
@@ -130,7 +131,7 @@ $swatches = array(
 					<fieldset class="roxyplayer-studio-setting">
 						<legend class="roxyplayer-studio-label"><?php esc_html_e( 'Waveform style', 'roxyplayer-lite' ); ?></legend>
 						<div class="roxyplayer-studio-wave-options">
-							<?php foreach ( array( 'bars' => __( 'Bars', 'roxyplayer-lite' ), 'rounded' => __( 'Rounded', 'roxyplayer-lite' ), 'line' => __( 'Line', 'roxyplayer-lite' ) ) as $style => $label ) : ?>
+							<?php $wave_labels = array( 'bars' => __( 'Bars', 'roxyplayer-lite' ), 'rounded' => __( 'Rounded', 'roxyplayer-lite' ), 'line' => __( 'Line', 'roxyplayer-lite' ) ); foreach ( Contract::WAVE_STYLES as $style ) : ?>
 								<label class="roxyplayer-studio-wave-option">
 									<input type="radio" class="roxyplayer-studio-visually-hidden" name="<?php echo esc_attr( $field_name( 'waveStyle' ) ); ?>" value="<?php echo esc_attr( $style ); ?>" data-roxyplayer-field="waveStyle" <?php checked( $appearance['waveStyle'], $style ); ?>>
 									<span><svg viewBox="0 0 40 22" aria-hidden="true" focusable="false">
@@ -139,15 +140,16 @@ $swatches = array(
 										<?php else : ?>
 											<path d="M3 7v8m5-12v16m5-10v4m5-12v20m5-17v14m5-11v8m5-14v20m5-12v4" stroke="currentColor" stroke-width="2.5" <?php echo 'rounded' === $style ? 'stroke-linecap="round"' : ''; ?>/>
 										<?php endif; ?>
-									</svg><?php echo esc_html( $label ); ?></span>
+									</svg><?php echo esc_html( $wave_labels[ $style ] ?? $style ); ?></span>
 								</label>
 							<?php endforeach; ?>
 						</div>
 						<label class="roxyplayer-studio-label roxyplayer-studio-height-label" for="roxyplayer-studio-wave-height"><?php esc_html_e( 'Waveform height', 'roxyplayer-lite' ); ?><output data-roxyplayer-height-value><?php echo esc_html( $appearance['waveHeight'] . ' px' ); ?></output></label>
-						<input class="roxyplayer-studio-range" id="roxyplayer-studio-wave-height" type="range" min="36" max="100" step="4" name="<?php echo esc_attr( $field_name( 'waveHeight' ) ); ?>" value="<?php echo esc_attr( $appearance['waveHeight'] ); ?>" data-roxyplayer-field="waveHeight">
+						<input class="roxyplayer-studio-range" id="roxyplayer-studio-wave-height" type="range" min="<?php echo esc_attr( (string) Contract::WAVE_HEIGHT_MIN ); ?>" max="<?php echo esc_attr( (string) Contract::WAVE_HEIGHT_MAX ); ?>" step="<?php echo esc_attr( (string) Contract::WAVE_HEIGHT_STEP ); ?>" name="<?php echo esc_attr( $field_name( 'waveHeight' ) ); ?>" value="<?php echo esc_attr( $appearance['waveHeight'] ); ?>" data-roxyplayer-field="waveHeight">
 					</fieldset>
 					<?php
-					$segments( 'cornerRadius', __( 'Corner style', 'roxyplayer-lite' ), array( 4 => array( __( 'Sharp', 'roxyplayer-lite' ) ), 18 => array( __( 'Soft', 'roxyplayer-lite' ) ), 28 => array( __( 'Round', 'roxyplayer-lite' ) ) ) );
+					$corner_labels = array( 4 => array( __( 'Sharp', 'roxyplayer-lite' ) ), 18 => array( __( 'Soft', 'roxyplayer-lite' ) ), 28 => array( __( 'Round', 'roxyplayer-lite' ) ) );
+					$segments( 'cornerRadius', __( 'Corner style', 'roxyplayer-lite' ), array_intersect_key( $corner_labels, array_fill_keys( Contract::PLAYER_RADII, true ) ) );
 					?>
 					<div class="roxyplayer-studio-setting roxyplayer-studio-toggle-group">
 						<?php foreach ( array( 'showArtwork' => array( __( 'Cover artwork', 'roxyplayer-lite' ), __( 'Show track and playlist covers', 'roxyplayer-lite' ) ), 'showBranding' => array( __( 'Roxy Player credit', 'roxyplayer-lite' ), __( 'Optional, discreet player signature', 'roxyplayer-lite' ) ) ) as $key => $labels ) : ?>

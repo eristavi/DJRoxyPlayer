@@ -13,18 +13,30 @@ defined( 'ABSPATH' ) || exit;
 final class Waveforms {
 	public const META = '_roxyplayer_waveform_v1';
 	public const EXTERNAL_OPTION = 'roxyplayer_external_waveforms_v1';
-	public const VERSION = 1;
-	public const POINTS = 180;
-	public const ALGORITHM = 'normalized-peak-180-v1';
-	public const MAX_IMPORT_BYTES = 8192;
+	public const VERSION = Contract::WAVEFORM_VERSION;
+	public const POINTS = Contract::WAVEFORM_POINTS;
+	public const ALGORITHM = Contract::WAVEFORM_ALGORITHM;
+	public const MAX_IMPORT_BYTES = Contract::WAVEFORM_IMPORT_BYTES;
 	public const EXTERNAL_LIMIT = 128;
 	public const EXTERNAL_TTL = 7 * DAY_IN_SECONDS;
-	public const GENERATE_MAX_BYTES = 1073741824;
-	public const GENERATE_MAX_SECONDS = 28800;
-	public const GENERATE_TIMEOUT = 1800;
+	public const GENERATE_MAX_BYTES = Contract::GENERATE_MAX_BYTES;
+	public const GENERATE_MAX_SECONDS = Contract::GENERATE_MAX_SECONDS;
+	public const GENERATE_TIMEOUT = Contract::GENERATE_TIMEOUT_SECONDS;
 	public const MP3_MIMES = array( 'audio/mpeg', 'audio/mp3', 'audio/x-mp3' );
 	private const GENERATE_TICKET_SECONDS = 2100;
-	private const ROUTE = '/waveform';
+	private const ROUTE = Contract::WAVEFORM_ROUTE;
+
+	/** Browser-side admission uses the same fixed generation contract.
+	 * The server independently validates all submitted records and tickets.
+	 */
+	public static function generation_contract(): array {
+		return array(
+			'version' => self::VERSION,
+			'algorithm' => self::ALGORITHM,
+			'points' => self::POINTS,
+			'maxSeconds' => self::GENERATE_MAX_SECONDS,
+		);
+	}
 
 	/** Metadata changes in the normal WordPress media replacement lifecycle invalidate peaks. */
 	public static function register(): void {
@@ -50,7 +62,7 @@ final class Waveforms {
 
 	/** Native metadata can be rounded; the browser independently checks its actual duration. */
 	private static function duration_matches( float $expected, float $actual ): bool {
-		return abs( $expected - $actual ) <= max( 2.0, min( 5.0, $actual * 0.005 ) );
+		return abs( $expected - $actual ) <= max( Contract::DURATION_TOLERANCE_MIN, min( Contract::DURATION_TOLERANCE_MAX, $actual * Contract::DURATION_TOLERANCE_FRACTION ) );
 	}
 
 	/** Explicit JSON import format shared with future analysis providers. */
@@ -81,7 +93,7 @@ final class Waveforms {
 		if ( ! is_array( $value ) || self::VERSION !== ( $value['version'] ?? null ) ||
 			self::ALGORITHM !== ( $value['algorithm'] ?? null ) ||
 			! self::positive_duration( $value['duration'] ?? null ) ||
-			! is_string( $value['data'] ?? null ) || strlen( $value['data'] ) !== 240 ||
+			! is_string( $value['data'] ?? null ) || strlen( $value['data'] ) !== 4 * (int) ceil( self::POINTS / 3 ) ||
 			! is_string( $value['revision'] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $value['revision'] ) ||
 			! is_int( $value['created'] ?? null ) || $value['created'] < 1 ||
 			! is_int( $value['expires'] ?? null ) || $value['expires'] < 0 ) {
@@ -541,7 +553,7 @@ final class Waveforms {
 		$payload = implode( '.', array( $type, $key, self::digest( $record ), $scope ) );
 		$token = $payload . '.' . self::sign( $payload );
 		return array(
-			'url' => add_query_arg( 'token', $token, rest_url( 'roxyplayer/v1' . self::ROUTE ) ),
+			'url' => add_query_arg( 'token', $token, rest_url( Contract::REST_NAMESPACE . self::ROUTE ) ),
 			'nonce' => $private ? wp_create_nonce( 'wp_rest' ) : '',
 		);
 	}
@@ -564,7 +576,7 @@ final class Waveforms {
 
 	public static function rest_routes(): void {
 		register_rest_route(
-			'roxyplayer/v1',
+			Contract::REST_NAMESPACE,
 			self::ROUTE,
 			array(
 				'methods' => \WP_REST_Server::READABLE,

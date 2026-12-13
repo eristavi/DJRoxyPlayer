@@ -3,11 +3,13 @@
  * ID3 and scratch algorithms adapted from immutable Baseline 01 (MIT).
  * Native HTML audio remains independent of optional byte analysis.
  */
-export const N = 180;
+import { WAVEFORM_POINTS, MAX_TRACKS as PLAYLIST_LIMIT, MAX_URL_LENGTH, MAX_METADATA_LENGTH, MP3_MAX_TAG_BYTES, REST_NAMESPACE, WAVEFORM_ROUTE, DURATION_TOLERANCE_MIN, DURATION_TOLERANCE_MAX, DURATION_TOLERANCE_FRACTION } from './contract.js?ver=0.0.25';
+
+export const N = WAVEFORM_POINTS;
 export const DISC_PERIOD = 2.8;
 export const MAX_INPUT = 35 * 1024 * 1024;
 // Keep the browser playlist limit aligned with Playlist_Writer::MAX_TRACKS.
-export const MAX_TRACKS = 2000;
+export const MAX_TRACKS = PLAYLIST_LIMIT;
 export const MAX_WAVE_SECONDS = 900;
 export const MAX_SCRATCH_SECONDS = 360;
 export const SCRATCH_MAX_BYTES = 128 * 1024 * 1024;
@@ -15,7 +17,7 @@ export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 // Read only the ID3 tag, independently of waveform analysis and file length.
 // Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.
-const MAX_ID3_BYTES=16*1024*1024, MAX_COVER_BYTES=8*1024*1024;
+const MAX_ID3_BYTES=MP3_MAX_TAG_BYTES, MAX_COVER_BYTES=8*1024*1024;
 const MAX_ID3_FRAMES=16384, MAX_TAG_TEXT_BYTES=16*1024;
 const syncSafe=(b,o)=>{if(o+4>b.length||((b[o]|b[o+1]|b[o+2]|b[o+3])&128))return -1;return b[o]*2097152+b[o+1]*16384+b[o+2]*128+b[o+3]};
 const bigEndian=(b,o,n)=>{let v=0;for(let i=0;i<n;i++)v=v*256+b[o+i];return v};
@@ -48,7 +50,7 @@ function decodeTagText(data){
  if(data.length<2)return '';
  const enc=data[0];let bytes=data.subarray(1,1+MAX_TAG_TEXT_BYTES),codec;
  if(enc===0)codec='iso-8859-1';else if(enc===3)codec='utf-8';else if(enc===2)codec='utf-16be';else if(enc===1){codec=bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-16le';if((bytes[0]===254&&bytes[1]===255)||(bytes[0]===255&&bytes[1]===254))bytes=bytes.subarray(2)}else return '';
- try{return new TextDecoder(codec).decode(bytes).split('\0').map(x=>x.replace(/[\x00-\x1f\x7f]/g,' ').trim()).find(Boolean)?.slice(0,512)||''}catch(e){return ''}
+ try{return new TextDecoder(codec).decode(bytes).split('\0').map(x=>x.replace(/[\x00-\x1f\x7f]/g,' ').trim()).find(Boolean)?.slice(0,MAX_METADATA_LENGTH)||''}catch(e){return ''}
 }
 export async function readMP3Metadata(file){
  let title='',artist='',coverBlob=null;
@@ -135,7 +137,7 @@ export class ScratchVoice{
  * session. External analysis omits credentials and refuses redirects.
  */
 export function safeUrl(value) {
-	if (typeof value !== 'string' || value.length > 4096 || /[\x00-\x20\\]/.test(value)) return '';
+	if (typeof value !== 'string' || value.length > MAX_URL_LENGTH || /[\x00-\x20\\]/.test(value)) return '';
 	try {
 		const url = new URL(value);
 		return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
@@ -153,9 +155,9 @@ export function normalizeWaveformRef(raw) {
 		if(url.origin!==location.origin||url.hash||url.searchParams.getAll('token').length!==1)return null;
 		const route=url.searchParams.get('rest_route');
 		if(route!==null) {
-			if(route!=='/roxyplayer/v1/waveform'||url.searchParams.getAll('rest_route').length!==1||
+			if(route!=='/'+REST_NAMESPACE+WAVEFORM_ROUTE||url.searchParams.getAll('rest_route').length!==1||
 				!/(?:\/|\/index\.php)$/.test(url.pathname))return null;
-		} else if(!url.pathname.replace(/\/$/,'').endsWith('/roxyplayer/v1/waveform'))return null;
+		} else if(!url.pathname.replace(/\/$/,'').endsWith('/'+REST_NAMESPACE+WAVEFORM_ROUTE))return null;
 		const token=url.searchParams.get('token')||'';
 		if(!/^(?:a\.[1-9][0-9]{0,15}|u\.[a-f0-9]{64})\.[a-f0-9]{64}\.(?:p|e[1-9][0-9]{0,15})\.[a-f0-9]{64}$/.test(token))return null;
 		const scoped=token.split('.')[3]!=='p';
@@ -166,7 +168,7 @@ export function normalizeWaveformRef(raw) {
 
 export function waveformDurationMatches(expected,actual) {
 	return Number.isFinite(expected)&&expected>0&&Number.isFinite(actual)&&actual>0&&
-		Math.abs(expected-actual)<=Math.max(2,Math.min(5,actual*.005));
+		Math.abs(expected-actual)<=Math.max(DURATION_TOLERANCE_MIN,Math.min(DURATION_TOLERANCE_MAX,actual*DURATION_TOLERANCE_FRACTION));
 }
 
 /** Refuse obvious private-network literals for cross-origin optional probes. */

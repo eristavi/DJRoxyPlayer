@@ -435,6 +435,7 @@ final class Waveform_Queue {
 			'nonce' => wp_create_nonce( self::NONCE ),
 			'manageUrl' => add_query_arg( 'page', 'roxyplayer-waveforms', admin_url( 'admin.php' ) ),
 			'timeout' => Waveforms::GENERATE_TIMEOUT * 1000,
+			'generation' => Waveforms::generation_contract(),
 			'strings' => array(
 				'title' => __( 'RoxyPlayer · Waveform generation', 'roxyplayer-lite' ),
 				'prepare' => __( 'Upload complete. Preparing waveform…', 'roxyplayer-lite' ),

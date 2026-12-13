@@ -6,10 +6,11 @@ import {
 	N, DISC_PERIOD, MAX_INPUT, MAX_TRACKS, MAX_SCRATCH_SECONDS, clamp, safeUrl, readLocalMetadata,
 	readRemoteMetadata, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile, releaseAnalysis,
 	normalizeWaveformRef, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.24';
-import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance } from './engine-view.js?ver=0.0.24';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.24';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.24';
+} from './engine-media.js?ver=0.0.25';
+import { $, fmt, icon, markup, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH } from './engine-view.js?ver=0.0.25';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.25';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=0.0.25';
+import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.25';
 
 const players = new Set();
 const mounted = new WeakMap();
@@ -18,22 +19,22 @@ const launcherMounted = new WeakMap();
 const scheme = matchMedia('(prefers-color-scheme: dark)');
 const cls = name => 'roxyplayer-' + name;
 const sel = name => '.' + cls(name);
-const clean = value => typeof value === 'string' ? value.slice(0,512) : '';
+const clean = value => typeof value === 'string' ? value.slice(0,MAX_METADATA_LENGTH) : '';
 const optional = value => typeof value === 'string' ? clean(value) : null;
 const knownDuration = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : NaN;
 let sequence = 0;
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.24').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.25').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.24').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.25').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.24').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.25').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 function displayMetadata(track) {
@@ -529,7 +530,7 @@ class Player {
 		this.seekInput.disabled=!seekable;
 		if(this.seekInput.getAttribute('aria-valuetext')!==description) this.seekInput.setAttribute('aria-valuetext',description);
 		if(this.lastProgress!==pct) {
-			this.progressClip?.setAttribute('width',String(pct*720));
+			this.progressClip?.setAttribute('width',String(pct*WAVEFORM_VIEW_WIDTH));
 			this.playhead.style.left=(pct*100)+'%';
 			this.lastProgress=pct;
 		}
@@ -1135,7 +1136,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.24';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.25';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

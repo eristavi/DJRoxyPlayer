@@ -2,7 +2,8 @@
  * Optional compact saved-waveform reader. No audio fetch or decoder.
  * Each request is selected-track only, same-origin and strictly bounded.
  */
-import { N, normalizeWaveformRef, createOptionalQueue } from './engine-media.js?ver=0.0.24';
+import { N, normalizeWaveformRef, createOptionalQueue } from './engine-media.js?ver=0.0.25';
+import { WAVEFORM_VERSION } from './contract.js?ver=0.0.25';
 
 const MAX_BYTES=4096, TIMEOUT=5000;
 const queue=createOptionalQueue(8);
@@ -39,7 +40,7 @@ async function readRecord(ref,signal) {
 		} finally {await reader.cancel().catch(()=>{});}
 		if(signal.aborted)return {state:'cancelled'};
 		const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,used)));
-		if(!data||data.version!==1||!Number.isFinite(data.duration)||data.duration<=0||
+		if(!data||data.version!==WAVEFORM_VERSION||!Number.isFinite(data.duration)||data.duration<=0||
 			!Array.isArray(data.peaks)||data.peaks.length!==N||
 			!data.peaks.every(v=>Number.isInteger(v)&&v>=0&&v<=255))return {state:'unavailable'};
 		return {state:'ready',duration:data.duration,peaks:data.peaks.map(v=>v/255)};

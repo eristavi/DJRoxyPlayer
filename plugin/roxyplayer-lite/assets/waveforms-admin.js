@@ -58,10 +58,10 @@
 		}
 		frame.open();
 	});
-	if(!generate||!cancel||!config)return;
-	const validData=data=>data?.version===1&&data.algorithm==='normalized-peak-180-v1'&&
-		Number.isFinite(data.duration)&&data.duration>0&&data.duration<=28800&&
-		Array.isArray(data.peaks)&&data.peaks.length===180&&data.peaks.every(v=>Number.isFinite(v)&&v>=0&&v<=1);
+	if(!generate||!cancel||!config?.generation)return;
+	const validData=data=>data?.version===config.generation.version&&data.algorithm===config.generation.algorithm&&
+		Number.isFinite(data.duration)&&data.duration>0&&data.duration<=config.generation.maxSeconds&&
+		Array.isArray(data.peaks)&&data.peaks.length===config.generation.points&&data.peaks.every(v=>Number.isFinite(v)&&v>=0&&v<=1);
 	async function request(job,action,fields) {
 		const endpoint=new URL(config.ajaxUrl,location.href);
 		if(endpoint.origin!==location.origin)throw Error(tr('request'));

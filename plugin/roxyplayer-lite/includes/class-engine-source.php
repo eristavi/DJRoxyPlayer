@@ -98,7 +98,7 @@ final class Engine_Source {
 	 * @return string|null Safe text.
 	 */
 	private static function text( mixed $value ): ?string {
-		return is_string( $value ) ? mb_substr( sanitize_text_field( $value ), 0, 512 ) : null;
+		return is_string( $value ) ? mb_substr( sanitize_text_field( $value ), 0, Contract::MAX_METADATA_LENGTH ) : null;
 	}
 
 	/**

@@ -227,7 +227,7 @@
 		const input = element('input', 'roxyplayer-inline-field');
 		input.type = 'text';
 		input.dataset.roxyplayerField = field;
-		input.maxLength = 512;
+		input.maxLength = config.metadataMaxLength;
 		input.value = value;
 		input.placeholder = label;
 		input.setAttribute('aria-label', label + ' ' + (index + 1));
@@ -392,7 +392,7 @@
 	// downloads controlled by our script; abort promptly on timeout or close.
 	const validUrl = (value) => {
 		const trimmed=value.trim();
-		if(trimmed.length>4096||/[\x00-\x20\\]/.test(trimmed))throw new Error(tr('Enter a direct HTTP(S) audio URL.'));
+		if(trimmed.length>config.urlMaxLength||/[\x00-\x20\\]/.test(trimmed))throw new Error(tr('Enter a direct HTTP(S) audio URL.'));
 		const url = new URL(trimmed);
 		if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(tr('Enter a direct HTTP(S) audio URL.'));
 		return url.href;

@@ -70,7 +70,7 @@
 
 	function directUrl(value) {
 		const trimmed = value.trim();
-		if (!trimmed || trimmed.length > 4096 || /[\u0000-\u0020\\]/.test(trimmed)) return '';
+		if (!trimmed || trimmed.length > config.urlMaxLength || /[\u0000-\u0020\\]/.test(trimmed)) return '';
 		try {
 			const url = new URL(trimmed);
 			return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
@@ -110,7 +110,7 @@
 			h('form', { onSubmit: submit },
 				h(TextControl, {
 					label: tr('Direct audio URL'), value: draft, type: 'url', required: true,
-					maxLength: 4096, placeholder: 'https://example.com/audio/track.mp3',
+					maxLength: config.urlMaxLength, placeholder: 'https://example.com/audio/track.mp3',
 					onChange: next => { setDraft(next); setError(''); },
 				}),
 				h('p', { className: 'roxyplayer-block-help' },
@@ -169,9 +169,9 @@
 			!customized
 				? h('p', { className: 'roxyplayer-block-note' }, tr('This player uses the global settings. Enable customization to override individual properties.'))
 				: h('div', { className: 'roxyplayer-block-properties' },
-					choices('theme', tr('Theme'), [
-						{ label: tr('Dark'), value: 'dark' }, { label: tr('Light'), value: 'light' }, { label: tr('Auto'), value: 'auto' },
-					]),
+					choices('theme', tr('Theme'), config.appearanceRules.themes.map(value => ({
+						label: ({ dark: tr('Dark'), light: tr('Light'), auto: tr('Auto') })[value] ?? value, value,
+					}))),
 					h('div', { className: 'roxyplayer-block-property' },
 						h('div', { className: 'roxyplayer-block-property-heading' }, h('span', null, tr('Accent color')), inherit('accent')),
 						h('label', { className: 'roxyplayer-block-color' },
@@ -179,21 +179,21 @@
 							h('span', null, effective.accent.toUpperCase())
 						)
 					),
-					choices('waveStyle', tr('Waveform style'), [
-						{ label: tr('Bars'), value: 'bars' }, { label: tr('Rounded'), value: 'rounded' }, { label: tr('Line'), value: 'line' },
-					]),
+					choices('waveStyle', tr('Waveform style'), config.appearanceRules.waveStyles.map(value => ({
+						label: ({ bars: tr('Bars'), rounded: tr('Rounded'), line: tr('Line') })[value] ?? value, value,
+					}))),
 					h('div', { className: 'roxyplayer-block-property' },
 						h('div', { className: 'roxyplayer-block-property-heading' }, h('span', null, tr('Waveform height')), inherit('waveHeight')),
 						h(RangeControl, {
 							label: tr('Waveform height'), hideLabelFromVision: true, value: effective.waveHeight,
-							min: 36, max: 100, step: 4, withInputField: false, onChange: value => { if (Number.isInteger(value)) set('waveHeight', value); },
+							min: config.appearanceRules.waveHeightMin, max: config.appearanceRules.waveHeightMax, step: config.appearanceRules.waveHeightStep, withInputField: false, onChange: value => { if (Number.isInteger(value)) set('waveHeight', value); },
 							__nextHasNoMarginBottom: true,
 						}),
 						h('span', { className: 'roxyplayer-block-help' }, sprintf(tr('%d px'), effective.waveHeight))
 					),
-					choices('cornerRadius', popup ? tr('Player corner style') : tr('Corner style'), [
-						{ label: tr('Sharp'), value: '4' }, { label: tr('Soft'), value: '18' }, { label: tr('Round'), value: '28' },
-					], true),
+					choices('cornerRadius', popup ? tr('Player corner style') : tr('Corner style'), config.appearanceRules.cornerRadii.map(value => ({
+						label: ({ 4: tr('Sharp'), 18: tr('Soft'), 28: tr('Round') })[value] ?? String(value), value: String(value),
+					})), true),
 					toggle('showArtwork', tr('Cover artwork')),
 					toggle('showBranding', tr('RoxyPlayer credit')),
 					h('p', { className: 'roxyplayer-block-note', role: 'status' },
@@ -476,7 +476,7 @@
 		};
 		const field = (key, label, auto, override) => h('div', { className: 'roxyplayer-block-metadata-field' },
 			h(TextControl, {
-				label, value: override ?? auto, maxLength: 512, disabled: !selected,
+				label, value: override ?? auto, maxLength: config.metadataMaxLength, disabled: !selected,
 				onChange: value => setAttributes({ [key]: value === auto ? undefined : value }),
 				__nextHasNoMarginBottom: true, __next40pxDefaultSize: true,
 			}),

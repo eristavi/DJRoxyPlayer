@@ -5,7 +5,7 @@
  */
 (() => {
 	const config=window.roxyplayerWaveformQueue;
-	if(!config||!document.body)return;
+	if(!config?.generation||!document.body)return;
 	const tr=key=>config.strings?.[key]||config.strings?.error||'Waveform generation could not finish.';
 	const endpoint=new URL(config.ajaxUrl,location.href);
 	const workerUrl=new URL(config.workerUrl,location.href);
@@ -146,9 +146,9 @@
 		render(code,job,null);
 		schedule(20000);
 	}
-	const validData=data=>data?.version===1&&data.algorithm==='normalized-peak-180-v1'&&
-		Number.isFinite(data.duration)&&data.duration>0&&data.duration<=28800&&
-		Array.isArray(data.peaks)&&data.peaks.length===180&&data.peaks.every(v=>Number.isFinite(v)&&v>=0&&v<=1);
+	const validData=data=>data?.version===config.generation.version&&data.algorithm===config.generation.algorithm&&
+		Number.isFinite(data.duration)&&data.duration>0&&data.duration<=config.generation.maxSeconds&&
+		Array.isArray(data.peaks)&&data.peaks.length===config.generation.points&&data.peaks.every(v=>Number.isFinite(v)&&v>=0&&v<=1);
 	async function failed(job,code) {
 		if(active!==job||job.saving||job.finishing)return;
 		job.finishing=true;

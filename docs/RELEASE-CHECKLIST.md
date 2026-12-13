@@ -1,10 +1,10 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.24 development build (RP-09.5). **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.25 development build (RP-10.1); subsequent RP-10 batches pending. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
-All planned development batches have source implementations. Native demo installation is separate from functional acceptance. RP-09.4 v0.0.23 was verified installed and active on btcy.eu in [run 49094781473](https://github.com/eristavi/RoxyPlayer/actions/runs/49094781473). RP-09.5 prepares documentation and packaging; record the actual resulting installation workflow separately. No stable release tag, distribution upload or production deployment is authorized by this batch.
+RP-01 through RP-09 have source implementations. The owner has authorized the additional RP-10 code-quality phase; complete it before stable acceptance. Native demo installation is separate from functional acceptance. RP-09.4 v0.0.23 was verified installed and active on btcy.eu in [run 49094781473](https://github.com/eristavi/RoxyPlayer/actions/runs/49094781473). RP-09.5 prepares documentation and packaging; record the actual resulting installation workflow separately. No stable release tag, distribution upload or production deployment is authorized by this batch.
 
 | Release gate | Evidence | Disposition |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ The three runtime matrices total **43 open manual scenarios**. Their existing ID
 
 ## Candidate checklist
 
+- [ ] Complete RP-10.1 through RP-10.7 and document any remaining risks; verify the centralized configuration and version synchronization in the actual artifact.
 - [ ] Verify and record exact installed candidate version, commit, ZIP filename, size, SHA-256 and deployment result.
 - [ ] Complete all manual runtime cases in the three linked matrices on the same candidate or explicitly document intervening changes and regression scope.
 - [ ] Record real compatibility with supported WordPress/PHP/database combinations, ordinary shared/managed hosting and relevant browsers. No invented Tested up to field or WCAG claim.
