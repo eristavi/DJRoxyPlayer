@@ -99,9 +99,9 @@ function inspectInput(input, duration) {
 }
 
 /** Return compact peaks and optional bounded tags, never decoded PCM. */
-export async function analyzeTrack(track, signal) {
+export async function analyzeTrack(track, signal, duration) {
 	const unavailable = (reason,tags=null) => ({state:'unavailable',reason,tags});
-	if(!canAnalyzeDuration(track?.duration)||!track?.url||track.demo||
+	if(!canAnalyzeDuration(duration)||!track?.url||track.demo||
 		(track.file&&track.file.size>MAX_INPUT))return unavailable('limit');
 	if(signal?.aborted)return {state:'cancelled'};
 	const cached=cachedPeaks(track);
@@ -115,9 +115,8 @@ export async function analyzeTrack(track, signal) {
 			if(!reserveLegacyDecode())return {state:'deferred'};
 			const Ctx=window.OfflineAudioContext||window.webkitOfflineAudioContext;
 			if(!Ctx)return unavailable('decoder');
-			const duration=track.duration;
 			if(!canAnalyzeDuration(duration))return unavailable('limit');
-			const file=await analysisFile(track,signal);
+			const file=await analysisFile(track,signal,duration);
 			if(signal.aborted)return {state:'cancelled'};
 			if(!file||file.size<1||file.size>MAX_INPUT)return unavailable('network');
 			// The range reader may be unavailable on some hosts; reuse bytes

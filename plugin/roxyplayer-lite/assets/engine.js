@@ -601,13 +601,16 @@ class Player {
 
 	prepare(forceScratch=false) {
 		const track=this.track;
-		if(this.disposed||!track?.url||track.demo||!this.visible||!Number.isFinite(track.duration)||track.duration<=0) return null;
+		if(this.disposed||!track?.url||track.demo||!this.visible) return null;
 		this.readMetadata(track);
+		// Stored track duration is display metadata, not trusted analysis admission.
+		const duration=this.audio?.duration;
+		if(this.audio?.readyState<1||!canAnalyzeDuration(duration))return null;
 		if(this.analysisTask) return this.analysisTask;
 		if(track.legacyUnavailable||(forceScratch&&track.scratchUnavailable))return null;
 		if(this.analysisComplete&&!forceScratch)return null;
-		if(track.peaks&&!forceScratch&&track.duration>MAX_SCRATCH_SECONDS)return null;
-		if(!canAnalyzeDuration(track.duration)||(track.file&&track.file.size>MAX_INPUT))return null;
+		if(track.peaks&&!forceScratch&&duration>MAX_SCRATCH_SECONDS)return null;
+		if(track.file&&track.file.size>MAX_INPUT)return null;
 		if(hasScratch(track)&&track.peaks)return null;
 		const controller=new AbortController(),signal=controller.signal;
 		this.analysisController=controller;
@@ -616,7 +619,7 @@ class Player {
 		this.analysisTask=Promise.resolve().then(async()=>{
 			if(signal.aborted)return {state:'cancelled'};
 			const provider=await loadLegacyProvider();
-			return signal.aborted?{state:'cancelled'}:provider.analyzeTrack(track,signal);
+			return signal.aborted?{state:'cancelled'}:provider.analyzeTrack(track,signal,duration);
 		}).then(result=>{
 			if(signal.aborted||this.disposed||this.track!==track)return;
 			if(result.tags)this.applyTags(track,result.tags);
@@ -682,7 +685,7 @@ class Player {
 		if(this.duration>MAX_SCRATCH_SECONDS||!canAnalyzeDuration(this.duration)||(track.file&&track.file.size>MAX_INPUT)) {
 			this.setMessage('Long track: silent vinyl seeking is available. Audible scratching needs a shorter track.'); return;
 		}
-		if(track.legacyUnavailable||track.scratchUnavailable) {
+		if(this.audio.readyState<1||!canAnalyzeDuration(this.audio.duration)||this.audio.duration>MAX_SCRATCH_SECONDS||track.legacyUnavailable||track.scratchUnavailable) {
 			this.setMessage('Scratch audio unavailable. Vinyl seeking still works.'); return;
 		}
 		try {

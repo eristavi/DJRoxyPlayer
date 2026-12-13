@@ -101,7 +101,8 @@ export class ScratchVoice{
    const src=buffer.getChannelData(ch),out=grain.getChannelData(ch);
    for(let i=0;i<n;i++){
     const pos=clamp((from+(to-from)*i/(n-1))*buffer.sampleRate,0,src.length-1),k=Math.floor(pos),f=pos-k;
-    out[i]=src[k]+(src[Math.min(k+1,src.length-1)]-src[k])*f;
+    const sample=src[k]+(src[Math.min(k+1,src.length-1)]-src[k])*f;
+    out[i]=Number.isFinite(sample)?clamp(sample,-1,1):0;
    }
   }
   const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=grain;source.connect(gain);gain.connect(ctx.destination);
@@ -280,9 +281,9 @@ async function readRemoteMetadataNow(url, signal) {
 }
 
 /** Fetch a complete eligible selected recording only for waveform/PCM analysis. */
-export async function analysisFile(track, signal) {
+export async function analysisFile(track, signal, duration) {
 	if (track.file) return track.file.size <= MAX_INPUT ? track.file : null;
-	if (!track.src || !Number.isFinite(track.duration) || track.duration <= 0 || track.duration > MAX_WAVE_SECONDS) return null;
+	if (!track.src || !canAnalyzeDuration(duration)) return null;
 	try {
 		return await withTimeout(signal, 15000, async (active) => {
 			const response = await request(track.src, active);
@@ -307,7 +308,10 @@ export function wavePeaks(buffer) {
 			const start = i * block, end = Math.min(data.length, (i + 1) * block);
 			let peak = 0;
 			const step = Math.max(1, Math.floor((end - start) / 2048));
-			for (let j = start; j < end; j += step) peak = Math.max(peak, Math.abs(data[j]));
+			for (let j = start; j < end; j += step) {
+				const sample=data[j];
+				if(Number.isFinite(sample))peak=Math.max(peak,Math.abs(sample));
+			}
 			peaks[i] = Math.max(peaks[i], peak);
 		}
 	}
