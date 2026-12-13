@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — User guide
 
-This guide describes development version 0.0.39. It is not a stable-release announcement. See the [release checklist](RELEASE-CHECKLIST.md) for uncompleted verification.
+This guide describes RoxyPlayer Lite 1.0.0, the first public GitHub release. See the [release checklist](RELEASE-CHECKLIST.md) for automated evidence and outstanding manual verification.
 
 ## 1. Install and configure
 

@@ -2,9 +2,9 @@
  * Optional compact saved-waveform reader. No audio fetch or decoder.
  * Each request is selected-track only, same-origin and strictly bounded.
  */
-import { normalizeWaveformRef } from './engine-media.js?ver=0.0.39';
-import { WAVEFORM_VERSION, WAVEFORM_POINTS as N } from './contract.js?ver=0.0.39';
-import { cancelBody, createOptionalQueue, withTimeout, readBoundedBytes } from './media-io.js?ver=0.0.39';
+import { normalizeWaveformRef } from './engine-media.js?ver=1.0.0';
+import { WAVEFORM_VERSION, WAVEFORM_POINTS as N } from './contract.js?ver=1.0.0';
+import { cancelBody, createOptionalQueue, withTimeout, readBoundedBytes } from './media-io.js?ver=1.0.0';
 
 const MAX_BYTES=4096, TIMEOUT=5000;
 const queue=createOptionalQueue(8);

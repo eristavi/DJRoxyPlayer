@@ -6,11 +6,11 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 
 <img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-**Development version: 0.0.39** · GPL-2.0-or-later WordPress distribution · First stable release pending
+**Version 1.0.0** · GPL-2.0-or-later · [Download RoxyPlayer Lite](https://github.com/eristavi/RoxyPlayer/releases/latest)
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
-> This is a pre-1.0 development project. The WordPress plugin is implemented and deployed to a development site, but its manual release acceptance is not complete. There is no stable public release or WordPress.org listing announced by this repository.
+> First public GitHub release. Full automated CI and exact-package promotion are release gates. Additional manual and real-host edge-case checks remain open; see [release readiness](docs/RELEASE-CHECKLIST.md). This is not a WordPress.org listing.
 
 ## Why RoxyPlayer?
 
@@ -48,10 +48,10 @@ Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared play
 
 **No FFmpeg, WP-CLI, custom server service, Composer installation, external audio API or subscription is required.** Lite has no server-side decoder.
 
-### Install the development plugin
+### Install RoxyPlayer Lite
 
-1. Build the installable ZIP from the tagged or pinned source commit as described below, or obtain the matching ZIP from a successful [demo deployment artifact](https://github.com/eristavi/RoxyPlayer/actions/workflows/foundation-ci.yml). GitHub Actions artifacts can expire and may require sign-in.
-2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.39.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
+1. Download the [installable plugin ZIP and SHA-256 checksum](https://github.com/eristavi/RoxyPlayer/releases/tag/v1.0.0) from GitHub Releases. Alternatively, build from the exact version tag as described below.
+2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-1.0.0.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
 3. Go to **RoxyPlayer → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
 4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **RoxyPlayer → Playlists** to create and organize reusable collections.
 5. In the block editor, search for **RoxyPlayer**. Add the Single Player, Playlist Player or Pop-out Player block, select its source, and publish the page.
@@ -94,15 +94,15 @@ The original interactive HTML prototypes are retained as locked design reference
 - [Design lock](DESIGN-LOCK.md) and [Gutenberg approvals](GUTENBERG-DESIGN.md)
 - [Playlists overview](roxy-playlists.html) and [playlist editor](roxy-playlist-editor.html)
 - [Single Player](roxy-gutenberg-single-player.html), [Playlist Player](roxy-gutenberg-playlist-player.html) and [Pop-out Player](roxy-gutenberg-popout-player-revised.html) references
-- [Development plan](DEVELOPMENT-PLAN.md), [batch reports](docs/) and [direct demo deployment policy](CI-WORKFLOW.md)
+- [Development plan](DEVELOPMENT-PLAN.md), [batch reports](docs/) and [CI and release policy](CI-WORKFLOW.md)
 
-The design references are immutable without explicit owner approval. Development follows the direct demo deployment policy; an installer success is not a functional, security or accessibility certification.
+The design references are immutable without explicit owner approval. Development follows the full CI and exact-package acceptance policy. Automated acceptance is not exhaustive functional, security or accessibility certification.
 
 ## Support and licensing
 
 For non-security bugs, open a [GitHub issue](https://github.com/eristavi/RoxyPlayer/issues) with the plugin/WordPress/PHP versions, browser, reproduction steps and sanitized logs. For sensitive reports see [SECURITY.md](SECURITY.md).
 
-The original repository [MIT license](LICENSE) is preserved. The WordPress package is declared [GPL-2.0-or-later](plugin/roxyplayer-lite/LICENSE.txt) and retains the [original MIT notice](plugin/roxyplayer-lite/LICENSE-MIT.txt). See [package license notices](plugin/roxyplayer-lite/LICENSE-NOTICES.txt). Copyright and license provenance still require final maintainer confirmation before stable distribution.
+The original repository [MIT license](LICENSE) is preserved. The WordPress package is declared [GPL-2.0-or-later](plugin/roxyplayer-lite/LICENSE.txt) and retains the [original MIT notice](plugin/roxyplayer-lite/LICENSE-MIT.txt). See [package license notices](plugin/roxyplayer-lite/LICENSE-NOTICES.txt). The existing author and license notices are retained; an independent provenance review has not been recorded.
 
 RoxyPlayer does not distribute a music catalogue. Publish only recordings and artwork you have permission to use.
 

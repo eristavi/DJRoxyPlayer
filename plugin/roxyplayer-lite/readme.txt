@@ -4,7 +4,7 @@ Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 0.0.39
+Stable tag: 1.0.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,7 +96,7 @@ Enjoy the music.
 
 RoxyPlayer Lite is distributed under GPL-2.0-or-later. Explore the [source code](https://github.com/eristavi/RoxyPlayer), read the [user guide](https://github.com/eristavi/RoxyPlayer/blob/main/docs/USER-GUIDE.md), or [report an issue](https://github.com/eristavi/RoxyPlayer/issues). Feedback and contributions are welcome.
 
-This development build has not yet completed all manual release acceptance. No WordPress.org listing or stable public release is announced.
+First public GitHub release. [Download the plugin and checksum](https://github.com/eristavi/RoxyPlayer/releases/tag/v1.0.0). Not a WordPress.org directory listing.
 
 == Installation ==
 
@@ -136,9 +136,9 @@ Yes, after the independent pop-out has taken ownership of playback, it can remai
 
 Deactivation and default uninstall preserve plugin data. An explicit Settings preference can opt into removal of plugin-owned data, subject to schema and shared-edition protections. Original audio and artwork are never deleted by plugin cleanup.
 
-= Is this a stable release? =
+= What has been tested? =
 
-This is development version 0.0.39. Native installation and administration have been verified on WordPress 7.2 on the development site. Broader audio, responsive, accessibility, security and hosting acceptance remains pending. Declared requirements and Tested up to metadata do not guarantee every environment.
+Full automated WordPress, PHP, database and three-browser CI and exact-package verification are release gates. Additional manual hosting, accessibility and edge-case checks remain open. See the [release notes](https://github.com/eristavi/RoxyPlayer/releases/tag/v1.0.0). Test in staging before upgrading.
 
 == Privacy ==
 
@@ -146,15 +146,9 @@ RoxyPlayer stores playlists, appearance preferences, compact waveform records an
 
 == Changelog ==
 
-= 0.0.39 =
-* RP-11.6: prepare the WordPress directory description, creator attribution, accurate requirements and tested WordPress version.
-* Keep Lite complete and ad-free; clarify actual browser/resource limits, privacy, installation and data ownership. Preserve the full development history in the project changelog.
-* Documentation and metadata only, with synchronized release and cache versions. No new runtime features, dependencies or schema changes.
+= 1.0.0 =
+* First public GitHub release of the complete, free, vinyl-inspired WordPress audio player.
+* Full CI compatibility and coding-standard remediation, verified plugin ZIP and checksum.
+* No database schema, audio algorithm or design changes from the final development candidate.
 
-= 0.0.38 =
-* Correct settings-template variable prefixes and clarify waveform status translation placeholders without changing the interface or stored settings.
-
-= 0.0.37 =
-* Complete the Lite browser-only waveform architecture. Retain the previous optional server-side processor separately for future development.
-
-[Complete development changelog](https://github.com/eristavi/RoxyPlayer/blob/main/docs/CHANGELOG.md).
+[Complete changelog](https://github.com/eristavi/RoxyPlayer/blob/main/docs/CHANGELOG.md).
