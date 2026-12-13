@@ -52,6 +52,7 @@ final class Waveform_Admin {
 					'timeout' => Waveforms::GENERATE_TIMEOUT * 1000,
 					'strings' => array(
 						'prepare' => __( 'Checking audio source…', 'roxyplayer-lite' ),
+						'autoBusy' => __( 'Automatic waveform generation is active on this page. Pause it before starting a manual job.', 'roxyplayer-lite' ),
 						'scan' => __( 'Scanning MP3 frames…', 'roxyplayer-lite' ),
 						'decode' => __( 'Decoding audio and collecting peaks…', 'roxyplayer-lite' ),
 						'save' => __( 'Saving waveform…', 'roxyplayer-lite' ),
@@ -109,6 +110,13 @@ final class Waveform_Admin {
 		$url = '';
 		$result = null;
 		$record = null;
+		if ( 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && isset( $_GET['attachment_id'] ) && is_string( $_GET['attachment_id'] ) ) {
+			$selected = Playlist_Writer::id( wp_unslash( $_GET['attachment_id'] ) ) ?? 0;
+			if ( Waveforms::can_edit_attachment( $selected ) ) {
+				$id = $selected;
+				$record = Waveforms::attachment_record( $id, true );
+			}
+		}
 		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
 			check_admin_referer( self::NONCE );
 			$kind = self::posted( 'waveform_source' );
@@ -147,7 +155,7 @@ final class Waveform_Admin {
 			<?php if ( is_wp_error( $result ) || is_string( $result ) ) : ?>
 				<div class="notice <?php echo is_wp_error( $result ) ? 'notice-error' : 'notice-success'; ?> inline"><p><?php echo esc_html( is_wp_error( $result ) ? $result->get_error_message() : $result ); ?></p></div>
 			<?php endif; ?>
-			<?php if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) : ?>
+			<?php if ( $id || 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) : ?>
 				<p data-roxyplayer-saved-status><strong><?php esc_html_e( 'Saved waveform:', 'roxyplayer-lite' ); ?></strong>
 					<?php if ( $record ) : ?>
 						<?php echo esc_html( sprintf( __( 'Available — %1$s seconds, %2$d peaks.', 'roxyplayer-lite' ), number_format_i18n( $record['duration'], 2 ), Waveforms::POINTS ) ); ?>
@@ -196,7 +204,7 @@ final class Waveform_Admin {
 					<button type="submit" class="button" name="waveform_action" value="remove" formnovalidate data-roxyplayer-remove-waveform data-confirm="<?php esc_attr_e( 'Remove the saved waveform for this recording? The audio file will not be deleted.', 'roxyplayer-lite' ); ?>"><?php esc_html_e( 'Remove waveform', 'roxyplayer-lite' ); ?></button>
 				</p>
 			</form>
-			<p><?php esc_html_e( 'Native audio playback does not depend on saved waveform data. Generation runs only when requested on this screen; manual JSON import remains available.', 'roxyplayer-lite' ); ?></p>
+			<p><?php esc_html_e( 'New MP3 uploads are queued for automatic browser generation. You can also generate or import a waveform manually on this screen. Native playback remains independent.', 'roxyplayer-lite' ); ?></p>
 		</div>
 		<?php
 	}

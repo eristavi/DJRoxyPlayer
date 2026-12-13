@@ -13,5 +13,6 @@ require_once __DIR__ . '/includes/class-settings.php';
 require_once __DIR__ . '/includes/class-schema.php';
 require_once __DIR__ . '/includes/class-lifecycle.php';
 require_once __DIR__ . '/includes/class-waveforms.php';
+require_once __DIR__ . '/includes/class-waveform-queue.php';
 
 Lifecycle::uninstall();
