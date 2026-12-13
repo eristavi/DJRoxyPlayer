@@ -20,10 +20,10 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.16"
-PREVIOUS = "0.0.15"
+TARGET = "0.0.17"
+PREVIOUS = "0.0.16"
 ALLOWED_PRIOR = (PREVIOUS,)
-PREVIOUS_SHA = "ee318a13f0a308d917874c0a8b6f242a18d80e3a33c0da648d9d4d35d6dc5094"
+PREVIOUS_SHA = "38cd908a0735369d8438a17612c1b8ccbaf38925756fd34a8fbf6745678a2bbb"
 ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js","engine-analysis.js","engine-waveform.js","waveform-mp3-worker.js"]
 ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"
 LIMIT = 8 * 1024 * 1024
@@ -198,7 +198,7 @@ def checked_zip(path, version, digest=None):
     if version == TARGET:
         require({"admin.css", "playlists.css", "playlists.js", "settings.css", "settings.js", "brand.svg", "block.css", "block-editor.css", "block-editor.js", "engine-demo.js", *ENGINE_ASSETS} <= set(assets),
                 "Expected manager, Settings, engine or Gutenberg assets missing from package.")
-        require({"roxyplayer-lite/blocks/single-player/block.json", "roxyplayer-lite/blocks/playlist-player/block.json", "roxyplayer-lite/blocks/popout-player/block.json", "roxyplayer-lite/includes/class-blocks.php", "roxyplayer-lite/includes/class-waveforms.php", "roxyplayer-lite/includes/class-waveform-admin.php", "roxyplayer-lite/assets/waveforms-admin.js"} <= set(names),
+        require({"roxyplayer-lite/blocks/single-player/block.json", "roxyplayer-lite/blocks/playlist-player/block.json", "roxyplayer-lite/blocks/popout-player/block.json", "roxyplayer-lite/includes/class-blocks.php", "roxyplayer-lite/includes/class-waveforms.php", "roxyplayer-lite/includes/class-waveform-admin.php", "roxyplayer-lite/assets/waveforms-admin.js", "roxyplayer-lite/includes/class-waveform-queue.php", "roxyplayer-lite/assets/waveform-queue.js", "roxyplayer-lite/assets/waveform-queue.css"} <= set(names),
                 "Expected Gutenberg block registration files missing from package.")
     print("Verified ZIP " + version + " SHA256 " + actual, flush=True)
     return raw, assets

@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.16
+Stable tag: 0.0.17
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,11 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.17 =
+* RP-08.5.1: automatically queue new native Media Library MP3 uploads and recognized replacements after normal WordPress media processing. Upload and native playback remain independent of analysis.
+* A small admin-only progress panel starts one automatic incremental browser job per site, with pause/resume, completion and manual recovery. Pending markers survive page closure and unfinished processing restarts when a compatible administrator returns to a supported admin screen.
+* Reuse the RP-08.5 bounded MP3 worker and source-bound storage. No server audio decoding, scheduled task, retroactive bulk scan or automatic direct URL processing. Explicit manual imports and removal remain available; browser/host support and existing generation limits still apply.
 
 = 0.0.16 =
 * RP-08.5: administrator-requested incremental MP3 waveform generation and saving, with progress and cancellation on the existing Waveforms screen.
