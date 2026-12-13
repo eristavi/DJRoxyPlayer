@@ -1,0 +1,21 @@
+# RP-11.4.1 — Lite and Pro architecture separation (v0.0.37)
+
+Owner decision: retain a self-contained Lite with browser waveform processing and reserve FFmpeg for future Pro development. The owner-provided v0.0.36 scans report 3 errors and 13 warnings, with all 36 database/cache diagnostics cleared. FFmpeg separation is architectural, not required to clear a remaining Plugin Check finding.
+
+## Preserved Pro foundation
+
+- Dedicated branch: [pro/ffmpeg-foundation](https://github.com/eristavi/RoxyPlayer/tree/pro/ffmpeg-foundation), created from the exact v0.0.36 commit `3e9bffaab28a07a27622d15f490dc73d0ddb3546`. The [pinned provider source and operator instructions](https://github.com/eristavi/RoxyPlayer/tree/3e9bffaab28a07a27622d15f490dc73d0ddb3546/extras/ffmpeg-cli), its separate build script, guarded core local-input interface, queue worker, existing authorization and decoder safeguards are retained together in that source revision. No Pro implementation, new product, public release, pricing or scheduler is being created in this batch.
+- The branch is a development foundation, not a released companion for Lite v0.0.37. The historical repository/license notices and Git history are retained. The branch does not make previously published source proprietary or private.
+- A future Pro edition must preserve the shared native WordPress storage contract, namespace/ownership and uninstall protections, playlist/track IDs, settings, waveform format (version 1, normalized-peak-180-v1, 180 peaks), source revision/epoch and signed reference semantics. Reuse shared code rather than fork the browser engine. Rebase or port the preserved provider onto the reviewed future shared core, restore its CLI-specific integration only in Pro, and test upgrades and mutually exclusive or companion loading before claiming compatibility. Unattended processing, schedules, Pro packaging and release are separate decisions.
+
+## Lite source changes
+
+- Remove `LOCAL_PROVIDER_API`, `Waveforms::local_input_details()`, and the CLI-only optional path/stat return from `revision_details()`. Keep the actual file fingerprint fields, normalized path/root validation, stat checks, size/time admission, epoch and hash exactly the same. Browser prepare/save and ticket authorization stay intact.
+- Remove only `Waveform_Queue::process_local()` and obsolete CLI-specific comments. Preserve browser AJAX claim, renew, release, fail, save, cursor traversal, pending markers, source fence and short write guard. Keep shared histogram constant (also used by the browser worker), algorithm, limits and all storage keys.
+- Remove the companion PHP/README and companion build script from the main branch; stop building and uploading the companion artifact in the Lite demo workflow. The core runtime inventory remains 68 files. Prior Git history, preserved branch and prior artifacts are not erased. No process execution, automatic download/activation, new dependency or upsell.
+- Update current Lite user/operator guidance, license distribution description and release documentation. Earlier changelogs remain historical; historical provider notes link to the pinned source. No changes to approved mockups, CSS, blocks, schema or actual browser audio/analysis algorithms. Module import version stamps synchronized.
+- Operators who previously configured an external CLI invocation must stop it and remove their own explicit require configuration before upgrading. No server executable, external scheduler or external file is deleted. The demo never installed or ran the companion. Existing queued work can resume in a suitable administrator browser; no decoder runs when all suitable browsers are closed.
+
+## Verification boundary
+
+Expected unchanged baseline of 3 errors and 13 warnings in a fresh owner-run Plugin Check. Confirm no companion code or packaging in current main, exact native archive inventory, matching version, original design hashes, and demo install/activation. Manually verify upgrade with existing playlists, settings, saved peaks and pending jobs, browser generation, import, native playback, long-track limits, source change revocation and no-companion operation. No schema migration, data deletion, automated CI/acceptance or stable release. Pro runtime/upgrade verification is outstanding and deferred to Pro development.

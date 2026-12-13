@@ -4,7 +4,7 @@ RoxyPlayer Lite uses one WordPress text domain: `roxyplayer-lite`. The plugin fo
 
 ## Sources
 
-- PHP views, admin messages, WP-CLI user output and the generated `includes/class-messages.php` use literal gettext calls.
+- PHP views, admin messages and the generated `includes/class-messages.php` use literal gettext calls.
 - `assets/block-editor.js` and `assets/playlists.js` use literal native `wp.i18n` calls and the existing `wp_set_script_translations` registration.
 - `config/messages.json` is the development source for the shared player catalogue. Run `python3 tools/sync-contract.py` from the repository root before packaging or extracting strings; do not edit the generated PHP/JS sections directly. The player reads the inert gettext catalogue printed in the relevant document. English fallback comes from the same source. Plural count selection is computed by native WordPress gettext, not a guessed two-form rule.
 

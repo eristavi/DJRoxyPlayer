@@ -15,7 +15,7 @@ For ordinary non-security bugs, use the [issue tracker](https://github.com/erist
 - Follow native WordPress authentication, update and backup practices.
 - Keep WordPress, PHP, browser and hosting components patched.
 - Only use media and artwork you are permitted to publish. Native WordPress media URLs are not automatically private.
-- The separate optional [FFmpeg CLI companion](extras/ffmpeg-cli/README.md) must be obtained from reviewed source and explicitly loaded by an unprivileged authorized site operator, with a trusted patched decoder and appropriate host isolation. Keep its file outside the web document root and protect it from untrusted writes. The core neither includes nor automatically loads it; normal playback and browser waveforms do not require it.
+- Lite performs no server-side audio decoding or process execution. The former optional FFmpeg provider is preserved only as a future Pro development baseline; it is not supported against Lite v0.0.37 or later. Operators of previous development versions must stop external invocations and review their own require/scheduler configuration before updating. No OS executable or external configuration is managed by this plugin.
 - Source-review hardening and successful demo installation do not establish security certification. See the [release checklist](docs/RELEASE-CHECKLIST.md).
 
 Stable support and disclosure arrangements must be confirmed by the maintainer before the first public release.

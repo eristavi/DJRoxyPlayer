@@ -14,11 +14,10 @@ granted MIT permissions.
 
 The package contains readable PHP, JavaScript, CSS, SVG and block metadata.
 The production inventory does not include third-party package-manager
-dependencies, a bundled FFmpeg binary, a music library or the repository's
+dependencies, a server-side decoder, a music library or the repository's
 development tools and test fixtures. Browser APIs and WordPress are used
-from the user's existing environment; FFmpeg and WP-CLI are separately
-installed and licensed by their respective distributors, if the operator
-elects to use the optional local provider.
+from the user's existing environment. Lite includes no optional local
+decoder or command-line processing provider.
 
 Repository and corresponding source:
 https://github.com/eristavi/RoxyPlayer

@@ -1,5 +1,7 @@
 # RP-11.3 — FFmpeg and filesystem compliance (v0.0.35)
 
+> Historical batch. The separately distributed provider and its Lite integration were retired from Lite in v0.0.37 and preserved on the Pro foundation branch. See [RP-11.4.1](RP-11-4-1-CONFORMANCE.md). The following describes the previous architecture, not current Lite functionality.
+
 Base: 42a1b162e7780c26e6729e9aa5e7f1860e408fa5. The owner supplied v0.0.34 Plugin Check scans with 9 errors and 49 warnings; all 29 RP-11.2 input/nonce warnings were cleared. Six errors are confined to the optional local processor's native process/file stream functions: proc_open, fopen, fread and three fclose calls.
 
 ## Distribution boundary
@@ -10,7 +12,7 @@ Plugin Check explicitly flags proc_open as forbidden, and the WP_Filesystem abst
 
 - Replace core open_local_input with CLI-only local_input_details (local provider API 1), retaining admin capability, source ticket, upload-root/MP3 admission and revision verification. Return only path/stat to a CLI caller after these checks; no AJAX/REST path or new endpoint. The companion performs the identical open/fstat regular-file device/inode/size/mtime/ctime checks before passing the open descriptor to FFmpeg.
 - Move the existing provider class into extras/ffmpeg-cli under a distinct namespace; its direct argv decoder, restricted environment, bounded PCM histogram, error handling, lease renewal, and process cleanup are unchanged. Require API 1, the active compatible plugin, explicit authorized non-root 64-bit Linux CLI operator, existing trusted executable and process support. Browser/default generation, import, native playback, existing jobs and saved peaks do not depend on the companion.
-- Existing CLI operators must manually obtain the separate module and add WP-CLI --require (or a trusted local configuration require path). Command name and remaining parameters are unchanged; no automatic installation or migration. No other user-facing functionality, styles, schema or limits altered. See [operator guide](../extras/ffmpeg-cli/README.md).
+- Existing CLI operators must manually obtain the separate module and add WP-CLI --require (or a trusted local configuration require path). Command name and remaining parameters are unchanged; no automatic installation or migration. No other user-facing functionality, styles, schema or limits altered. See [historical operator guide](https://github.com/eristavi/RoxyPlayer/blob/3e9bffaab28a07a27622d15f490dc73d0ddb3546/extras/ffmpeg-cli/README.md).
 
 ## Verification
 
