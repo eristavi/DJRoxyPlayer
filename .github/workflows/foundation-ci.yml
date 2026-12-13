@@ -40,21 +40,26 @@ jobs:
           python3 tools/check-assets.py
           find plugin -name '*.js' -print0 | xargs -0 -r -n1 node --check
       - name: PHP syntax
+        if: success() || failure()
         run: find plugin tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Python and shell syntax
+        if: success() || failure()
         run: |
           python3 -m py_compile tools/*.py
           bash -n tools/run-integration.sh
           bash -n tools/run-browser.sh
           python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Locate Composer download cache
+        if: success() || failure()
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
+        if: success() || failure()
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-downloads-24.04-${{ runner.arch }}-${{ hashFiles('composer.json', 'composer.lock') }}
       - name: WordPress coding standards
+        if: success() || failure()
         run: |
           composer install --no-interaction --no-progress --prefer-dist
           composer lint

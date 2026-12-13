@@ -80,8 +80,14 @@ for path in root.glob("*.css"):
             continue
         if not all(scoped(part, SCOPES[path.name]) for part in split_selectors(selector)):
             raise SystemExit(f"Unscoped selector in {path.name}: {selector}")
-    if re.search(r"--(?!roxyplayer-)[a-z][\w-]*", text):
-        raise SystemExit(f"Unnamespaced custom property in {path.name}")
+    # WordPress supplies its native admin accent; only read that external
+    # property, never define or override it. All other properties stay owned.
+    if re.search(r"--(?!roxyplayer-)[a-z][\w-]*\s*:", text):
+        raise SystemExit(f"Unnamespaced custom property declaration in {path.name}")
+    references = set(re.findall(r"--(?!roxyplayer-)[a-z][\w-]*", text))
+    allowed = {"--wp-admin-theme-color"} if path.name in {"playlists.css", "settings.css"} else set()
+    if references - allowed:
+        raise SystemExit(f"Unnamespaced custom property reference in {path.name}: {references - allowed}")
     print(f"Scoped CSS: {path.name}")
 for path in root.glob("*.js"):
     text = path.read_text()
