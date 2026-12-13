@@ -7,17 +7,17 @@ on:
 permissions:
   contents: read
 
-# One-time RP-11.6 metadata evidence on the existing authorized demo.
-# No install, CI, acceptance gate, functional test suite or data writes.
+# No CI, lint, test matrix, acceptance proof or functional test gates.
+# Only a deliberate, owner-authorized merged commit triggers installation.
 jobs:
   demo-deploy:
-    name: Read native WordPress version for RP-11.6
+    name: Build and install RoxyPlayer Lite 0.0.39 on btcy.eu
     if: >-
       github.repository == 'eristavi/RoxyPlayer' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'RP-11.6: verify native metadata for v0.0.38 on btcy.eu')
+      startsWith(github.event.head_commit.message, 'RP-11.6: deploy approved v0.0.39 to btcy.eu')
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     concurrency:
       group: roxyplayer-btcy-eu-deployment
       cancel-in-progress: false
@@ -25,66 +25,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Inspect authenticated native version and installed plugin
+      - name: Build installable plugin ZIP
+        run: python3 tools/build-package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roxyplayer-lite-demo
+          path: |
+            dist/roxyplayer-lite-0.0.39.zip
+            dist/roxyplayer-lite-0.0.39.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Install and activate on the demo website
         env:
           WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
           WP_USERNAME: ${{ secrets.WP_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
-        run: |
-          python3 - <<'PY'
-          import importlib.util
-          import os
-          import re
-          import sys
-          from html.parser import HTMLParser
-          sys.path.insert(0, "tools")
-          spec = importlib.util.spec_from_file_location("demo_deploy", "tools/demo-deploy.py")
-          deploy = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(deploy)
-
-          class CoreVersion(HTMLParser):
-              def __init__(self, data):
-                  super().__init__(convert_charrefs=True)
-                  self.capture = False
-                  self.text = []
-                  self.feed(data.decode("utf-8", errors="replace"))
-              def handle_starttag(self, tag, attrs):
-                  if tag == "span" and dict(attrs).get("id") == "wp-version":
-                      self.capture = True
-              def handle_endtag(self, tag):
-                  if tag == "span":
-                      self.capture = False
-              def handle_data(self, data):
-                  if self.capture:
-                      self.text.append(data)
-
-          try:
-              deploy.require(os.environ.get("WP_WEBSITE", "").strip().rstrip("/") == deploy.ORIGIN,
-                             "Not the authorized demo origin.")
-              client = deploy.Client()
-              client.login()
-              state = client.plugin_state()
-              deploy.require(state and state["version"] == "0.0.38" and state["active"],
-                             "Expected active v0.0.38 not confirmed.")
-              dashboard = CoreVersion(client.request("/wp-admin/index.php", stage="Native dashboard"))
-              match = re.match(r"^\s*WordPress\s+(\d+\.\d+(?:\.\d+)?)(?=\s)", "".join(dashboard.text))
-              if match:
-                  version = match.group(1)
-                  source = "native dashboard current version"
-              else:
-                  # WordPress Site Health displays the installed version, not the available upgrade.
-                  # Extract only the first core row; never output any other debug information.
-                  body = client.request("/wp-admin/site-health.php?tab=debug", stage="Native core information")
-                  block = re.search(rb'<div\b[^>]*\bid=["\']health-check-accordion-block-wp-core["\'][^>]*>(.*?)</table>', body, re.S)
-                  row = re.search(rb'<tr>\s*<th\b[^>]*>\s*Version\s*</th>\s*<td>\s*(\d+\.\d+(?:\.\d+)?)(?=\s|<)', block.group(1)) if block else None
-                  deploy.require(row is not None, "Current WordPress version could not be established.")
-                  version = row.group(1).decode("ascii")
-                  source = "native Site Health installed version"
-              print("VERIFIED_WORDPRESS_CORE=" + version + " (" + source + ")", flush=True)
-              print("PASS: RoxyPlayer Lite 0.0.38 active on verified WordPress core.", flush=True)
-          except deploy.Stop as error:
-              raise SystemExit(str(error)) from None
-          except Exception as error:
-              raise SystemExit("Native metadata inspection stopped: " + type(error).__name__) from None
-          PY
+        run: python3 tools/demo-deploy.py --target dist/roxyplayer-lite-0.0.39.zip
+      # Explicit one-time final static verification requested for RP-11.6.
+      # Independent of the native installation result; not a CI acceptance gate.
+      - name: Record requested native Plugin Check static report
+        continue-on-error: true
+        env:
+          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
+        run: python3 tools/rp-11-6-plugin-check.py

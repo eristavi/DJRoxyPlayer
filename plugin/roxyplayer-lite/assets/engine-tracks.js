@@ -1,9 +1,9 @@
 /** Track normalization, metadata precedence and owned media lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { t } from './engine-messages.js?ver=0.0.38';
-import { N, safeUrl, normalizeWaveformRef, forgetFile } from './engine-media.js?ver=0.0.38';
-import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.38';
+import { t } from './engine-messages.js?ver=0.0.39';
+import { N, safeUrl, normalizeWaveformRef, forgetFile } from './engine-media.js?ver=0.0.39';
+import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.39';
 
 export const clean = value => typeof value === 'string' ? value.slice(0,MAX_METADATA_LENGTH) : '';
 export const optional = value => typeof value === 'string' ? clean(value) : null;

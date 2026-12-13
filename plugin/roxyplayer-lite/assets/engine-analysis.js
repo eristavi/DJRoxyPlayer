@@ -10,10 +10,10 @@ import {
 	MAX_INPUT, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS,
 	analysisFile, createOptionalQueue, readMP3Metadata, wavePeaks,
 	ANALYSIS_LIMITS, pcmBytes, finiteDuration, canAnalyzeDuration, cachedPeaks, reserveLegacyDecode, retainScratch, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.38';
+} from './engine-media.js?ver=0.0.39';
 
-import { matchesAscii as matches } from './media-utils.js?ver=0.0.38';
-import { inspectCompleteMp3 } from './mp3-layout.js?ver=0.0.38';
+import { matchesAscii as matches } from './media-utils.js?ver=0.0.39';
+import { inspectCompleteMp3 } from './mp3-layout.js?ver=0.0.39';
 
 const L = ANALYSIS_LIMITS;
 const schedule = createOptionalQueue(L.waitingJobs);

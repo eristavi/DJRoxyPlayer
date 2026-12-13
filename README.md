@@ -6,7 +6,7 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 
 <img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-**Development version: 0.0.38** · GPL-2.0-or-later WordPress distribution · First stable release pending
+**Development version: 0.0.39** · GPL-2.0-or-later WordPress distribution · First stable release pending
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
@@ -17,6 +17,10 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 An audio player should be part of a website's experience, not simply a file link. RoxyPlayer brings together the tactile feel of a record deck and the convenience of a native WordPress block. Website owners manage recordings in WordPress; listeners control playback without needing an external streaming account.
 
 The design prioritizes a lightweight, self-contained plugin, ordinary WordPress hosting, per-player customization, predictable media ownership and graceful fallback when optional audio-processing capabilities are unavailable.
+
+Created by Revaz Eristavi for his personal website, [DJROXY.com](https://djroxy.com/), RoxyPlayer grew out of his interest in music, technology and design. DJing under the name DJ ROXY is one of his many passions. He wanted a complete audio player without intrusive promotional banners, upgrade nags, mandatory branding, artificial feature restrictions or clutter. Lite is a standalone, fully functional edition, with all included features available to every user. Resource and browser limits are technical safeguards rather than commercial restrictions.
+
+Read the [WordPress directory description](plugin/roxyplayer-lite/readme.txt) and [full development changelog](docs/CHANGELOG.md).
 
 ## Features
 
@@ -37,7 +41,7 @@ Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared play
 
 ### Requirements
 
-- WordPress 6.9 or later and PHP 8.3 or later (declared minimums, not an exhaustive compatibility certification).
+- WordPress 6.9 or later and PHP 8.3 or later. WordPress 7.2 is the verified demo environment; broader runtime acceptance remains pending.
 - Normal WordPress database permissions and InnoDB for plugin-owned playlist tables.
 - A modern JavaScript-enabled browser and media URLs the listener can access.
 - HTTPS/secure context and compatible browser MP3 decoding and HTTP byte-range support for incremental generation and experimental rolling scratching.
@@ -47,7 +51,7 @@ Play, pause, skip, volume, mute, repeat and playlist shuffle use the shared play
 ### Install the development plugin
 
 1. Build the installable ZIP from the tagged or pinned source commit as described below, or obtain the matching ZIP from a successful [demo deployment artifact](https://github.com/eristavi/RoxyPlayer/actions/workflows/foundation-ci.yml). GitHub Actions artifacts can expire and may require sign-in.
-2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.38.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
+2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the `roxyplayer-lite-0.0.39.zip` file, then install and activate it. Do not upload GitHub's full repository source ZIP.
 3. Go to **RoxyPlayer → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
 4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **RoxyPlayer → Playlists** to create and organize reusable collections.
 5. In the block editor, search for **RoxyPlayer**. Add the Single Player, Playlist Player or Pop-out Player block, select its source, and publish the page.
