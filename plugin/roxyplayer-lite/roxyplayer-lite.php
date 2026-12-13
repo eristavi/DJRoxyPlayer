@@ -35,6 +35,7 @@ require_once __DIR__ . '/includes/class-blocks.php';
 Playlist_Admin::register();
 Settings_Admin::register();
 Waveforms::register();
+Waveform_Admin::register();
 add_action( 'init', array( Blocks::class, 'register' ) );
 add_action( 'rest_api_init', array( Blocks::class, 'rest_routes' ) );
 add_filter( 'query_vars', array( Engine::class, 'query_vars' ) );
