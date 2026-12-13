@@ -52,7 +52,7 @@
 			if(paused) {
 				paused=false;stopped=false;
 				panel.hidden=true;schedule(0);
-			} else if(active&&!active.saving) {
+			} else if(active&&!active.saving&&!active.finishing) {
 				paused=true;
 				const job=active;
 				finish(job);
@@ -79,7 +79,7 @@
 			ui.percent.textContent=ui.meter.value+'%';
 		}
 		ui.toggle.hidden=!active&&!paused;
-		ui.toggle.disabled=!!active?.saving;
+		ui.toggle.disabled=!!(active?.saving||active?.finishing);
 		ui.toggle.textContent=paused?tr('resume'):tr('pause');
 		const destination=new URL(item?.url||config.manageUrl,location.href);
 		ui.link.hidden=destination.origin!==location.origin;
@@ -152,6 +152,7 @@
 	async function failed(job,code) {
 		if(active!==job||job.saving||job.finishing)return;
 		job.finishing=true;
+		if(ui)ui.toggle.disabled=true;
 		job.worker?.terminate();job.worker=null;
 		clearTimeout(job.timeout);
 		clearInterval(job.renew);

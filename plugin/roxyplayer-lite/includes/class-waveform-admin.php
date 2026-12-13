@@ -162,6 +162,10 @@ final class Waveform_Admin {
 						<?php if ( $record['expires'] ) : ?>
 							<?php echo esc_html( sprintf( __( 'Expires %s.', 'roxyplayer-lite' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $record['expires'] ) ) ); ?>
 						<?php endif; ?>
+					<?php elseif ( 'media' === $kind && $id && Waveforms::can_edit_attachment( $id ) && Waveform_Queue::pending( $id ) ) : ?>
+						<?php esc_html_e( 'Pending automatic generation. Playback remains available.', 'roxyplayer-lite' ); ?>
+					<?php elseif ( 'media' === $kind && $id && Waveforms::can_edit_attachment( $id ) && metadata_exists( 'post', $id, Waveform_Queue::FAILED ) ) : ?>
+						<?php esc_html_e( 'Automatic generation did not complete. Generate again manually or import a precomputed waveform.', 'roxyplayer-lite' ); ?>
 					<?php else : ?>
 						<?php esc_html_e( 'No valid saved waveform for the selected source.', 'roxyplayer-lite' ); ?>
 					<?php endif; ?>

@@ -230,7 +230,15 @@ final class Waveforms {
 			( ! Waveform_Queue::is_pending( $id, $expected_pending ) || self::attachment_record( $id, true ) ) ) {
 			return self::error( __( 'The automatic job changed or a waveform already exists.', 'roxyplayer-lite' ) );
 		}
-		update_post_meta( $id, self::META, $record );
+		if ( null !== $expected_pending ) {
+			// Native replacement hooks remove the old record. An automatic job
+			// only inserts into an empty slot; never replace an existing import.
+			if ( ! add_post_meta( $id, self::META, $record, true ) ) {
+				return self::error( __( 'A waveform record already exists. Check or regenerate it manually.', 'roxyplayer-lite' ) );
+			}
+		} else {
+			update_post_meta( $id, self::META, $record );
+		}
 		if ( null !== $expected_pending && ! Waveform_Queue::is_pending( $id, $expected_pending ) ) {
 			// An explicit removal/replacement cancelled this queued result.
 			// Delete only this exact record, never a different concurrent import.

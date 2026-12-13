@@ -82,6 +82,8 @@ final class Waveform_Queue {
 	}
 
 	public static function is_pending( int $id, string $marker ): bool {
+		// Recheck across concurrent upload, import and removal requests.
+		wp_cache_delete( $id, 'post_meta' );
 		return '' !== $marker && hash_equals( $marker, self::pending( $id ) );
 	}
 
@@ -316,6 +318,13 @@ final class Waveform_Queue {
 		}
 		$result = Waveforms::save_generated( 'media', $id, '', self::posted( 'ticket' ), self::posted( 'waveform_json' ), $marker );
 		if ( is_wp_error( $result ) ) {
+			// A manual import may have completed while this job was saving.
+			wp_cache_delete( $id, 'post_meta' );
+			if ( Waveforms::attachment_record( $id, true ) ) {
+				self::clear_pending( $id, $marker );
+				self::release( $token );
+				wp_send_json_success( array( 'state' => 'saved' ) );
+			}
 			self::fail_job( $id, $marker, 'source' );
 			self::release( $token );
 			wp_send_json_error( array( 'code' => 'source' ), 409 );
