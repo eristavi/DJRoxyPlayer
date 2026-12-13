@@ -19,6 +19,10 @@ final class Waveforms {
 	public const MAX_IMPORT_BYTES = 8192;
 	public const EXTERNAL_LIMIT = 128;
 	public const EXTERNAL_TTL = 7 * DAY_IN_SECONDS;
+	public const GENERATE_MAX_BYTES = 1073741824;
+	public const GENERATE_MAX_SECONDS = 28800;
+	public const GENERATE_TIMEOUT = 1800;
+	private const GENERATE_TICKET_SECONDS = 2100;
 	private const ROUTE = '/waveform';
 
 	/** Metadata changes in the normal WordPress media replacement lifecycle invalidate peaks. */
@@ -98,7 +102,7 @@ final class Waveforms {
 	}
 
 	/** No network access or whole-file hash. Only a native local uploads file may be fingerprinted. */
-	private static function revision( int $id, string $src ): ?string {
+	private static function revision_details( int $id, string $src ): ?array {
 		$attached = get_attached_file( $id, true );
 		$uploads = wp_get_upload_dir();
 		if ( ! is_string( $attached ) || '' === $attached || str_contains( $attached, '://' ) || empty( $uploads['basedir'] ) || '' === $src ) {
@@ -117,11 +121,19 @@ final class Waveforms {
 		if ( ! is_array( $stat ) || $stat['size'] < 1 ) {
 			return null;
 		}
-		return hash( 'sha256', (string) wp_json_encode( array(
-			get_current_blog_id(), $id, wp_normalize_path( $path ), $src,
-			$stat['size'], $stat['mtime'], $stat['ctime'], $stat['ino'], $stat['dev'],
-			get_post_mime_type( $id ),
-		) ) );
+		return array(
+			'revision' => hash( 'sha256', (string) wp_json_encode( array(
+				get_current_blog_id(), $id, wp_normalize_path( $path ), $src,
+				$stat['size'], $stat['mtime'], $stat['ctime'], $stat['ino'], $stat['dev'],
+				get_post_mime_type( $id ),
+			) ) ),
+			'size' => (int) $stat['size'],
+			'modified' => (int) $stat['mtime'],
+		);
+	}
+
+	private static function revision( int $id, string $src ): ?string {
+		return self::revision_details( $id, $src )['revision'] ?? null;
 	}
 
 	private static function audio( int $id, bool $preview ): ?\WP_Post {
@@ -193,13 +205,16 @@ final class Waveforms {
 		);
 	}
 
-	public static function save_attachment( int $id, array $parsed ): true|\WP_Error {
+	public static function save_attachment( int $id, array $parsed, ?string $expected_revision = null ): true|\WP_Error {
 		if ( ! self::can_edit_attachment( $id ) ) {
 			return self::error( __( 'You cannot modify waveform data for this audio attachment.', 'roxyplayer-lite' ) );
 		}
 		$revision = self::revision( $id, self::attachment_url( $id ) );
 		if ( ! $revision ) {
 			return self::error( __( 'A readable local audio file in WordPress uploads is required to verify this attachment revision. For offloaded audio, use a versioned direct URL.', 'roxyplayer-lite' ) );
+		}
+		if ( null !== $expected_revision && ! hash_equals( $expected_revision, $revision ) ) {
+			return self::error( __( 'The audio changed during generation. Generate the waveform again.', 'roxyplayer-lite' ) );
 		}
 		$record = self::record( self::make_record( $parsed, $revision, 0 ) );
 		if ( ! $record ) {
@@ -307,6 +322,86 @@ final class Waveforms {
 	public static function remove_external( string $url ): true|\WP_Error {
 		$normalized = Playlist_Writer::url( $url );
 		return is_wp_error( $normalized ) ? self::error( __( 'Enter a valid direct audio URL.', 'roxyplayer-lite' ) ) : self::change_external( self::external_key( $normalized ), null );
+	}
+
+	/** Only the authorized administrator's browser performs generation.
+	 * The server resolves the exact source and supplies a short-lived source
+	 * revision ticket. It does not retrieve or decode any audio bytes.
+	 */
+	private static function generation_source( string $kind, int $id, string $url ): array|\WP_Error {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return self::error( __( 'You cannot generate waveforms.', 'roxyplayer-lite' ) );
+		}
+		if ( 'media' === $kind ) {
+			if ( ! self::can_edit_attachment( $id ) ) {
+				return self::error( __( 'Select an editable MP3 audio attachment.', 'roxyplayer-lite' ) );
+			}
+			$src = self::attachment_url( $id );
+			$details = self::revision_details( $id, $src );
+			if ( ! $details ) {
+				return self::error( __( 'A verifiable local Media Library file is required. Offloaded recordings may use a versioned direct URL instead.', 'roxyplayer-lite' ) );
+			}
+			if ( $details['size'] > self::GENERATE_MAX_BYTES ) {
+				return self::error( __( 'The file exceeds the incremental generator limit of 1 GiB. You can still import a precomputed waveform.', 'roxyplayer-lite' ) );
+			}
+			$meta = wp_get_attachment_metadata( $id );
+			$duration = is_array( $meta ) && is_numeric( $meta['length'] ?? null ) && is_finite( (float) $meta['length'] ) && (float) $meta['length'] > 0 ? (float) $meta['length'] : null;
+			if ( $duration && $duration > self::GENERATE_MAX_SECONDS ) {
+				return self::error( __( 'This recording exceeds the eight-hour generator limit.', 'roxyplayer-lite' ) );
+			}
+			return array( 'kind' => 'media', 'id' => $id, 'url' => $src, 'duration' => $duration ) + $details;
+		}
+		if ( 'url' === $kind ) {
+			$src = Playlist_Writer::url( $url );
+			if ( ! is_wp_error( $src ) && '' !== $src ) {
+				return array( 'kind' => 'url', 'id' => 0, 'url' => $src, 'revision' => self::external_key( $src ), 'size' => null, 'modified' => null, 'duration' => null );
+			}
+		}
+		return self::error( __( 'Select an audio attachment or enter a valid direct MP3 URL.', 'roxyplayer-lite' ) );
+	}
+
+	private static function generation_signature( array $source, int $expires ): string {
+		$payload = wp_json_encode( array(
+			'generate-v1', get_current_user_id(), $source['kind'], $source['id'],
+			hash( 'sha256', $source['url'] ), $source['revision'], $source['duration'], $expires,
+		) );
+		return self::sign( (string) $payload );
+	}
+
+	public static function prepare_generation( string $kind, int $id, string $url ): array|\WP_Error {
+		$source = self::generation_source( $kind, $id, $url );
+		if ( is_wp_error( $source ) ) {
+			return $source;
+		}
+		$expires = time() + self::GENERATE_TICKET_SECONDS;
+		$ticket = $expires . '.' . self::generation_signature( $source, $expires );
+		unset( $source['revision'] );
+		return $source + array( 'ticket' => $ticket );
+	}
+
+	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json ): true|\WP_Error {
+		if ( ! preg_match( '/^([0-9]{1,12})\.([a-f0-9]{64})$/D', $ticket, $parts ) ||
+			(int) $parts[1] < time() || (int) $parts[1] > time() + self::GENERATE_TICKET_SECONDS ) {
+			return self::error( __( 'Generation authorization expired. Please generate again.', 'roxyplayer-lite' ) );
+		}
+		$source = self::generation_source( $kind, $id, $url );
+		if ( is_wp_error( $source ) ) {
+			return $source;
+		}
+		if ( ! hash_equals( self::generation_signature( $source, (int) $parts[1] ), $parts[2] ) ) {
+			return self::error( __( 'The recording or its metadata changed during generation. No waveform was saved.', 'roxyplayer-lite' ) );
+		}
+		$parsed = self::parse_import( $json );
+		if ( is_wp_error( $parsed ) ) {
+			return $parsed;
+		}
+		if ( $parsed['duration'] > self::GENERATE_MAX_SECONDS ||
+			( $source['duration'] && ! self::duration_matches( $source['duration'], $parsed['duration'] ) ) ) {
+			return self::error( __( 'The generated duration does not match the permitted recording duration.', 'roxyplayer-lite' ) );
+		}
+		return 'media' === $source['kind'] ?
+			self::save_attachment( $source['id'], $parsed, $source['revision'] ) :
+			self::save_external( $source['url'], $parsed );
 	}
 
 	private static function digest( array $record ): string {

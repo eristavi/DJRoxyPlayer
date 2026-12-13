@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.15
+Stable tag: 0.0.16
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,12 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.16 =
+* RP-08.5: administrator-requested incremental MP3 waveform generation and saving, with progress and cancellation on the existing Waveforms screen.
+* A dedicated Web Worker validates complete MPEG Layer III frames in a bounded first pass, then uses a continuous WebCodecs decoder in the second pass. Accumulate real peaks, close each AudioData output and retain no full audio buffer.
+* Initial generation-only limits: 1 GiB, eight hours, 30 minutes, one job per admin page, 4 MiB maximum range, and bounded decoder backlog. Two passes may transfer approximately twice the compressed audio size. Native playback and legacy scratch limits are unchanged.
+* Source-revision tickets, native admin capability/nonce checks, stable byte-range validators and duration validation before saving. External URLs require CORS and strong ETag; local attachments need verifiable same-origin media. Manual import remains available for unsupported browsers or files.
 
 = 0.0.15 =
 * RP-08.4: native Waveforms administration screen with bounded JSON import, source selection, saved status and explicit removal; no audio upload or generation.
