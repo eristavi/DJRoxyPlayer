@@ -334,7 +334,11 @@ final class Playlist_Writer {
 			foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
 				$slots = implode( ',', array_fill( 0, count( $removed_ids ), '%d' ) );
 				$parameters = array_merge( array( $tables['tracks'], $id ), $removed_ids );
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Slots contain only generated integer placeholders; all matching values are supplied in one prepare argument array.
+				// Match the two fixed placeholders plus one generated %d per removed ID.
+				if ( count( $parameters ) !== 2 + substr_count( $slots, '%d' ) ) {
+					return self::failure();
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic integer placeholders and matching argument array are generated together and counted above; the static sniff cannot count them.
 				if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE playlist_id = %d AND id IN ($slots)", $parameters ) ) ) {
 					return self::failure();
 				}

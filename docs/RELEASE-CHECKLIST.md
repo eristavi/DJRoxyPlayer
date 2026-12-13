@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.32 development build (RP-11.1); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.33 development build (RP-11.1.1); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
@@ -56,3 +56,5 @@ The repository is the source of truth. Development ZIPs may be available through
 - [x] RP-11.1 source corrections for SQL preparation and escaping; see [conformance report](RP-11-1-CONFORMANCE.md).
 - [ ] Rerun the same Plugin Check categories on the installed candidate and verify the five targeted findings; review any new diagnostics.
 - [ ] Complete remaining input, optional provider, database/cache, naming/i18n and readme remediation in separately authorized batches. Do not equate static scan results with functional/security acceptance or WordPress.org approval.
+
+The owner-provided v0.0.32 Plugin Check report (13 December 2026, 14:50:08 UTC) contains 9 errors and 79 warnings. Four targeted SQL findings cleared; one dynamic placeholder count warning remained and two direct-query/caching warnings were added by the literal direction branches. RP-11.1.1 adds a runtime count invariant and one specific static-analysis annotation. Verify it in the next owner-run scan; see [follow-up report](RP-11-1-1-CONFORMANCE.md). No runtime cases are marked passed by this scan.

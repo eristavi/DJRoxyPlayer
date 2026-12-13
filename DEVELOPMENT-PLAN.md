@@ -79,3 +79,5 @@ All seven RP-10 source implementation batches are complete. Next: manual candida
 ## RP-11 — WordPress.org Plugin Check remediation
 
 The owner supplied a Plugin Check report on 13 December 2026 for v0.0.31 (10 errors and 80 warnings). RP-11.1 v0.0.32 addresses the five SQL preparation and escaping findings in the waveform queue and playlist writer. Preserve all approved behavior, data, design, resource limits and the direct demo deployment policy. See [RP-11.1 conformance](docs/RP-11-1-CONFORMANCE.md). Fresh manual Plugin Check and runtime evidence remain pending. Subsequent batches require separate approval.
+
+RP-11.1.1 v0.0.33 addresses the residual playlist deletion placeholder count diagnostic from the owner-provided v0.0.32 scan (9 errors, 79 warnings). Keep the native prepared dynamic argument array and existing batch deletion, add explicit fail-closed count verification and a single documented line-specific exception for the analyzer limitation. Two additional direct-query/cache notices from the literal queue branches remain for RP-11.4. See [RP-11.1.1 conformance](docs/RP-11-1-1-CONFORMANCE.md). Fresh manual scan pending.
