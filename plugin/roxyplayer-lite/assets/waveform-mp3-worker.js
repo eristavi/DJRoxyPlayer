@@ -6,14 +6,15 @@
  * AudioDecoder. No full compressed file or decoded recording is retained.
  * The decoder's native allocation overhead is not an enforceable JS budget.
  */
-import { N, safeUrl, canProbeUrl, waveformDurationMatches } from './engine-media.js?ver=0.0.24';
-import { frameHeader, layout } from './mp3-layout.js?ver=0.0.24';
+import { N, safeUrl, canProbeUrl, waveformDurationMatches } from './engine-media.js?ver=0.0.25';
+import { frameHeader, layout } from './mp3-layout.js?ver=0.0.25';
+import { GENERATE_MAX_BYTES, GENERATE_MAX_SECONDS, GENERATE_TIMEOUT_SECONDS, PEAK_HISTOGRAM_BINS, WAVEFORM_VERSION, WAVEFORM_ALGORITHM } from './contract.js?ver=0.0.25';
 
 const LIMITS=Object.freeze({
-	bytes:1073741824, seconds:28800, milliseconds:1800000,
+	bytes:GENERATE_MAX_BYTES, seconds:GENERATE_MAX_SECONDS, milliseconds:GENERATE_TIMEOUT_SECONDS*1000,
 	range:4*1024*1024, rangeTimeout:30000, decoderTimeout:15000,
 	queue:32, inFlightSamples:96*1152,
-	outputFrames:16384, bins:8192,
+	outputFrames:16384, bins:PEAK_HISTOGRAM_BINS,
 });
 const L=LIMITS;
 const deadline=performance.now()+L.milliseconds;
@@ -257,7 +258,7 @@ async function decode(source,bounds,scan,config) {
 		}
 		const maximum=Math.max(...result,.001);
 		return {
-			version:1,algorithm:'normalized-peak-180-v1',duration,
+			version:WAVEFORM_VERSION,algorithm:WAVEFORM_ALGORITHM,duration,
 			peaks:result.map(value=>Math.round(Math.min(1,value/maximum)*255)/255),
 		};
 	} finally {if(decoder.state!=='closed')decoder.close();}

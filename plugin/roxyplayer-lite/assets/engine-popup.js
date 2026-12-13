@@ -2,7 +2,8 @@
  * Independent same-origin named window. Transfer is acknowledged only after
  * actual native playback. No opener-owned blob URLs or global callable hooks.
  */
-import { safeUrl, clamp, MAX_TRACKS, N, normalizeWaveformRef } from './engine-media.js?ver=0.0.24';
+import { safeUrl, clamp, MAX_TRACKS, N, normalizeWaveformRef } from './engine-media.js?ver=0.0.25';
+import { MAX_METADATA_LENGTH } from './contract.js?ver=0.0.25';
 
 const CHANNEL='roxyplayer-lite/v1';
 const WINDOW_NAME='RoxyPlayerWindow';
@@ -189,20 +190,20 @@ export class Sender {
 /** Reject malformed snapshots before allocating players or object URLs. */
 function validState(state) {
 	const bounded=(v,max)=>typeof v==='string'&&v.length<=max;
-	const optionalText=v=>v===null||bounded(v,512);
+	const optionalText=v=>v===null||bounded(v,MAX_METADATA_LENGTH);
 	const url=v=>typeof v==='string'&&(v===''||!!safeUrl(v));
 	if(!state||typeof state!=='object'||!Array.isArray(state.tracks)||state.tracks.length<1||state.tracks.length>MAX_TRACKS||
 		!Number.isInteger(state.index)||state.index<0||state.index>=state.tracks.length||
 		!bounded(state.key,100)||!Number.isFinite(state.time)||state.time<0||
 		typeof state.playlist!=='boolean'||!Number.isSafeInteger(state.playlistId)||state.playlistId<0||
-		!bounded(state.name,512)||!url(state.cover)||
+		!bounded(state.name,MAX_METADATA_LENGTH)||!url(state.cover)||
 		typeof state.playing!=='boolean'||(state.launchOnly!==undefined&&typeof state.launchOnly!=='boolean')||
 		!Number.isFinite(state.volume)||state.volume<0||state.volume>1)return false;
 	return state.tracks.every(track=>track&&typeof track==='object'&&
 		(track.file===null||track.file instanceof File)&&url(track.src)&&
 		['media','url','local'].includes(track.source)&&
 		optionalText(track.titleOverride)&&optionalText(track.artistOverride)&&
-		bounded(track.autoTitle,512)&&bounded(track.autoArtist,512)&&bounded(track.fallbackTitle,512)&&
+		bounded(track.autoTitle,MAX_METADATA_LENGTH)&&bounded(track.autoArtist,MAX_METADATA_LENGTH)&&bounded(track.fallbackTitle,MAX_METADATA_LENGTH)&&
 		bounded(track.format,12)&&url(track.customArtwork)&&url(track.embeddedArtwork)&&
 		(track.duration===null||Number.isFinite(track.duration)&&track.duration>=0)&&
 		(track.waveformRef===undefined||track.waveformRef===null||!!normalizeWaveformRef(track.waveformRef))&&

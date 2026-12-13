@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Playlist_Writer {
 
-	public const MAX_TRACKS = 2000;
+	public const MAX_TRACKS = Contract::MAX_TRACKS;
 	// Block attributes and structured-clone transport use JavaScript safe integers.
 	public const MAX_ID = 9007199254740991;
 
@@ -41,7 +41,7 @@ final class Playlist_Writer {
 	 * @return string|WP_Error Valid URL or error.
 	 */
 	public static function url( mixed $value ): string|WP_Error {
-		if ( ! is_string( $value ) || strlen( $value ) > 4096 ) {
+		if ( ! is_string( $value ) || strlen( $value ) > Contract::MAX_URL_LENGTH ) {
 			return self::invalid();
 		}
 		$value = trim( $value );
@@ -50,7 +50,7 @@ final class Playlist_Writer {
 		}
 		$url   = esc_url_raw( $value, array( 'https', 'http' ) );
 		$parts = wp_parse_url( $url );
-		if ( strlen( $url ) > 4096 ) {
+		if ( strlen( $url ) > Contract::MAX_URL_LENGTH ) {
 			return self::invalid();
 		}
 		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! in_array( $parts['scheme'] ?? '', array( 'http', 'https' ), true ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
@@ -164,7 +164,7 @@ final class Playlist_Writer {
 		);
 
 		foreach ( array( 'title_override', 'artist_override', 'auto_title', 'auto_artist' ) as $key ) {
-			$value = self::clean( $track[ $key ] ?? null, 2048 );
+			$value = self::clean( $track[ $key ] ?? null, Contract::MAX_METADATA_BYTES );
 			if ( is_wp_error( $value ) ) {
 				return $value;
 			}

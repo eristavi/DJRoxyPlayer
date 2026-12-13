@@ -50,6 +50,7 @@ final class Waveform_Admin {
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 					'workerUrl' => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/waveform-mp3-worker.js', $plugin_file ) ),
 					'timeout' => Waveforms::GENERATE_TIMEOUT * 1000,
+					'generation' => Waveforms::generation_contract(),
 					'strings' => array(
 						'prepare' => __( 'Checking audio source…', 'roxyplayer-lite' ),
 						'autoBusy' => __( 'Automatic waveform generation is active on this page. Pause it before starting a manual job.', 'roxyplayer-lite' ),
@@ -185,7 +186,7 @@ final class Waveform_Admin {
 							<p data-roxyplayer-picked-title><?php echo esc_html( $id && Waveforms::can_edit_attachment( $id ) ? get_the_title( $id ) : '' ); ?></p>
 							<p class="description"><?php esc_html_e( 'Select an existing Media Library audio file or enter its attachment ID. Local replacement or media metadata changes invalidate its saved waveform.', 'roxyplayer-lite' ); ?></p></td></tr>
 					<tr data-roxyplayer-url-row><th scope="row"><label for="roxy-waveform-url"><?php esc_html_e( 'Direct audio URL', 'roxyplayer-lite' ); ?></label></th>
-						<td><input id="roxy-waveform-url" name="audio_url" type="url" class="large-text" maxlength="4096" value="<?php echo esc_attr( $url ); ?>">
+						<td><input id="roxy-waveform-url" name="audio_url" type="url" class="large-text" maxlength="<?php echo esc_attr( (string) Contract::MAX_URL_LENGTH ); ?>" value="<?php echo esc_attr( $url ); ?>">
 							<p class="description"><?php esc_html_e( 'Use the exact versioned URL used by the player. External records expire after seven days; remove or reimport after a source change. No remote file is downloaded by the server. Peak data can be shared by published embeds using this URL.', 'roxyplayer-lite' ); ?></p></td></tr>
 					<tr><th scope="row"><?php esc_html_e( 'Generate MP3 waveform', 'roxyplayer-lite' ); ?></th>
 						<td>

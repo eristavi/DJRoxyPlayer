@@ -17,15 +17,7 @@ final class Settings {
 	public const OPTION        = 'roxyplayer_settings';
 	public const DELETE_OPTION = 'roxyplayer_delete_on_uninstall';
 
-	public const DEFAULTS = array(
-		'theme'        => 'dark',
-		'accent'       => '#F6CB49',
-		'waveStyle'    => 'bars',
-		'waveHeight'   => 72,
-		'cornerRadius' => 18,
-		'showArtwork'  => true,
-		'showBranding' => false,
-	);
+	public const DEFAULTS = Contract::APPEARANCE_DEFAULTS;
 
 	/**
 	 * Initialize missing options without overwriting existing values.
@@ -80,7 +72,7 @@ final class Settings {
 			$value = $values[ $key ];
 			switch ( $key ) {
 				case 'theme':
-					if ( in_array( $value, array( 'dark', 'light', 'auto' ), true ) ) {
+					if ( in_array( $value, Contract::THEMES, true ) ) {
 						$result[ $key ] = $value;
 					}
 					break;
@@ -90,17 +82,17 @@ final class Settings {
 					}
 					break;
 				case 'waveStyle':
-					if ( in_array( $value, array( 'bars', 'rounded', 'line' ), true ) ) {
+					if ( in_array( $value, Contract::WAVE_STYLES, true ) ) {
 						$result[ $key ] = $value;
 					}
 					break;
 				case 'waveHeight':
-					if ( self::is_whole_number( $value ) && $value >= 36 && $value <= 100 && 0 === (int) $value % 4 ) {
+					if ( self::is_whole_number( $value ) && $value >= Contract::WAVE_HEIGHT_MIN && $value <= Contract::WAVE_HEIGHT_MAX && 0 === (int) $value % Contract::WAVE_HEIGHT_STEP ) {
 						$result[ $key ] = (int) $value;
 					}
 					break;
 				case 'cornerRadius':
-					if ( self::is_whole_number( $value ) && in_array( (float) $value, array( 4.0, 18.0, 28.0 ), true ) ) {
+					if ( self::is_whole_number( $value ) && in_array( (float) $value, array_map( 'floatval', Contract::PLAYER_RADII ), true ) ) {
 						$result[ $key ] = (int) $value;
 					}
 					break;

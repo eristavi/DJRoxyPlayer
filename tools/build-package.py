@@ -2,6 +2,7 @@
 """Build a versioned, source-only plugin ZIP and checksum; no runtime tests."""
 import hashlib
 import re
+import runpy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -22,8 +23,8 @@ DIRECTORIES = {"assets", "includes", "views", "blocks"} | {
     str(Path(name).parent.as_posix()) for name in BLOCK_FILES
 }
 REQUIRED = ROOT_FILES | BLOCK_FILES | {
-    "assets/engine.js", "assets/engine.css", "assets/brand.svg",
-    "includes/class-engine.php", "includes/class-lifecycle.php",
+    "assets/engine.js", "assets/engine.css", "assets/brand.svg", "assets/contract.js",
+    "includes/class-engine.php", "includes/class-lifecycle.php", "includes/class-contract.php",
     "views/popout.php",
 }
 
@@ -65,6 +66,9 @@ def inventory():
 
 
 def main():
+    # Package identity guard: do not ship mismatched generated configuration or
+    # cache-versioned modules. This is not a lint/runtime acceptance gate.
+    runpy.run_path(str(ROOT / "tools" / "sync-contract.py"))["synchronize"](check=True)
     files = inventory()
     header = (PLUGIN / "roxyplayer-lite.php").read_text(encoding="utf-8")
     match = re.search(r"^\s*\*\s+Version:\s+([0-9]+\.[0-9]+\.[0-9]+)\s*$", header, re.M)

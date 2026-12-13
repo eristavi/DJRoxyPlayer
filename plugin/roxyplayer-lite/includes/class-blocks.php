@@ -15,7 +15,7 @@ final class Blocks {
 	public const SINGLE      = 'roxyplayer/single-player';
 	public const PLAYLIST    = 'roxyplayer/playlist-player';
 	public const POPOUT      = 'roxyplayer/popout-player';
-	public const REST_NS     = 'roxyplayer/v1';
+	public const REST_NS     = Contract::REST_NAMESPACE;
 	public const SINGLE_PATH = '/single-preview';
 	public const PLAYLIST_PATH = '/playlist-preview';
 	public const SEARCH_PATH = '/playlist-search';
@@ -66,6 +66,16 @@ final class Blocks {
 			'playlistSearchMaxLength' => Playlist_Repository::MAX_SEARCH_LENGTH,
 			'manageUrl' => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=roxyplayer' ) : '',
 			'appearance' => Settings::resolve(),
+			'appearanceRules' => array(
+				'themes' => Contract::THEMES,
+				'waveStyles' => Contract::WAVE_STYLES,
+				'cornerRadii' => Contract::PLAYER_RADII,
+				'waveHeightMin' => Contract::WAVE_HEIGHT_MIN,
+				'waveHeightMax' => Contract::WAVE_HEIGHT_MAX,
+				'waveHeightStep' => Contract::WAVE_HEIGHT_STEP,
+			),
+			'urlMaxLength' => Contract::MAX_URL_LENGTH,
+			'metadataMaxLength' => Contract::MAX_METADATA_LENGTH,
 		);
 		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( false !== $json ) {
