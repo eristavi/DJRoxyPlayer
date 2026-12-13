@@ -455,23 +455,23 @@ final class Waveform_Queue {
 		}
 	}
 
-	private static function posted( string $key ): string {
-		return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : '';
-	}
-
 	public static function ajax(): void {
-		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) ||
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Require the exact POST method below; do not normalize an invalid method.
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : '';
+		if ( 'POST' !== $method || ! current_user_can( 'manage_options' ) ||
 			! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
 			wp_send_json_error( array( 'code' => 'authorization' ), 403 );
 		}
 		if ( ! Schema::available() ) {
 			wp_send_json_error( array( 'code' => 'authorization' ), 403 );
 		}
-		$operation = self::posted( 'operation' );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact operation allowlist and dispatch below.
+		$operation = isset( $_POST['operation'] ) && is_string( $_POST['operation'] ) ? wp_unslash( $_POST['operation'] ) : '';
 		if ( 'claim' === $operation ) {
 			wp_send_json_success( self::claim() );
 		}
-		$token = self::posted( 'lease' );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- owned/release validates token format, owner and exact hash; preserve opaque value.
+		$token = isset( $_POST['lease'] ) && is_string( $_POST['lease'] ) ? wp_unslash( $_POST['lease'] ) : '';
 		if ( 'release' === $operation ) {
 			self::release( $token );
 			wp_send_json_success( array( 'state' => 'pending' ) );
@@ -497,7 +497,8 @@ final class Waveform_Queue {
 			wp_send_json_success( array( 'state' => 'running' ) );
 		}
 		if ( 'failed' === $operation ) {
-			$code = self::posted( 'code' );
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact unsupported status or allowed failure codes below.
+			$code = isset( $_POST['code'] ) && is_string( $_POST['code'] ) ? wp_unslash( $_POST['code'] ) : '';
 			// Browser/decoder availability is not a permanent source failure.
 			if ( 'unsupported' === $code ) {
 				self::release( $token );
@@ -521,7 +522,11 @@ final class Waveform_Queue {
 			}
 			wp_send_json_success( array( 'state' => 'saved' ) );
 		}
-		$result = Waveforms::save_generated( 'media', $id, '', self::posted( 'ticket' ), self::posted( 'waveform_json' ), $marker, $token );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Source-bound ticket format, expiry and HMAC validated inside save_generated.
+		$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? wp_unslash( $_POST['ticket'] ) : '';
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::parse_import checks exact JSON, size and peak ranges; preserve bytes.
+		$json = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
+		$result = Waveforms::save_generated( 'media', $id, '', $ticket, $json, $marker, $token );
 		if ( is_wp_error( $result ) ) {
 			// Contention or an unconfirmed write is not a permanent source
 			// error. Let a later claim recheck saved data and pending work.

@@ -13,3 +13,7 @@ Only this writer operation and release synchronization/documentation/deployment 
 ## Acceptance
 
 Fresh owner-run Plugin Check must confirm the residual warning disposition; anticipated result 9 errors and 78 warnings if no other diagnostics change. Manual save/removal, no-removal, mixed changes, more than one batch and stale editor/rollback cases remain open. Source review and installer success are not proof of runtime acceptance or directory approval.
+
+## Owner-provided follow-up scan
+
+The owner supplied v0.0.33 Plugin Check reports dated 13 December 2026 14:53:54 and 14:54:28. Both report 9 errors and 78 warnings, with no remaining SQL preparation/escaping diagnostic. No new findings relative to v0.0.32. Runtime acceptance remains open.
