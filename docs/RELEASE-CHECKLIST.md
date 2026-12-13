@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.37 development build (RP-11.4.1); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.38 development build (RP-11.5); all planned RP-10 source batches implemented. RP-11 Plugin Check remediation is in progress. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
@@ -67,3 +67,5 @@ Owner-provided v0.0.34 Plugin Check scans (13 December 2026 15:08:39 and 15:08:4
 Owner-provided v0.0.35 Plugin Check report (13 December 2026 15:15:39) confirms 3 errors and 49 warnings, all six RP-11.3 findings absent from the main distribution. RP-11.4 addresses 36 database/cache findings with per-call justification and actual bounded native/request-local cache improvements. See [RP-11.4 conformance](RP-11-4-CONFORMANCE.md). Fresh manual scan, persistent-cache and concurrency verification remain pending.
 
 Owner-provided v0.0.36 Plugin Check scans (13 December 2026 15:29:32 and 15:29:35) confirm 3 errors and 13 warnings, with all 36 database/cache findings absent. RP-11.4.1 removes the earlier optional CLI integration from Lite by owner decision, preserving the implementation on the Pro foundation branch. The current Lite candidate has no local provider package or local provider API. Pro-specific runtime acceptance belongs to future Pro development; no such release or installation is authorized. Fresh Lite Plugin Check and manual browser, queue, upgrade and stored-data regression verification remain pending. See [RP-11.4.1](RP-11-4-1-CONFORMANCE.md).
+
+RP-11.4.1 v0.0.37 was installed and active on btcy.eu in [run 49128584449, attempt 2](https://github.com/eristavi/RoxyPlayer/actions/runs/49128584449). No new v0.0.37 Plugin Check export has been supplied. RP-11.5 v0.0.38 addresses the thirteen settings-template naming warnings and two missing translator comments from the confirmed v0.0.36 baseline. Expected remaining finding: missing readme Tested up to metadata; actual compatibility evidence is required before declaring it. Fresh Plugin Check and manual runtime verification remain pending. See [RP-11.5 conformance](RP-11-5-CONFORMANCE.md).
