@@ -189,9 +189,15 @@ final class Waveform_Admin {
 			<?php if ( $id || 'POST' === $method ) : ?>
 				<p data-roxyplayer-saved-status><strong><?php esc_html_e( 'Saved waveform:', 'roxyplayer-lite' ); ?></strong>
 					<?php if ( $record ) : ?>
-						<?php echo esc_html( sprintf( __( 'Available — %1$s seconds, %2$d peaks.', 'roxyplayer-lite' ), number_format_i18n( $record['duration'], 2 ), Waveforms::POINTS ) ); ?>
+						<?php
+						/* translators: %1$s: localized recording duration in seconds; %2$d: number of waveform peaks. */
+						echo esc_html( sprintf( __( 'Available — %1$s seconds, %2$d peaks.', 'roxyplayer-lite' ), number_format_i18n( $record['duration'], 2 ), Waveforms::POINTS ) );
+						?>
 						<?php if ( $record['expires'] ) : ?>
-							<?php echo esc_html( sprintf( __( 'Expires %s.', 'roxyplayer-lite' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $record['expires'] ) ) ); ?>
+							<?php
+							/* translators: %s: localized date and time when the saved waveform expires. */
+							echo esc_html( sprintf( __( 'Expires %s.', 'roxyplayer-lite' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $record['expires'] ) ) );
+							?>
 						<?php endif; ?>
 					<?php elseif ( 'media' === $kind && $id && Waveforms::can_edit_attachment( $id ) && Waveform_Queue::pending( $id ) ) : ?>
 						<?php esc_html_e( 'Pending automatic generation. Playback remains available.', 'roxyplayer-lite' ); ?>
