@@ -6,9 +6,10 @@
  * AudioDecoder. No full compressed file or decoded recording is retained.
  * The decoder's native allocation overhead is not an enforceable JS budget.
  */
-import { N, safeUrl, canProbeUrl, waveformDurationMatches } from './engine-media.js?ver=0.0.26';
-import { frameHeader, layout } from './mp3-layout.js?ver=0.0.26';
-import { GENERATE_MAX_BYTES, GENERATE_MAX_SECONDS, GENERATE_TIMEOUT_SECONDS, PEAK_HISTOGRAM_BINS, WAVEFORM_VERSION, WAVEFORM_ALGORITHM } from './contract.js?ver=0.0.26';
+import { safeUrl, canProbeUrl, waveformDurationMatches, strongETag, delay } from './media-utils.js?ver=0.0.27';
+import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=0.0.27';
+import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=0.0.27';
+import { GENERATE_MAX_BYTES, GENERATE_MAX_SECONDS, GENERATE_TIMEOUT_SECONDS, PEAK_HISTOGRAM_BINS, WAVEFORM_VERSION, WAVEFORM_ALGORITHM, WAVEFORM_POINTS as N } from './contract.js?ver=0.0.27';
 
 const LIMITS=Object.freeze({
 	bytes:GENERATE_MAX_BYTES, seconds:GENERATE_MAX_SECONDS, milliseconds:GENERATE_TIMEOUT_SECONDS*1000,
@@ -20,8 +21,6 @@ const L=LIMITS;
 const deadline=performance.now()+L.milliseconds;
 const fail=code=>{throw new Error(code);};
 const checkTime=()=>{if(performance.now()>deadline)fail('timeout');};
-const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const strongETag=value=>typeof value==='string'&&value.length<=256&&/^"[\x21\x23-\x7e\x80-\xff]*"$/.test(value);
 let lastProgress=0;
 function progress(phase,value,force=false) {
 	const now=performance.now();
@@ -57,78 +56,37 @@ class RangeSource {
 	async read(start,end) {
 		checkTime();
 		if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<start||
-			end-start+1>L.range||++this.requests>2*Math.ceil(L.bytes/(L.range-2048))+16)fail('limit');
-		const controller=new AbortController();
-		const timeout=setTimeout(()=>controller.abort(),L.rangeTimeout);
-		try {
-			const response=await fetch(this.url,{
-				signal:controller.signal,mode:'cors',credentials:this.same?'same-origin':'omit',
-				redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
-				headers:{Range:'bytes='+start+'-'+end},
-			});
-			const range=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range')||'');
-			const encoding=response.headers.get('content-encoding');
-			const length=response.headers.get('content-length');
-			if(response.status!==206||!range||!response.body||(encoding&&encoding.toLowerCase()!=='identity')) {
-				await response.body?.cancel().catch(()=>{});
-				fail('network');
-			}
-			const total=Number(range[3]),first=Number(range[1]),last=Number(range[2]);
-			const size=last-first+1;
-			if(!Number.isSafeInteger(total)||total<1||total>L.bytes) {
-				await response.body.cancel().catch(()=>{});
-				fail(total>L.bytes?'limit':'network');
-			}
-			if(first!==start||last!==Math.min(end,total-1)||!Number.isSafeInteger(size)||size<1||size>L.range||
-				(length!==null&&(!/^\d+$/.test(length)||Number(length)!==size))) {
-				await response.body.cancel().catch(()=>{});
-				fail('network');
-			}
-			const etag=response.headers.get('etag');
-			const modified=response.headers.get('last-modified');
-			const stamp=modified?Date.parse(modified)/1000:NaN;
-			if((this.expectedSize!==null&&total!==this.expectedSize)||
-				(this.local&&modified!==null&&stamp!==this.expectedModified)||
-				(this.total!==null&&total!==this.total)) {
-				await response.body.cancel().catch(()=>{});
-				fail('changed');
-			}
-			const validator=strongETag(etag)?'etag:'+etag:
-				this.local&&stamp===this.expectedModified?'mtime:'+stamp:null;
-			if(!validator) {
-				await response.body.cancel().catch(()=>{});
-				fail('network');
-			}
-			if(this.validator!==null&&validator!==this.validator) {
-				await response.body.cancel().catch(()=>{});
-				fail('changed');
-			}
-			this.validator=validator;
-			this.total=total;
-			// Include boundary rereads and tag probes, not a third full pass.
-			this.transferred+=size;
-			if(this.transferred>2*total+2*L.range) {
-				await response.body.cancel().catch(()=>{});
-				fail('limit');
-			}
-			const data=new Uint8Array(size);
-			const reader=response.body.getReader();
-			let used=0;
+			end-start+1>L.range||++this.requests>2*Math.ceil(L.bytes/(L.range-MAX_FRAME_BYTES))+16)fail('limit');
+		return withTimeout(null,L.rangeTimeout,async signal=>{
+			let response;
 			try {
-				while(true) {
-					const {done,value}=await reader.read();
-					if(done)break;
-					if(used+value.byteLength>size)fail('network');
-					data.set(value,used);used+=value.byteLength;
-				}
-			} finally {await reader.cancel().catch(()=>{});}
-			if(used!==size)fail('network');
-			return data;
-		} catch(error) {
-			checkTime();
-			if(['limit','changed','network'].includes(error?.message))throw error;
-			fail('network');
-		} finally {clearTimeout(timeout);}
+				response=await fetch(this.url,{
+					signal,mode:'cors',credentials:this.same?'same-origin':'omit',
+					redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+					headers:{Range:'bytes='+start+'-'+end},
+				});
+				const {total,size,etag,modified}=validateRange(response,start,end,L.range,L.bytes);
+				const stamp=modified?Date.parse(modified)/1000:NaN;
+				if((this.expectedSize!==null&&total!==this.expectedSize)||
+					(this.local&&modified!==null&&stamp!==this.expectedModified)||
+					(this.total!==null&&total!==this.total)) fail('changed');
+				const validator=strongETag(etag)?'etag:'+etag:
+					this.local&&stamp===this.expectedModified?'mtime:'+stamp:null;
+				if(!validator)fail('network');
+				if(this.validator!==null&&validator!==this.validator)fail('changed');
+				this.validator=validator;
+				this.total=total;
+				// Include boundary rereads and tag probes, not a third full pass.
+				this.transferred+=size;
+				if(this.transferred>2*total+2*L.range)fail('limit');
+				return await readBoundedBytes(response,size,{exact:true,check:checkTime});
+			} catch(error) {
+				await cancelBody(response);
+				checkTime();
+				if(['limit','changed','network'].includes(error?.message))throw error;
+				fail('network');
+			}
+		});
 	}
 }
 
@@ -147,7 +105,7 @@ async function walk(source,bounds,onFrame=null) {
 		let at=0;
 		while(at+4<=bytes.length) {
 			const f=frameHeader(bytes,at);
-			if(f.version!==format.version||f.rate!==format.rate||f.channels!==format.channels)fail('format');
+			if(!sameFrameFormat(f,format))fail('format');
 			if(pos+at+f.length>bounds.end)fail('format');
 			if(at+f.length>bytes.length)break;
 			if(samples+f.samples>format.rate*L.seconds)fail('limit');
@@ -225,7 +183,7 @@ async function decode(source,bounds,scan,config) {
 			check();
 			let last=performance.now(),seen=decoded;
 			while(decoder.decodeQueueSize>=L.queue||submitted-decoded+count>L.inFlightSamples) {
-				await pause(4);check();
+				await delay(4);check();
 				if(decoded!==seen){seen=decoded;last=performance.now();}
 				if(performance.now()-last>L.decoderTimeout)fail('decoder');
 			}
@@ -237,13 +195,7 @@ async function decode(source,bounds,scan,config) {
 		});
 		if(second.samples!==scan.samples||second.frames!==scan.frames||submitted!==scan.samples)fail('changed');
 		check();
-		let timer;
-		try {
-			await Promise.race([
-				decoder.flush(),
-				new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('decoder')),L.decoderTimeout);}),
-			]);
-		} finally {clearTimeout(timer);}
+		await awaitWithTimeout(decoder.flush(),L.decoderTimeout,'decoder');
 		check();
 		if(decoded<1||Math.abs(decoded-scan.samples)>tolerance||decoded<scan.samples*.8)fail('decoder');
 		const duration=decoded/rate;

@@ -10,48 +10,13 @@ import {
 	MAX_INPUT, MAX_WAVE_SECONDS, MAX_SCRATCH_SECONDS,
 	analysisFile, createOptionalQueue, readMP3Metadata, wavePeaks,
 	ANALYSIS_LIMITS, pcmBytes, finiteDuration, canAnalyzeDuration, cachedPeaks, reserveLegacyDecode, retainScratch, waveformDurationMatches,
-} from './engine-media.js?ver=0.0.26';
+} from './engine-media.js?ver=0.0.27';
+
+import { matchesAscii as matches } from './media-utils.js?ver=0.0.27';
+import { inspectCompleteMp3 } from './mp3-layout.js?ver=0.0.27';
 
 const L = ANALYSIS_LIMITS;
 const schedule = createOptionalQueue(L.waitingJobs);
-
-const matches = (bytes, at, label) => at >= 0 && at + label.length <= bytes.length &&
-	Array.from(label).every((c,i) => bytes[at+i] === c.charCodeAt(0));
-
-/** Validate the complete, bounded MP3 frame chain, including VBR frames.
- * Free-format streams, mixed sample-rate/channel layouts, truncated frames
- * and unrecognized trailing data are intentionally not admitted.
- */
-function inspectMp3(bytes) {
-	let pos=0, end=bytes.length, samples=0, rate=0, channels=0, frames=0;
-	if (matches(bytes,0,'ID3')) {
-		if(end<10 || bytes[3]<2 || bytes[3]>4 || [6,7,8,9].some(i=>bytes[i]&128)) return null;
-		const size=bytes[6]*2097152+bytes[7]*16384+bytes[8]*128+bytes[9];
-		pos=10+size+(bytes[3]===4&&(bytes[5]&16)?10:0);
-		if(pos>end)return null;
-	}
-	if(end-pos>=128&&matches(bytes,end-128,'TAG'))end-=128;
-	const high=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0];
-	const low=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160,0];
-	while(pos<end) {
-		if(pos+4>end||bytes[pos]!==255||(bytes[pos+1]&224)!==224)return null;
-		const version=(bytes[pos+1]>>3)&3,layer=(bytes[pos+1]>>1)&3;
-		const bitrateIndex=bytes[pos+2]>>4,rateIndex=(bytes[pos+2]>>2)&3;
-		if(version===1||layer!==1||rateIndex===3)return null;
-		const bitrate=(version===3?high:low)[bitrateIndex];
-		if(!bitrate)return null;
-		const frameRate=[44100,48000,32000][rateIndex]/(version===3?1:version===2?2:4);
-		const frameChannels=(bytes[pos+3]>>6)===3?1:2;
-		const length=Math.floor((version===3?144000:72000)*bitrate/frameRate)+((bytes[pos+2]>>1)&1);
-		if(length<4||pos+length>end)return null;
-		if(frames&&(rate!==frameRate||channels!==frameChannels))return null;
-		rate=frameRate;channels=frameChannels;
-		samples+=version===3?1152:576;
-		if(samples/rate>MAX_WAVE_SECONDS)return null;
-		frames++;pos+=length;
-	}
-	return frames>=2&&pos===end?{ seconds:samples/rate,rate,channels }:null;
-}
 
 /** Understand only fixed-width, mono/stereo PCM or IEEE float RIFF WAV.
  * Walk the actual chunks rather than trusting a filename or MIME type.
@@ -87,7 +52,7 @@ function inspectWav(bytes) {
 
 function inspectInput(input, duration) {
 	const bytes=new Uint8Array(input);
-	const info=matches(bytes,0,'RIFF')?inspectWav(bytes):inspectMp3(bytes);
+	const info=matches(bytes,0,'RIFF')?inspectWav(bytes):inspectCompleteMp3(bytes, MAX_WAVE_SECONDS);
 	if(!info||!finiteDuration(info.seconds))return null;
 	// Native duration may be approximate (for example VBR MP3). Reserve the
 	// larger duration, but don't admit wildly inconsistent stream metadata.

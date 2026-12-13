@@ -2,8 +2,10 @@
  * Experimental RP-08.7 browser worker. Exact frame-chain indexing on demand,
  * one small PCM window, no byte/time guess, no full-file decode or save.
  */
-import { frameHeader, layout } from './mp3-layout.js?ver=0.0.26';
-import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS } from './contract.js?ver=0.0.26';
+import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=0.0.27';
+import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS } from './contract.js?ver=0.0.27';
+import { strongETag, delay } from './media-utils.js?ver=0.0.27';
+import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=0.0.27';
 
 const L=Object.freeze({
 	bytes:ROLLING_MAX_BYTES,seconds:ROLLING_MAX_SECONDS,window:ROLLING_WINDOW_SECONDS,preroll:2,range:512*1024,
@@ -11,11 +13,9 @@ const L=Object.freeze({
 	sessionTimeout:ROLLING_SESSION_MS,windows:ROLLING_MAX_WINDOWS,queue:32,inFlight:96*1152,outputFrames:16384,checkpoint:15,
 });
 const fail=code=>{throw new Error(code);};
-const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const started=performance.now();
 let deadline=started+L.sessionTimeout;
 const check=()=>{if(performance.now()>deadline||performance.now()-started>L.sessionTimeout)fail('timeout');};
-const strongETag=value=>typeof value==='string'&&value.length<=256&&/^"[\x21\x23-\x7e\x80-\xff]*"$/.test(value);
 
 class RangeSource {
 	constructor(value) {
@@ -29,47 +29,26 @@ class RangeSource {
 		if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<start||
 			end-start+1>L.range||++this.requests>L.requests||
 			this.bytes+end-start+1>L.transfer)fail('limit');
-		const controller=new AbortController();
-		const timeout=setTimeout(()=>controller.abort(),L.rangeTimeout);
-		try {
-			const headers={Range:'bytes='+start+'-'+end};
-			if(this.validator)headers['If-Range']=this.validator;
-			const response=await fetch(this.url,{signal:controller.signal,credentials:'same-origin',mode:'same-origin',
-				redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers});
-			const match=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range')||'');
-			const encoding=response.headers.get('content-encoding');
-			const length=response.headers.get('content-length');
-			const etag=response.headers.get('etag');
-			const first=Number(match?.[1]),last=Number(match?.[2]),total=Number(match?.[3]),size=last-first+1;
-			if(response.status!==206||!response.body||!match||!strongETag(etag)||
-				(encoding&&encoding.toLowerCase()!=='identity')||
-				!Number.isSafeInteger(total)||total<1||total>L.bytes||
-				first!==start||last!==Math.min(end,total-1)||!Number.isSafeInteger(size)||size<1||size>L.range||
-				(length!==null&&(!/^\d+$/.test(length)||Number(length)!==size))||
-				(this.total!==null&&(this.total!==total||this.validator!==etag))) {
-				await response.body?.cancel().catch(()=>{});
-				fail('network');
-			}
-			this.total=total;this.validator=etag;this.bytes+=size;
-			const result=new Uint8Array(size);
-			const reader=response.body.getReader();
-			let used=0;
+		return withTimeout(null,L.rangeTimeout,async signal=>{
+			let response;
 			try {
-				while(true) {
-					const {done,value}=await reader.read();
-					if(done)break;
-					check();
-					if(used+value.byteLength>size)fail('network');
-					result.set(value,used);used+=value.byteLength;
-				}
-			} finally {await reader.cancel().catch(()=>{});}
-			if(used!==size)fail('network');
-			return result;
-		} finally {clearTimeout(timeout);controller.abort();}
+				const headers={Range:'bytes='+start+'-'+end};
+				if(this.validator)headers['If-Range']=this.validator;
+				response=await fetch(this.url,{signal,credentials:'same-origin',mode:'same-origin',
+					redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers});
+				const {total,size,etag}=validateRange(response,start,end,L.range,L.bytes);
+				if(!strongETag(etag)||(this.total!==null&&(this.total!==total||this.validator!==etag)))fail('network');
+				this.total=total;this.validator=etag;this.bytes+=size;
+				return await readBoundedBytes(response,size,{exact:true,check});
+			} catch(error) {
+				await cancelBody(response);
+				throw error;
+			}
+		});
 	}
 	async frame(pos,bounds) {
 		check();
-		const need=Math.min(2048,bounds.end-pos);
+		const need=Math.min(MAX_FRAME_BYTES,bounds.end-pos);
 		if(need<4)fail('format');
 		if(!this.cache||pos<this.cacheStart||pos+need>this.cacheStart+this.cache.length) {
 			this.cache=null;
@@ -78,7 +57,7 @@ class RangeSource {
 		}
 		const at=pos-this.cacheStart;
 		const header=frameHeader(this.cache,at),f=bounds.format;
-		if(header.rate!==f.rate||header.channels!==f.channels||header.version!==f.version||
+		if(!sameFrameFormat(header,f)||
 			pos+header.length>bounds.end||at+header.length>this.cache.length)fail('format');
 		return {header,bytes:this.cache.subarray(at,at+header.length)};
 	}
@@ -157,7 +136,7 @@ class Recording {
 			while(pos<this.bounds.end&&submitted<end+2304) {
 				valid();
 				while(decoder.decodeQueueSize>=L.queue||submitted-(nextOutput??anchor.sample)>L.inFlight) {
-					await pause(4);valid();
+					await delay(4);valid();
 				}
 				const {header,bytes}=await this.source.frame(pos,this.bounds);
 				const timestamp=Math.round(submitted*1000000/rate);
@@ -169,10 +148,7 @@ class Recording {
 			}
 			if(pos===this.bounds.end&&Math.abs(submitted/rate-this.duration)>.25)fail('duration');
 			valid();
-			let timer;
-			try {
-				await Promise.race([decoder.flush(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),Math.max(1,deadline-performance.now()));})]);
-			} finally {clearTimeout(timer);}
+			await awaitWithTimeout(decoder.flush(),Math.max(1,deadline-performance.now()),'timeout');
 			valid();
 			// A slightly short final window may occur with encoder padding.
 			// Never synthesize missing PCM or play a window outside coverage.
