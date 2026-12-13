@@ -101,6 +101,7 @@ final class Lifecycle {
 					return new WP_Error( 'roxyplayer_uninstall_failed', __( 'RoxyPlayer could not remove its database tables.', 'roxyplayer-lite' ) );
 				}
 
+				Waveforms::delete_owned_data();
 				delete_option( Settings::OPTION );
 				delete_option( Settings::DELETE_OPTION );
 				delete_option( Schema::OPTION );

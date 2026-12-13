@@ -10,7 +10,7 @@ namespace RoxyPlayer;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers only the two approved menu destinations.
+ * Registers the approved manager and Settings, plus waveform import.
  */
 final class Admin_Menu {
 
@@ -46,6 +46,11 @@ final class Admin_Menu {
 		$settings_hook = add_submenu_page( 'roxyplayer', $settings, $settings, 'manage_options', 'roxyplayer-settings', array( self::class, 'settings' ) );
 		if ( $settings_hook ) {
 			Settings_Admin::assets( $settings_hook, $plugin_file );
+		}
+		$waveforms = __( 'Waveforms', 'roxyplayer-lite' );
+		$waveform_hook = add_submenu_page( 'roxyplayer', $waveforms, $waveforms, 'manage_options', 'roxyplayer-waveforms', array( Waveform_Admin::class, 'render' ) );
+		if ( $waveform_hook ) {
+			Waveform_Admin::assets( $waveform_hook, $plugin_file );
 		}
 	}
 
