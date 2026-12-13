@@ -1,20 +1,72 @@
 === RoxyPlayer Lite ===
 Contributors: eristavi
+Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.23
+Stable tag: 0.0.24
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Development build with native playlist management, a shared audio engine, global Settings Design Studio and the Single, Playlist and Pop-out Player Gutenberg blocks.
+Vinyl-inspired WordPress audio player with playlists, seekable waveforms, independent pop-out playback and native Gutenberg blocks.
 
 == Description ==
 
-RP-01 provides site-scoped database tables, approved settings defaults, lifecycle handling and native menu registration. RP-02 adds playlist management, source selection, inline metadata, artwork, ordering, duplication and safe deletion. RP-03 adds the shared native audio engine, source adapter, waveform, scratch, artwork and independent pop-out transport. RP-04 adds global appearance settings, native Save/Reset flow, live Single, Playlist and Pop-out previews, sparse per-property inheritance, and the explicit uninstall data-deletion preference. RP-05 registers the native dynamic Single Player Gutenberg block with Media Library and direct URL sources, independent metadata and artwork overrides, native alignment, live preview and per-property settings inheritance. RP-06 adds the native dynamic Playlist Player Gutenberg block: searchable saved playlists, inherited cover and metadata, individual display controls and shared appearance overrides. Playlist contents remain exclusively managed in the Playlist Manager. RP-07 adds the native Pop-out Player Gutenberg block: a button or artwork launcher for a single recording or saved playlist, independent launcher styling, inherited player appearance, and named independent window playback. The launcher creates no embedded audio player.
+RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.24; stable release acceptance remains pending.
 
-Deactivation and default uninstall retain existing data. Media files are not deleted.
+* Single Player: one Media Library recording or direct audio URL.
+* Playlist Player: a reusable saved collection managed centrally in RoxyPlayer > Playlists.
+* Pop-out Player: button or artwork launcher for independent browser-window listening.
+* Rotating vinyl, seekable waveform, play/pause, volume, mute, repeat, track navigation and playlist shuffle.
+* Global appearance studio with light, dark and automatic theme, custom accent, waveform style/height, corner radius, artwork and optional branding; individual block overrides.
+* Saved compact waveforms and optional browser MP3 generation with post-upload queue, progress, pause/resume and manual import.
+* Responsive embedded layouts and optional audible scratching with silent seeking fallback.
+
+Native playback is independent of optional waveform processing. No FFmpeg, WP-CLI, custom server service, external API or subscription is required for ordinary use.
+
+== Installation ==
+
+1. Use a staging site with WordPress 6.9+, PHP 8.3+ and a native WordPress database supporting InnoDB for playlist tables. Back up files and database before updating.
+2. Upload the matching installable roxyplayer-lite ZIP through Plugins > Add New Plugin > Upload Plugin. Activate RoxyPlayer Lite. The full repository ZIP is not the plugin archive.
+3. Open RoxyPlayer > Settings for global appearance, and RoxyPlayer > Playlists to manage collections.
+4. Upload recordings in the native Media Library or supply direct playable audio URLs.
+5. Search for RoxyPlayer in the block editor, add Single Player, Playlist Player or Pop-out Player, select a source and publish.
+
+== Frequently Asked Questions ==
+
+= Do I need FFmpeg or WP-CLI? =
+
+No. Browser generation is the default. An optional Linux WP-CLI provider uses a separately installed trusted FFmpeg executable only when an authorized operator explicitly runs it. No server schedule or dependency is installed.
+
+= When are waveforms generated? =
+
+New eligible local MP3 uploads are queued for a compatible administrator browser on a supported administration screen. Pending jobs survive page closure and may restart from the beginning on return. Existing recordings can be processed or imported through RoxyPlayer > Waveforms. Generation needs suitable secure browser MP3 support and consistent readable byte ranges; the incremental limit is 1 GiB, eight hours and 30 minutes per job. External URLs need appropriate CORS and validators. Native playback still works for supported accessible audio if optional generation is unavailable.
+
+= Why is vinyl scratching silent? =
+
+Audible scratching depends on optional source, browser, duration and memory admission. Experimental rolling windows support some larger same-origin MP3s; distant positions can exceed the scan budget. Silent vinyl seeking is the intended fallback.
+
+= Can listening continue when I close the original page? =
+
+The independent pop-out owns playback after handover. It can remain open when the original page is closed or navigated. Browser popup permissions and autoplay may require a manual Play action. Native browser chrome is browser-controlled.
+
+= What happens when I deactivate or uninstall? =
+
+Deactivation and default uninstall retain the plugin's persistent data. An explicit Settings preference can opt into removal of plugin-owned data, subject to schema/companion protections. Original audio and artwork are not deleted by plugin cleanup.
+
+= Is this a stable release? =
+
+No. This development build has not completed manual audio, responsive, accessibility, security and hosting acceptance. The declared minimum versions are not a claim that every supported environment has been tested. Source, documentation and development artifacts are available through the project repository at https://github.com/eristavi/RoxyPlayer.
+
+== Privacy ==
+
+The plugin stores playlists, appearance preferences, compact waveform records and queue state in the native WordPress database. It does not store copies of decoded audio in waveform records. Browser playback and optional analysis request the configured audio and artwork URLs, including external hosts selected by the site owner; those hosts may receive normal request information. Same-site REST/AJAX is used for authorized preview, management and signed waveform reads. The plugin requires no external audio account or telemetry service and does not download remote recordings in PHP. WordPress media URLs remain subject to the site's own file-access policies. Use media you have permission to publish.
 
 == Changelog ==
+
+= 0.0.24 =
+* RP-09.5: public-facing product documentation, installation and troubleshooting guide, privacy and optional-provider explanations, licensing notices and release readiness checklist.
+* Restrict the production ZIP to the explicit runtime layout, preserve readable source and original license notices, produce an SHA-256 checksum and avoid publishing incomplete archives. No runtime feature, design or database changes.
+* Development build only. Manual verification and separate stable-release authorization remain outstanding.
 
 = 0.0.23 =
 * RP-09.4: source review and targeted native WordPress security, database and hosting hardening. Prevent incompatible schema writes to waveform storage and the automatic queue; preserve newer shared settings and opt-in uninstall protection.
