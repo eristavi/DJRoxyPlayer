@@ -3,10 +3,10 @@
  * ID3 and scratch algorithms adapted from immutable Baseline 01 (MIT).
  * Native HTML audio remains independent of optional byte analysis.
  */
-import { WAVEFORM_POINTS, MAX_TRACKS as PLAYLIST_LIMIT, MAX_METADATA_LENGTH, MP3_MAX_TAG_BYTES, REST_NAMESPACE, WAVEFORM_ROUTE } from './contract.js?ver=0.0.27';
+import { WAVEFORM_POINTS, MAX_TRACKS as PLAYLIST_LIMIT, MAX_METADATA_LENGTH, MP3_MAX_TAG_BYTES, REST_NAMESPACE, WAVEFORM_ROUTE } from './contract.js?ver=0.0.28';
 
-import { clamp, safeUrl, canProbeUrl, waveformDurationMatches, readSyncsafe } from './media-utils.js?ver=0.0.27';
-import { cancelBody, createOptionalQueue, withTimeout, validateRange, readBoundedBlob } from './media-io.js?ver=0.0.27';
+import { clamp, safeUrl, canProbeUrl, waveformDurationMatches, readSyncsafe } from './media-utils.js?ver=0.0.28';
+import { cancelBody, createOptionalQueue, withTimeout, validateRange, readBoundedBlob } from './media-io.js?ver=0.0.28';
 
 // Maintain existing module consumers while lightweight helpers remain
 // independently importable by workers and future extracted controllers.

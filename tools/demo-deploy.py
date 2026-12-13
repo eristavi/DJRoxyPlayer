@@ -20,9 +20,9 @@ import zipfile
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.27"
-PREVIOUS = "0.0.26"
-# Previous installation of 0.0.26 was confirmed. Retain the exact version guard.
+TARGET = "0.0.28"
+PREVIOUS = "0.0.27"
+# Previous installation of 0.0.27 was confirmed. Retain the exact version guard.
 ALLOWED_PRIOR = (PREVIOUS,)
 PREVIOUS_SHA = "38cd908a0735369d8438a17612c1b8ccbaf38925756fd34a8fbf6745678a2bbb"
 ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js","engine-analysis.js","engine-waveform.js","waveform-mp3-worker.js"]
