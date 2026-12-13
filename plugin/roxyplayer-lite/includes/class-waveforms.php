@@ -227,9 +227,18 @@ final class Waveforms {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return self::error( __( 'You cannot modify waveform data.', 'roxyplayer-lite' ) );
 		}
-		// Native option creation uses the unique option name; never autoload this map.
-		if ( false === get_option( self::EXTERNAL_OPTION, false ) ) {
-			add_option( self::EXTERNAL_OPTION, array(), '', false );
+		// Atomic insert-if-absent avoids a first-writer race resetting the map.
+		// The site-scoped native options table owns this non-autoloaded record.
+		$created = $wpdb->query( $wpdb->prepare(
+			"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+			self::EXTERNAL_OPTION, maybe_serialize( array() )
+		) );
+		if ( false === $created ) {
+			return self::error( __( 'The external waveform cache could not be initialized.', 'roxyplayer-lite' ) );
+		}
+		if ( 1 === $created ) {
+			wp_cache_delete( self::EXTERNAL_OPTION, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
 		}
 		for ( $attempt = 0; $attempt < 3; ++$attempt ) {
 			// Read the actual stored value, not a possibly outdated object-cache copy.
@@ -313,6 +322,9 @@ final class Waveforms {
 		}
 		if ( 'media' === $kind ) {
 			$record = self::attachment_record( $id, $preview, $src );
+			if ( ! $record ) {
+				return null;
+			}
 			$type = 'a';
 			$key = (string) $id;
 			$private = ! self::audio( $id, false );

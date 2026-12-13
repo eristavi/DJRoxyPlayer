@@ -126,6 +126,33 @@ export function safeUrl(value) {
 	} catch { return ''; }
 }
 
+/** Same-origin, signed, read-only waveform references only. The nonce never
+ * becomes a URL parameter and is only accepted for editor-scoped references. */
+export function normalizeWaveformRef(raw) {
+	if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+	const safe=safeUrl(raw.url);
+	if(!safe||typeof raw.nonce!=='string')return null;
+	try {
+		const url=new URL(safe);
+		if(url.origin!==location.origin||url.hash||url.searchParams.getAll('token').length!==1)return null;
+		const route=url.searchParams.get('rest_route');
+		if(route!==null) {
+			if(route!=='/roxyplayer/v1/waveform'||url.searchParams.getAll('rest_route').length!==1||
+				!/(?:\/|\/index\.php)$/.test(url.pathname))return null;
+		} else if(!url.pathname.replace(/\/$/,'').endsWith('/roxyplayer/v1/waveform'))return null;
+		const token=url.searchParams.get('token')||'';
+		if(!/^(?:a\.[1-9][0-9]{0,15}|u\.[a-f0-9]{64})\.[a-f0-9]{64}\.(?:p|e[1-9][0-9]{0,15})\.[a-f0-9]{64}$/.test(token))return null;
+		const scoped=token.split('.')[3]!=='p';
+		if(scoped?!/^[A-Za-z0-9_-]{1,64}$/.test(raw.nonce):raw.nonce!=='')return null;
+		return {url:url.href,nonce:raw.nonce};
+	} catch {return null;}
+}
+
+export function waveformDurationMatches(expected,actual) {
+	return Number.isFinite(expected)&&expected>0&&Number.isFinite(actual)&&actual>0&&
+		Math.abs(expected-actual)<=Math.max(2,Math.min(5,actual*.005));
+}
+
 /** Refuse obvious private-network literals for cross-origin optional probes. */
 export function canProbeUrl(value) {
 	const normalized=safeUrl(value);
