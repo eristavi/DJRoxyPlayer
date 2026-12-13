@@ -2,7 +2,7 @@
  * RP-08.7 experimental range-only scratch provider. No prefetch during
  * playback, no host dependency and no change to the legacy scratch cache.
  */
-import { safeUrl } from './engine-media.js?ver=0.0.22';
+import { safeUrl } from './engine-media.js?ver=0.0.23';
 
 const WINDOW_SECONDS=12;
 const WINDOW_TIMEOUT=20000;
@@ -21,7 +21,7 @@ export function startRollingScratch(track,duration,position,onWindow,onError) {
 		!(/\.mp3$/i.test(parsed.pathname)||/^(mp3|mpeg|audio\/mpeg)$/i.test(track.format||'')))return null;
 
 	let worker;
-	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=0.0.22',import.meta.url),{type:'module'});}
+	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=0.0.23',import.meta.url),{type:'module'});}
 	catch {return null;}
 	let live=true,busy=false,sequence=0,lastPosition=null,requestTimer,sessionTimer;
 	const release=()=>{

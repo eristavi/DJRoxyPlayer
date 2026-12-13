@@ -102,6 +102,11 @@ KEY attachment_id (attachment_id)
 		return true;
 	}
 
+	/** A downgraded Lite must not mutate a newer shared data contract. */
+	public static function newer(): bool {
+		return (int) get_option( self::OPTION, 0 ) > self::VERSION;
+	}
+
 	/** Do not read an uninitialized or unknown newer shared schema. */
 	public static function available(): bool {
 		return self::VERSION === (int) get_option( self::OPTION, 0 );
@@ -116,7 +121,7 @@ KEY attachment_id (attachment_id)
 		global $wpdb;
 		foreach ( self::tables() as $table ) {
 			$row = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $table ) ), ARRAY_A );
-			if ( ! is_array( $row ) || 0 !== strcasecmp( (string) ( $row['Engine'] ?? '' ), 'InnoDB' ) ) {
+			if ( $wpdb->last_error || ! is_array( $row ) || 0 !== strcasecmp( (string) ( $row['Engine'] ?? '' ), 'InnoDB' ) ) {
 				return false;
 			}
 		}
@@ -162,18 +167,21 @@ KEY attachment_id (attachment_id)
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema inspection is limited to activation and migrations.
 		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
-		if ( $table !== $exists ) {
+		if ( $wpdb->last_error || $table !== $exists ) {
 			return false;
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual persisted schema, not a stale cache.
 		$actual = $wpdb->get_col( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table ) );
-		if ( array_diff( $columns, $actual ) ) {
+		if ( $wpdb->last_error || ! is_array( $actual ) || array_diff( $columns, $actual ) ) {
 			return false;
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual persisted indexes.
 		$rows           = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $rows ) ) {
+			return false;
+		}
 		$actual_indexes = array();
 
 		foreach ( $rows as $row ) {
@@ -199,6 +207,9 @@ KEY attachment_id (attachment_id)
 	public static function drop(): bool {
 		global $wpdb;
 
+		if ( self::newer() ) {
+			return false;
+		}
 		$tables = self::tables();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Explicit opt-in uninstall of the owned child table.

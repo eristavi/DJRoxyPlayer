@@ -2,7 +2,7 @@
 Contributors: eristavi
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.22
+Stable tag: 0.0.23
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,12 @@ RP-01 provides site-scoped database tables, approved settings defaults, lifecycl
 Deactivation and default uninstall retain existing data. Media files are not deleted.
 
 == Changelog ==
+
+= 0.0.23 =
+* RP-09.4: source review and targeted native WordPress security, database and hosting hardening. Prevent incompatible schema writes to waveform storage and the automatic queue; preserve newer shared settings and opt-in uninstall protection.
+* Enforce native capability checks inside playlist mutation services; reject invalid inserted IDs, guard schema inspection failures and avoid claiming confirmed rollback after an ambiguous database error.
+* Validate multisite context switches, surface opted-in uninstall failures, and bound automatic lease renewal without accumulating expiry time. Reduce the risk of clearing newer pending-job recovery state during manual import or queue cleanup.
+* No new schema, mandatory PHP extensions, server services, dependencies, UI or audio features. Existing shared-hosting baseline and optional local provider are preserved. Runtime verification remains pending.
 
 = 0.0.22 =
 * RP-09.3: scoped responsive, accessibility and browser compatibility corrections. Retain the approved compact/micro layout and provide conservative wrapping when CSS container queries are unavailable; keep playlist controls and rows reachable in exceptionally short pop-out windows.

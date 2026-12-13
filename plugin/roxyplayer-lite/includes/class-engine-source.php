@@ -119,7 +119,7 @@ final class Engine_Source {
 		$id = 0;
 
 		if ( 'media' === $kind ) {
-			$id   = absint( $row['attachment_id'] ?? 0 );
+			$id   = Playlist_Writer::id( $row['attachment_id'] ?? 0 ) ?? 0;
 			$post = $this->attachment( $id, $preview );
 			if ( $post && str_starts_with( (string) $post->post_mime_type, 'audio/' ) ) {
 				$src     = self::url( wp_get_attachment_url( $id ) );
@@ -146,7 +146,7 @@ final class Engine_Source {
 			'autoTitle'       => $src ? $title : null,
 			'autoArtist'      => $src ? $artist : null,
 			'fallbackTitle'   => $src ? ( ( $fallback ? $fallback : __( 'Audio recording', 'roxyplayer-lite' ) ) ) : __( 'Audio unavailable', 'roxyplayer-lite' ),
-			'customArtwork'   => $src ? $this->image( absint( $row['artwork_attachment_id'] ?? 0 ), $preview ) : '',
+			'customArtwork'   => $src ? $this->image( Playlist_Writer::id( $row['artwork_attachment_id'] ?? 0 ) ?? 0, $preview ) : '',
 			'embeddedArtwork' => $src ? $artwork : '',
 			'duration'        => $src && is_numeric( $length ) && is_finite( (float) $length ) && (float) $length >= 0 ? (float) $length : null,
 			'format'          => $src ? mb_substr( sanitize_text_field( $format ), 0, 12 ) : '',

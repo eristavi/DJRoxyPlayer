@@ -69,7 +69,9 @@ final class Lifecycle {
 			return;
 		}
 
-		switch_to_blog( (int) $site->blog_id );
+		if ( ! switch_to_blog( (int) $site->blog_id ) ) {
+			return;
+		}
 		try {
 			// A failed initialization leaves the version unset; the next authorized
 			// admin request will retry and report the installation error.
@@ -91,7 +93,7 @@ final class Lifecycle {
 			return;
 		}
 
-		self::for_sites(
+		$result = self::for_sites(
 			static function (): true|WP_Error {
 				if ( ! Settings::should_delete() || (int) get_option( Schema::OPTION, 0 ) > Schema::VERSION ) {
 					return true;
@@ -111,6 +113,11 @@ final class Lifecycle {
 			is_multisite(),
 			true
 		);
+		if ( is_wp_error( $result ) ) {
+			// DDL cannot be rolled back across sites. Stop plugin removal
+			// visibly rather than silently claim an opted-in cleanup succeeded.
+			wp_die( esc_html( $result->get_error_message() ) );
+		}
 	}
 
 	/**
@@ -144,7 +151,9 @@ final class Lifecycle {
 			$site_ids = get_sites( $args );
 
 			foreach ( $site_ids as $site_id ) {
-				switch_to_blog( (int) $site_id );
+				if ( ! switch_to_blog( (int) $site_id ) ) {
+					return new WP_Error( 'roxyplayer_site_context', __( 'RoxyPlayer could not enter the required site context. No further sites were changed.', 'roxyplayer-lite' ) );
+				}
 				try {
 					$result = $operation();
 				} finally {
