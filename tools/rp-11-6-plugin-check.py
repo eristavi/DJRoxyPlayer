@@ -21,12 +21,13 @@ PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
 TARGET = "0.0.39"
 SCREEN = "/wp-admin/tools.php?page=plugin-check"
 CATEGORIES = ("plugin_repo", "general", "security")
-# Review of the official WordPress/plugin-check static classes (trunk).
+# Review of the official WordPress/plugin-check static classes, including
+# Enqueued_Resources_Check in the installed 2.2.0 source tag.
 # Do not run newly introduced or runtime checks automatically.
 STATIC = frozenset("""
 i18n_usage php_error_reporting code_obfuscation plugin_content file_type
 plugin_header_fields late_escaping safe_redirect plugin_updater plugin_uninstall
-plugin_review_phpcs direct_db_queries plugin_readme localhost no_unfiltered_uploads
+plugin_review_phpcs direct_db_queries enqueued_resources plugin_readme localhost no_unfiltered_uploads
 trademarks offloading_files write_file setting_sanitization prefixing direct_db
 minified_files direct_file_access external_admin_menu_links menu_image_icon
 wp_functions_compatibility ai_provider react_usage
@@ -70,8 +71,8 @@ def main():
             and "plugin-update-tr" not in r["attrs"].get("class", "").split()]
     deploy.require(len(rows) == 1, "Active official Plugin Check entry not confirmed.")
     versions = re.findall(r"(?<![\d.])\d+\.\d+\.\d+(?![\d.])", "".join(rows[0]["meta"]).split("|")[0])
-    if len(versions) == 1:
-        print("PCP_NATIVE_VERSION=" + versions[0], flush=True)
+    deploy.require(versions == ["2.2.0"], "Installed checker version differs from the reviewed static check source.")
+    print("PCP_NATIVE_VERSION=" + versions[0], flush=True)
     page = client.request(SCREEN, stage="Native Plugin Check screen")
     parsed = deploy.Page(page)
     deploy.require("plugin-check__plugins-dropdown" in parsed.ids and
