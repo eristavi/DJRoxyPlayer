@@ -1,20 +1,39 @@
 /* Admin-only, independent of the approved player and Studio layouts. */
+/* BEGIN GENERATED ROXYPLAYER DESIGN TOKENS */
+#roxyplayer-waveform-queue {
+	--roxyplayer-token-admin-border:#c3c4c7;
+	--roxyplayer-token-admin-primary-fallback:#2271b1;
+	--roxyplayer-token-admin-secondary-text:#50575e;
+	--roxyplayer-token-admin-surface:#fff;
+	--roxyplayer-token-admin-text:#1d2327;
+	--roxyplayer-token-font-size-13:13px;
+	--roxyplayer-token-queue-panel-shadow:0 3px 16px #0002;
+	--roxyplayer-token-radius-6:6px;
+	--roxyplayer-token-space-10:10px;
+	--roxyplayer-token-space-14:14px;
+	--roxyplayer-token-space-16:16px;
+	--roxyplayer-token-space-4:4px;
+	--roxyplayer-token-space-6:6px;
+	--roxyplayer-token-space-8:8px;
+}
+/* END GENERATED ROXYPLAYER DESIGN TOKENS */
+
 #roxyplayer-waveform-queue[hidden],
 #roxyplayer-waveform-queue [hidden] {display:none!important}
 #roxyplayer-waveform-queue {
 	position:fixed;inset:auto 16px 16px auto;z-index:10000;
 	width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;
-	padding:14px 16px;background:#fff;color:#1d2327;
-	border:1px solid #c3c4c7;border-radius:6px;box-shadow:0 3px 16px #0002;
-	font-size:13px;line-height:1.45;
+	padding:var(--roxyplayer-token-space-14) var(--roxyplayer-token-space-16);background:var(--roxyplayer-token-admin-surface);color:var(--roxyplayer-token-admin-text);
+	border:1px solid var(--roxyplayer-token-admin-border);border-radius:var(--roxyplayer-token-radius-6);box-shadow:var(--roxyplayer-token-queue-panel-shadow);
+	font-size:var(--roxyplayer-token-font-size-13);line-height:1.45;
 }
-#roxyplayer-waveform-queue .rpwq-title {font-weight:600;display:block;margin:0 0 6px}
-#roxyplayer-waveform-queue .rpwq-file {font-weight:500;overflow-wrap:anywhere;margin:0 0 4px}
-#roxyplayer-waveform-queue .rpwq-status {margin:0 0 10px;overflow-wrap:anywhere;color:#50575e}
-#roxyplayer-waveform-queue .rpwq-progress {display:flex;align-items:center;gap:8px;margin:0 0 10px}
-#roxyplayer-waveform-queue progress {width:100%;height:10px;accent-color:#2271b1}
+#roxyplayer-waveform-queue .rpwq-title {font-weight:600;display:block;margin:0 0 var(--roxyplayer-token-space-6)}
+#roxyplayer-waveform-queue .rpwq-file {font-weight:500;overflow-wrap:anywhere;margin:0 0 var(--roxyplayer-token-space-4)}
+#roxyplayer-waveform-queue .rpwq-status {margin:0 0 var(--roxyplayer-token-space-10);overflow-wrap:anywhere;color:var(--roxyplayer-token-admin-secondary-text)}
+#roxyplayer-waveform-queue .rpwq-progress {display:flex;align-items:center;gap:var(--roxyplayer-token-space-8);margin:0 0 var(--roxyplayer-token-space-10)}
+#roxyplayer-waveform-queue progress {width:100%;height:10px;accent-color:var(--roxyplayer-token-admin-primary-fallback)}
 #roxyplayer-waveform-queue .rpwq-percent {min-width:3em;text-align:end;font-variant-numeric:tabular-nums}
-#roxyplayer-waveform-queue .rpwq-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#roxyplayer-waveform-queue .rpwq-actions {display:flex;align-items:center;gap:var(--roxyplayer-token-space-10);flex-wrap:wrap}
 #roxyplayer-waveform-queue a {overflow-wrap:anywhere}
 @media (max-width:782px) {
 	#roxyplayer-waveform-queue {inset:auto 10px 10px auto;max-width:calc(100vw - 20px)}

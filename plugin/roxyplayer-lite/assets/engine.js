@@ -2,18 +2,18 @@
  * Shared RoxyPlayer Lite player. Baseline 01 control geometry, transport,
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
-import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis } from './engine-media.js?ver=0.0.28';
-import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=0.0.28';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.28';
-import { Launcher } from './engine-launcher-controller.js?ver=0.0.28';
-import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.28';
-import * as events from './engine-player-events.js?ver=0.0.28';
-import * as render from './engine-player-render.js?ver=0.0.28';
-import * as transport from './engine-player-transport.js?ver=0.0.28';
-import * as analysis from './engine-player-analysis.js?ver=0.0.28';
-import * as scratch from './engine-player-scratch.js?ver=0.0.28';
-export { localTrack } from './engine-tracks.js?ver=0.0.28';
-export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=0.0.28';
+import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis } from './engine-media.js?ver=0.0.29';
+import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=0.0.29';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=0.0.29';
+import { Launcher } from './engine-launcher-controller.js?ver=0.0.29';
+import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=0.0.29';
+import * as events from './engine-player-events.js?ver=0.0.29';
+import * as render from './engine-player-render.js?ver=0.0.29';
+import * as transport from './engine-player-transport.js?ver=0.0.29';
+import * as analysis from './engine-player-analysis.js?ver=0.0.29';
+import * as scratch from './engine-player-scratch.js?ver=0.0.29';
+export { localTrack } from './engine-tracks.js?ver=0.0.29';
+export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=0.0.29';
 
 const players = new Set();
 const pauseOthers = current => players.forEach(player => { if (player !== current) player.pause(); });
@@ -244,7 +244,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.28';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=0.0.29';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

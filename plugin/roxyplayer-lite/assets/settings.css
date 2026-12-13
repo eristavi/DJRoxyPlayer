@@ -1,122 +1,171 @@
 /* Baseline 01 Design Studio; all rules stay inside the owned Settings screen. */
+/* BEGIN GENERATED ROXYPLAYER DESIGN TOKENS */
 .roxyplayer-settings {
-	--roxyplayer-studio-ink:#191a1d;--roxyplayer-studio-sub:#62656d;--roxyplayer-studio-line:#e4e5e8;
+	--roxyplayer-token-admin-border:#c3c4c7;
+	--roxyplayer-token-admin-muted:#646970;
+	--roxyplayer-token-admin-primary-fallback:#2271b1;
+	--roxyplayer-token-admin-surface:#fff;
+	--roxyplayer-token-admin-text:#1d2327;
+	--roxyplayer-token-font-size-10:10px;
+	--roxyplayer-token-font-size-11:11px;
+	--roxyplayer-token-font-size-12:12px;
+	--roxyplayer-token-font-size-13:13px;
+	--roxyplayer-token-font-size-14:14px;
+	--roxyplayer-token-font-size-15:15px;
+	--roxyplayer-token-font-size-19:19px;
+	--roxyplayer-token-font-ui-stack:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+	--roxyplayer-token-radius-12:12px;
+	--roxyplayer-token-radius-16:16px;
+	--roxyplayer-token-radius-6:6px;
+	--roxyplayer-token-radius-8:8px;
+	--roxyplayer-token-radius-9:9px;
+	--roxyplayer-token-space-10:10px;
+	--roxyplayer-token-space-12:12px;
+	--roxyplayer-token-space-14:14px;
+	--roxyplayer-token-space-15:15px;
+	--roxyplayer-token-space-16:16px;
+	--roxyplayer-token-space-18:18px;
+	--roxyplayer-token-space-20:20px;
+	--roxyplayer-token-space-21:21px;
+	--roxyplayer-token-space-23:23px;
+	--roxyplayer-token-space-24:24px;
+	--roxyplayer-token-space-3:3px;
+	--roxyplayer-token-space-4:4px;
+	--roxyplayer-token-space-5:5px;
+	--roxyplayer-token-space-6:6px;
+	--roxyplayer-token-space-7:7px;
+	--roxyplayer-token-space-8:8px;
+	--roxyplayer-token-space-9:9px;
+	--roxyplayer-token-studio-border:#e4e5e8;
+	--roxyplayer-token-studio-divider:#ececef;
+	--roxyplayer-token-studio-focus:#977019;
+	--roxyplayer-token-studio-hover-surface:#fafafa;
+	--roxyplayer-token-studio-ink:#191a1d;
+	--roxyplayer-token-studio-muted:#62656d;
+	--roxyplayer-token-studio-option-muted:#6b6d75;
+	--roxyplayer-token-studio-selected-ink:#202126;
+	--roxyplayer-token-studio-selected-shadow:0 1px 3px #0000000c;
+	--roxyplayer-token-studio-stage:#e8e9ec;
+	--roxyplayer-token-studio-stage-edge:#dfe1e5;
+	--roxyplayer-token-studio-swatch-size:28px;
+}
+/* END GENERATED ROXYPLAYER DESIGN TOKENS */
+
+.roxyplayer-settings {
+	--roxyplayer-studio-ink:var(--roxyplayer-token-studio-ink);--roxyplayer-studio-sub:var(--roxyplayer-token-studio-muted);--roxyplayer-studio-line:var(--roxyplayer-token-studio-border);
 	--roxyplayer-studio-radius:18px;color:var(--roxyplayer-studio-ink);
-	font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+	font:14px/1.5 var(--roxyplayer-token-font-ui-stack);
 }
 .roxyplayer-settings, .roxyplayer-settings * { box-sizing:border-box }
 .roxyplayer-settings [hidden] { display:none !important }
-.roxyplayer-settings .roxyplayer-studio-brand { display:flex;align-items:center;gap:10px;margin-block:4px 16px }
-.roxyplayer-settings .roxyplayer-studio-brand strong { font-size:19px;font-weight:650;letter-spacing:-.4px }
-.roxyplayer-settings .roxyplayer-studio-tabs { display:flex;gap:24px;border-bottom:1px solid #c3c4c7;margin-bottom:21px }
-.roxyplayer-settings .roxyplayer-studio-tabs a { padding:0 1px 9px;color:#646970;font-size:14px;text-decoration:none }
-.roxyplayer-settings .roxyplayer-studio-tabs a[aria-current] { color:#1d2327;font-weight:600;border-bottom:3px solid var(--wp-admin-theme-color,#2271b1);margin-bottom:-1px }
-.roxyplayer-settings .roxyplayer-studio-intro { display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:37px 0 30px }
-.roxyplayer-settings .roxyplayer-studio-eyebrow { font-size:10px;letter-spacing:2px;font-weight:800;text-transform:uppercase;color:#686b74;display:flex;align-items:center;gap:7px }
+.roxyplayer-settings .roxyplayer-studio-brand { display:flex;align-items:center;gap:var(--roxyplayer-token-space-10);margin-block:var(--roxyplayer-token-space-4) var(--roxyplayer-token-space-16) }
+.roxyplayer-settings .roxyplayer-studio-brand strong { font-size:var(--roxyplayer-token-font-size-19);font-weight:650;letter-spacing:-.4px }
+.roxyplayer-settings .roxyplayer-studio-tabs { display:flex;gap:var(--roxyplayer-token-space-24);border-bottom:1px solid var(--roxyplayer-token-admin-border);margin-bottom:var(--roxyplayer-token-space-21) }
+.roxyplayer-settings .roxyplayer-studio-tabs a { padding:0 1px var(--roxyplayer-token-space-9);color:var(--roxyplayer-token-admin-muted);font-size:var(--roxyplayer-token-font-size-14);text-decoration:none }
+.roxyplayer-settings .roxyplayer-studio-tabs a[aria-current] { color:var(--roxyplayer-token-admin-text);font-weight:600;border-bottom:3px solid var(--wp-admin-theme-color,var(--roxyplayer-token-admin-primary-fallback));margin-bottom:-1px }
+.roxyplayer-settings .roxyplayer-studio-intro { display:flex;justify-content:space-between;align-items:flex-end;gap:var(--roxyplayer-token-space-20);margin:37px 0 30px }
+.roxyplayer-settings .roxyplayer-studio-eyebrow { font-size:var(--roxyplayer-token-font-size-10);letter-spacing:2px;font-weight:800;text-transform:uppercase;color:#686b74;display:flex;align-items:center;gap:var(--roxyplayer-token-space-7) }
 .roxyplayer-settings .roxyplayer-studio-eyebrow::before { content:"";width:7px;height:7px;background:#bf890b;border-radius:50% }
-.roxyplayer-settings .roxyplayer-studio-intro h1 { font-size:clamp(29px,4vw,48px);font-weight:690;letter-spacing:-2px;line-height:1.12;margin:9px 0 10px;padding:0;color:var(--roxyplayer-studio-ink) }
-.roxyplayer-settings .roxyplayer-studio-intro p { font-size:15px;color:var(--roxyplayer-studio-sub);margin:0;max-width:610px }
-.roxyplayer-settings .roxyplayer-studio-demo-tag { font-size:12px;color:var(--roxyplayer-studio-sub);display:flex;align-items:center;gap:6px;padding-bottom:3px }
+.roxyplayer-settings .roxyplayer-studio-intro h1 { font-size:clamp(29px,4vw,48px);font-weight:690;letter-spacing:-2px;line-height:1.12;margin:var(--roxyplayer-token-space-9) 0 var(--roxyplayer-token-space-10);padding:0;color:var(--roxyplayer-studio-ink) }
+.roxyplayer-settings .roxyplayer-studio-intro p { font-size:var(--roxyplayer-token-font-size-15);color:var(--roxyplayer-studio-sub);margin:0;max-width:610px }
+.roxyplayer-settings .roxyplayer-studio-demo-tag { font-size:var(--roxyplayer-token-font-size-12);color:var(--roxyplayer-studio-sub);display:flex;align-items:center;gap:var(--roxyplayer-token-space-6);padding-bottom:var(--roxyplayer-token-space-3) }
 .roxyplayer-settings .roxyplayer-studio-demo-tag svg { width:15px;height:15px;color:#777a83;flex:none }
 .roxyplayer-settings .roxyplayer-studio-grid { display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:30px;align-items:start }
 .roxyplayer-settings .roxyplayer-studio-examples { min-width:0 }
 .roxyplayer-settings .roxyplayer-studio-example { margin:0 0 29px }
-.roxyplayer-settings .roxyplayer-studio-section-title { display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px }
-.roxyplayer-settings .roxyplayer-studio-section-title h2 { display:flex;align-items:center;gap:10px;font-size:15px;line-height:1.4;font-weight:700;letter-spacing:-.2px;margin:0;color:var(--roxyplayer-studio-ink) }
-.roxyplayer-settings .roxyplayer-studio-section-title h2 span { font-size:11px;color:#8b8e96;font-weight:650;font-variant-numeric:tabular-nums }
-.roxyplayer-settings .roxyplayer-studio-open-window { display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #dddfe3;border-radius:8px;padding:7px 10px;line-height:1.5;font-family:inherit;font-size:11px;font-weight:650;color:#40424a;cursor:pointer;white-space:nowrap;transition:.15s }
-.roxyplayer-settings .roxyplayer-studio-open-window:hover { border-color:#9a9da5;background:#fafafa }
+.roxyplayer-settings .roxyplayer-studio-section-title { display:flex;justify-content:space-between;align-items:center;gap:var(--roxyplayer-token-space-12);margin:0 0 var(--roxyplayer-token-space-10) }
+.roxyplayer-settings .roxyplayer-studio-section-title h2 { display:flex;align-items:center;gap:var(--roxyplayer-token-space-10);font-size:var(--roxyplayer-token-font-size-15);line-height:1.4;font-weight:700;letter-spacing:-.2px;margin:0;color:var(--roxyplayer-studio-ink) }
+.roxyplayer-settings .roxyplayer-studio-section-title h2 span { font-size:var(--roxyplayer-token-font-size-11);color:#8b8e96;font-weight:650;font-variant-numeric:tabular-nums }
+.roxyplayer-settings .roxyplayer-studio-open-window { display:flex;align-items:center;gap:var(--roxyplayer-token-space-6);background:var(--roxyplayer-token-admin-surface);border:1px solid #dddfe3;border-radius:var(--roxyplayer-token-radius-8);padding:var(--roxyplayer-token-space-7) var(--roxyplayer-token-space-10);line-height:1.5;font-family:inherit;font-size:var(--roxyplayer-token-font-size-11);font-weight:650;color:#40424a;cursor:pointer;white-space:nowrap;transition:.15s }
+.roxyplayer-settings .roxyplayer-studio-open-window:hover { border-color:#9a9da5;background:var(--roxyplayer-token-studio-hover-surface) }
 .roxyplayer-settings .roxyplayer-studio-open-window svg { width:13px;height:13px;flex:none }
-.roxyplayer-settings .roxyplayer-studio-stage { background:#e8e9ec;border:1px solid #dfe1e5;border-radius:var(--roxyplayer-studio-radius);padding:24px;display:grid;place-items:center;gap:14px }
-.roxyplayer-settings .roxyplayer-studio-mode { display:flex;align-items:center;gap:3px;border:1px solid #d8dade;border-radius:9px;background:#dfe1e5;padding:3px }
-.roxyplayer-settings .roxyplayer-studio-mode button { background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 12px;color:#62656d;line-height:1.5;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer }
-.roxyplayer-settings .roxyplayer-studio-mode button[aria-pressed="true"] { background:#fff;border-color:#d5d7dc;color:#202126;box-shadow:0 1px 3px #0000000c }
-.roxyplayer-settings .roxyplayer-studio-chrome { display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--roxyplayer-player-line);background:var(--roxyplayer-player-deep);color:var(--roxyplayer-player-muted);font-size:11px }
+.roxyplayer-settings .roxyplayer-studio-stage { background:var(--roxyplayer-token-studio-stage);border:1px solid var(--roxyplayer-token-studio-stage-edge);border-radius:var(--roxyplayer-studio-radius);padding:var(--roxyplayer-token-space-24);display:grid;place-items:center;gap:var(--roxyplayer-token-space-14) }
+.roxyplayer-settings .roxyplayer-studio-mode { display:flex;align-items:center;gap:var(--roxyplayer-token-space-3);border:1px solid #d8dade;border-radius:var(--roxyplayer-token-radius-9);background:var(--roxyplayer-token-studio-stage-edge);padding:var(--roxyplayer-token-space-3) }
+.roxyplayer-settings .roxyplayer-studio-mode button { background:transparent;border:1px solid transparent;border-radius:var(--roxyplayer-token-radius-6);padding:var(--roxyplayer-token-space-6) var(--roxyplayer-token-space-12);color:var(--roxyplayer-token-studio-muted);line-height:1.5;font-family:inherit;font-size:var(--roxyplayer-token-font-size-11);font-weight:600;cursor:pointer }
+.roxyplayer-settings .roxyplayer-studio-mode button[aria-pressed="true"] { background:var(--roxyplayer-token-admin-surface);border-color:#d5d7dc;color:var(--roxyplayer-token-studio-selected-ink);box-shadow:var(--roxyplayer-token-studio-selected-shadow) }
+.roxyplayer-settings .roxyplayer-studio-chrome { display:flex;align-items:center;gap:var(--roxyplayer-token-space-8);padding:var(--roxyplayer-token-space-10) var(--roxyplayer-token-space-12);border-bottom:1px solid var(--roxyplayer-player-line);background:var(--roxyplayer-player-deep);color:var(--roxyplayer-player-muted);font-size:var(--roxyplayer-token-font-size-11) }
 .roxyplayer-settings .roxyplayer-studio-chrome strong { font-weight:650;color:var(--roxyplayer-player-text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
 .roxyplayer-settings .roxyplayer-studio-chrome img,.roxyplayer-settings .roxyplayer-studio-chrome span { flex:none }
-.roxyplayer-settings .roxyplayer-studio-chrome span { margin-left:auto;font-size:10px }
-.roxyplayer-settings .roxyplayer-studio-window-info { display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:10px;color:#62656d }
-.roxyplayer-settings .roxyplayer-studio-window-info span { display:flex;align-items:center;gap:5px }
+.roxyplayer-settings .roxyplayer-studio-chrome span { margin-left:auto;font-size:var(--roxyplayer-token-font-size-10) }
+.roxyplayer-settings .roxyplayer-studio-window-info { display:flex;align-items:center;justify-content:center;gap:var(--roxyplayer-token-space-12);flex-wrap:wrap;font-size:var(--roxyplayer-token-font-size-10);color:var(--roxyplayer-token-studio-muted) }
+.roxyplayer-settings .roxyplayer-studio-window-info span { display:flex;align-items:center;gap:var(--roxyplayer-token-space-5) }
 .roxyplayer-settings .roxyplayer-studio-window-info svg { width:13px;height:13px;flex:none }
-.roxyplayer-settings .roxyplayer-studio-description { margin:9px 0 0;color:var(--roxyplayer-studio-sub);font-size:11px;line-height:1.5 }
-.roxyplayer-settings .roxyplayer-studio-customizer { position:sticky;top:48px;background:#fff;border:1px solid var(--roxyplayer-studio-line);border-radius:16px;box-shadow:0 2px 6px #10141a03;overflow:hidden }
-.roxyplayer-settings .roxyplayer-studio-custom-head { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:19px 18px;border-bottom:1px solid var(--roxyplayer-studio-line) }
-.roxyplayer-settings .roxyplayer-studio-custom-head h2 { display:flex;align-items:center;gap:9px;margin:0;font-size:14px;font-weight:720;color:var(--roxyplayer-studio-ink) }
+.roxyplayer-settings .roxyplayer-studio-description { margin:var(--roxyplayer-token-space-9) 0 0;color:var(--roxyplayer-studio-sub);font-size:var(--roxyplayer-token-font-size-11);line-height:1.5 }
+.roxyplayer-settings .roxyplayer-studio-customizer { position:sticky;top:48px;background:var(--roxyplayer-token-admin-surface);border:1px solid var(--roxyplayer-studio-line);border-radius:var(--roxyplayer-token-radius-16);box-shadow:0 2px 6px #10141a03;overflow:hidden }
+.roxyplayer-settings .roxyplayer-studio-custom-head { display:flex;align-items:center;justify-content:space-between;gap:var(--roxyplayer-token-space-10);padding:19px var(--roxyplayer-token-space-18);border-bottom:1px solid var(--roxyplayer-studio-line) }
+.roxyplayer-settings .roxyplayer-studio-custom-head h2 { display:flex;align-items:center;gap:var(--roxyplayer-token-space-9);margin:0;font-size:var(--roxyplayer-token-font-size-14);font-weight:720;color:var(--roxyplayer-studio-ink) }
 .roxyplayer-settings .roxyplayer-studio-custom-head svg { width:19px;height:19px;color:#5e6069 }
-.roxyplayer-settings .roxyplayer-studio-reset { background:transparent;border:0;color:#6b6d77;font-family:inherit;font-size:11px;font-weight:600;padding:4px;cursor:pointer }
+.roxyplayer-settings .roxyplayer-studio-reset { background:transparent;border:0;color:#6b6d77;font-family:inherit;font-size:var(--roxyplayer-token-font-size-11);font-weight:600;padding:var(--roxyplayer-token-space-4);cursor:pointer }
 .roxyplayer-settings .roxyplayer-studio-reset:hover { color:#17191d }
-.roxyplayer-settings .roxyplayer-studio-custom-body { padding:0 18px }
-.roxyplayer-settings .roxyplayer-studio-setting { border:0;border-bottom:1px solid #ececef;margin:0;padding:16px 0;min-width:0 }
+.roxyplayer-settings .roxyplayer-studio-custom-body { padding:0 var(--roxyplayer-token-space-18) }
+.roxyplayer-settings .roxyplayer-studio-setting { border:0;border-bottom:1px solid var(--roxyplayer-token-studio-divider);margin:0;padding:var(--roxyplayer-token-space-16) 0;min-width:0 }
 .roxyplayer-settings fieldset.roxyplayer-studio-setting { position:relative;padding-top:39px }
 .roxyplayer-settings fieldset.roxyplayer-studio-setting > legend { position:absolute;top:16px;left:0;right:0 }
 .roxyplayer-settings .roxyplayer-studio-setting:last-child { border-bottom:0 }
-.roxyplayer-settings .roxyplayer-studio-label { font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0;width:100%;margin:0 0 10px }
-.roxyplayer-settings .roxyplayer-studio-label output { font-size:11px;color:var(--roxyplayer-studio-sub);font-weight:500 }
-.roxyplayer-settings .roxyplayer-studio-segments { display:flex;gap:3px;background:#f2f3f5;border:1px solid #e8e9ec;border-radius:8px;padding:3px }
+.roxyplayer-settings .roxyplayer-studio-label { font-size:var(--roxyplayer-token-font-size-12);font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:var(--roxyplayer-token-space-8);padding:0;width:100%;margin:0 0 var(--roxyplayer-token-space-10) }
+.roxyplayer-settings .roxyplayer-studio-label output { font-size:var(--roxyplayer-token-font-size-11);color:var(--roxyplayer-studio-sub);font-weight:500 }
+.roxyplayer-settings .roxyplayer-studio-segments { display:flex;gap:var(--roxyplayer-token-space-3);background:#f2f3f5;border:1px solid var(--roxyplayer-token-studio-stage);border-radius:var(--roxyplayer-token-radius-8);padding:var(--roxyplayer-token-space-3) }
 .roxyplayer-settings .roxyplayer-studio-segment { flex:1;min-width:0;position:relative;cursor:pointer }
-.roxyplayer-settings .roxyplayer-studio-segment > span { display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid transparent;border-radius:6px;color:#656872;font-size:11px;font-weight:600;padding:7px 3px;white-space:nowrap }
+.roxyplayer-settings .roxyplayer-studio-segment > span { display:flex;align-items:center;justify-content:center;gap:var(--roxyplayer-token-space-4);border:1px solid transparent;border-radius:var(--roxyplayer-token-radius-6);color:#656872;font-size:var(--roxyplayer-token-font-size-11);font-weight:600;padding:var(--roxyplayer-token-space-7) var(--roxyplayer-token-space-3);white-space:nowrap }
 .roxyplayer-settings .roxyplayer-studio-segment svg { width:13px;height:13px;flex:none }
-.roxyplayer-settings .roxyplayer-studio-segment input:checked + span { background:#fff;border-color:#e4e4e7;color:#202126;box-shadow:0 1px 3px #0000000c }
+.roxyplayer-settings .roxyplayer-studio-segment input:checked + span { background:var(--roxyplayer-token-admin-surface);border-color:#e4e4e7;color:var(--roxyplayer-token-studio-selected-ink);box-shadow:var(--roxyplayer-token-studio-selected-shadow) }
 .roxyplayer-settings .roxyplayer-studio-visually-hidden { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0 }
-.roxyplayer-settings .roxyplayer-studio-visually-hidden:focus-visible + span { outline:2px solid #977019;outline-offset:3px }
-.roxyplayer-settings .roxyplayer-studio-swatches { display:flex;align-items:center;justify-content:space-between;gap:6px }
-.roxyplayer-settings .roxyplayer-studio-swatch { display:grid;place-items:center;width:28px;height:28px;border:2px solid #fff;outline:1px solid #d5d6db;border-radius:50%;background:var(--roxyplayer-swatch);padding:0;color:#17191d;cursor:pointer;flex:none }
+.roxyplayer-settings .roxyplayer-studio-visually-hidden:focus-visible + span { outline:2px solid var(--roxyplayer-token-studio-focus);outline-offset:3px }
+.roxyplayer-settings .roxyplayer-studio-swatches { display:flex;align-items:center;justify-content:space-between;gap:var(--roxyplayer-token-space-6) }
+.roxyplayer-settings .roxyplayer-studio-swatch { display:grid;place-items:center;width:var(--roxyplayer-token-studio-swatch-size);height:var(--roxyplayer-token-studio-swatch-size);border:2px solid var(--roxyplayer-token-admin-surface);outline:1px solid #d5d6db;border-radius:50%;background:var(--roxyplayer-swatch);padding:0;color:#17191d;cursor:pointer;flex:none }
 .roxyplayer-settings .roxyplayer-studio-swatch[aria-pressed="true"] { outline:2px solid #32343a;outline-offset:2px }
 .roxyplayer-settings .roxyplayer-studio-swatch svg { opacity:0;width:14px;height:14px }
 .roxyplayer-settings .roxyplayer-studio-swatch[aria-pressed="true"] svg { opacity:1 }
-.roxyplayer-settings .roxyplayer-studio-custom-color { position:relative;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;border:1px dashed #b6b8bf;color:#5f626a;background:#fff;overflow:hidden;flex:none;cursor:pointer }
+.roxyplayer-settings .roxyplayer-studio-custom-color { position:relative;border-radius:50%;width:var(--roxyplayer-token-studio-swatch-size);height:var(--roxyplayer-token-studio-swatch-size);display:grid;place-items:center;border:1px dashed #b6b8bf;color:#5f626a;background:var(--roxyplayer-token-admin-surface);overflow:hidden;flex:none;cursor:pointer }
 .roxyplayer-settings .roxyplayer-studio-custom-color input { position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;padding:0;margin:0;cursor:pointer }
 .roxyplayer-settings .roxyplayer-studio-custom-color:focus-within { outline:2px solid #333 }
 .roxyplayer-settings .roxyplayer-studio-custom-color svg { width:14px;height:14px }
-.roxyplayer-settings .roxyplayer-studio-wave-options { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px }
+.roxyplayer-settings .roxyplayer-studio-wave-options { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--roxyplayer-token-space-7) }
 .roxyplayer-settings .roxyplayer-studio-wave-option { position:relative;cursor:pointer }
-.roxyplayer-settings .roxyplayer-studio-wave-option > span { display:grid;place-items:center;gap:5px;padding:9px 3px 6px;border:1px solid #e1e2e6;background:#fff;border-radius:8px;color:#6b6d75;font-size:10px;font-weight:600 }
+.roxyplayer-settings .roxyplayer-studio-wave-option > span { display:grid;place-items:center;gap:var(--roxyplayer-token-space-5);padding:var(--roxyplayer-token-space-9) var(--roxyplayer-token-space-3) var(--roxyplayer-token-space-6);border:1px solid #e1e2e6;background:var(--roxyplayer-token-admin-surface);border-radius:var(--roxyplayer-token-radius-8);color:var(--roxyplayer-token-studio-option-muted);font-size:var(--roxyplayer-token-font-size-10);font-weight:600 }
 .roxyplayer-settings .roxyplayer-studio-wave-option svg { height:20px;width:39px;color:#888b94 }
 .roxyplayer-settings .roxyplayer-studio-wave-option input:checked + span { background:#f9f8f5;border-color:#9c8954;color:#292827 }
 .roxyplayer-settings .roxyplayer-studio-wave-option input:checked + span svg { color:#6a5524 }
-.roxyplayer-settings .roxyplayer-studio-height-label { margin:15px 0 4px }
-.roxyplayer-settings .roxyplayer-studio-range { width:100%;height:4px;accent-color:#52545b;margin:5px 0;cursor:pointer }
-.roxyplayer-settings .roxyplayer-studio-switch-row { display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 14px;cursor:pointer }
+.roxyplayer-settings .roxyplayer-studio-height-label { margin:var(--roxyplayer-token-space-15) 0 var(--roxyplayer-token-space-4) }
+.roxyplayer-settings .roxyplayer-studio-range { width:100%;height:4px;accent-color:#52545b;margin:var(--roxyplayer-token-space-5) 0;cursor:pointer }
+.roxyplayer-settings .roxyplayer-studio-switch-row { display:flex;align-items:center;justify-content:space-between;gap:var(--roxyplayer-token-space-14);margin:0 0 var(--roxyplayer-token-space-14);cursor:pointer }
 .roxyplayer-settings .roxyplayer-studio-switch-row:last-child { margin-bottom:0 }
-.roxyplayer-settings .roxyplayer-studio-switch-row strong { font-size:12px;font-weight:650;display:block }
-.roxyplayer-settings .roxyplayer-studio-switch-row small { font-size:10px;color:var(--roxyplayer-studio-sub);display:block;margin-top:3px;line-height:1.4 }
-.roxyplayer-settings input.roxyplayer-studio-switch { appearance:none;display:inline-block;width:34px;height:20px;min-width:34px;min-height:0;border:0;border-radius:12px;background:#d3d5d9;flex:none;position:relative;cursor:pointer;margin:0;padding:0;box-shadow:none;transition:background .15s }
+.roxyplayer-settings .roxyplayer-studio-switch-row strong { font-size:var(--roxyplayer-token-font-size-12);font-weight:650;display:block }
+.roxyplayer-settings .roxyplayer-studio-switch-row small { font-size:var(--roxyplayer-token-font-size-10);color:var(--roxyplayer-studio-sub);display:block;margin-top:var(--roxyplayer-token-space-3);line-height:1.4 }
+.roxyplayer-settings input.roxyplayer-studio-switch { appearance:none;display:inline-block;width:34px;height:20px;min-width:34px;min-height:0;border:0;border-radius:var(--roxyplayer-token-radius-12);background:#d3d5d9;flex:none;position:relative;cursor:pointer;margin:0;padding:0;box-shadow:none;transition:background .15s }
 .roxyplayer-settings input.roxyplayer-studio-switch::before { content:none }
-.roxyplayer-settings input.roxyplayer-studio-switch::after { content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;background:#fff;border-radius:50%;box-shadow:0 1px 2px #0002;transition:transform .15s }
+.roxyplayer-settings input.roxyplayer-studio-switch::after { content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;background:var(--roxyplayer-token-admin-surface);border-radius:50%;box-shadow:0 1px 2px #0002;transition:transform .15s }
 .roxyplayer-settings input.roxyplayer-studio-switch:checked { background:#24262b }
 .roxyplayer-settings input.roxyplayer-studio-switch:checked::after { transform:translateX(14px) }
-.roxyplayer-settings .roxyplayer-studio-custom-footer { padding:14px 18px;background:#fafafa;border-top:1px solid #ececef;color:#6b6d75;font-size:11px;display:flex;align-items:flex-start;gap:8px }
+.roxyplayer-settings .roxyplayer-studio-custom-footer { padding:var(--roxyplayer-token-space-14) var(--roxyplayer-token-space-18);background:var(--roxyplayer-token-studio-hover-surface);border-top:1px solid var(--roxyplayer-token-studio-divider);color:var(--roxyplayer-token-studio-option-muted);font-size:var(--roxyplayer-token-font-size-11);display:flex;align-items:flex-start;gap:var(--roxyplayer-token-space-8) }
 .roxyplayer-settings .roxyplayer-studio-custom-footer svg { width:15px;height:15px;flex:none;margin-top:1px }
-.roxyplayer-settings .roxyplayer-studio-data { background:#fff;border:1px solid var(--roxyplayer-studio-line);border-radius:12px;padding:18px 20px;margin:8px 0 16px }
-.roxyplayer-settings .roxyplayer-studio-data h2 { font-size:15px;font-weight:700;margin:0 0 12px }
-.roxyplayer-settings .roxyplayer-studio-data label { display:flex;align-items:center;gap:8px;cursor:pointer }
+.roxyplayer-settings .roxyplayer-studio-data { background:var(--roxyplayer-token-admin-surface);border:1px solid var(--roxyplayer-studio-line);border-radius:var(--roxyplayer-token-radius-12);padding:var(--roxyplayer-token-space-18) var(--roxyplayer-token-space-20);margin:var(--roxyplayer-token-space-8) 0 var(--roxyplayer-token-space-16) }
+.roxyplayer-settings .roxyplayer-studio-data h2 { font-size:var(--roxyplayer-token-font-size-15);font-weight:700;margin:0 0 var(--roxyplayer-token-space-12) }
+.roxyplayer-settings .roxyplayer-studio-data label { display:flex;align-items:center;gap:var(--roxyplayer-token-space-8);cursor:pointer }
 .roxyplayer-settings .roxyplayer-studio-data input[type="checkbox"] { margin:0 }
-.roxyplayer-settings .roxyplayer-studio-data p { margin:8px 0 0;color:var(--roxyplayer-studio-sub);font-size:12px }
-.roxyplayer-settings .roxyplayer-studio-save { display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px }
-.roxyplayer-settings .roxyplayer-studio-save span { color:var(--roxyplayer-studio-sub);font-size:12px }
-.roxyplayer-settings .roxyplayer-studio-foot { padding:15px 0 20px;border-top:1px solid var(--roxyplayer-studio-line);font-size:11px;color:#777a82;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap }
-.roxyplayer-settings .roxyplayer-studio-open-window:focus-visible,.roxyplayer-settings .roxyplayer-studio-mode button:focus-visible,.roxyplayer-settings .roxyplayer-studio-reset:focus-visible,.roxyplayer-settings .roxyplayer-studio-swatch:focus-visible,.roxyplayer-settings .roxyplayer-studio-range:focus-visible,.roxyplayer-settings .roxyplayer-studio-switch:focus-visible { outline:2px solid #977019;outline-offset:3px }
+.roxyplayer-settings .roxyplayer-studio-data p { margin:var(--roxyplayer-token-space-8) 0 0;color:var(--roxyplayer-studio-sub);font-size:var(--roxyplayer-token-font-size-12) }
+.roxyplayer-settings .roxyplayer-studio-save { display:flex;align-items:center;gap:var(--roxyplayer-token-space-14);flex-wrap:wrap;margin:0 0 var(--roxyplayer-token-space-18) }
+.roxyplayer-settings .roxyplayer-studio-save span { color:var(--roxyplayer-studio-sub);font-size:var(--roxyplayer-token-font-size-12) }
+.roxyplayer-settings .roxyplayer-studio-foot { padding:var(--roxyplayer-token-space-15) 0 var(--roxyplayer-token-space-20);border-top:1px solid var(--roxyplayer-studio-line);font-size:var(--roxyplayer-token-font-size-11);color:#777a82;display:flex;justify-content:space-between;gap:var(--roxyplayer-token-space-12);flex-wrap:wrap }
+.roxyplayer-settings .roxyplayer-studio-open-window:focus-visible,.roxyplayer-settings .roxyplayer-studio-mode button:focus-visible,.roxyplayer-settings .roxyplayer-studio-reset:focus-visible,.roxyplayer-settings .roxyplayer-studio-swatch:focus-visible,.roxyplayer-settings .roxyplayer-studio-range:focus-visible,.roxyplayer-settings .roxyplayer-studio-switch:focus-visible { outline:2px solid var(--roxyplayer-token-studio-focus);outline-offset:3px }
 @media(max-width:1120px) {
-	.roxyplayer-settings .roxyplayer-studio-grid { grid-template-columns:minmax(0,1fr) 278px;gap:20px }
+	.roxyplayer-settings .roxyplayer-studio-grid { grid-template-columns:minmax(0,1fr) 278px;gap:var(--roxyplayer-token-space-20) }
 	.roxyplayer-settings .roxyplayer-studio-intro { margin-top:30px }
 }
 @media(max-width:900px) {
-	.roxyplayer-settings .roxyplayer-studio-grid { display:flex;flex-direction:column;gap:7px }
+	.roxyplayer-settings .roxyplayer-studio-grid { display:flex;flex-direction:column;gap:var(--roxyplayer-token-space-7) }
 	.roxyplayer-settings .roxyplayer-studio-examples,.roxyplayer-settings .roxyplayer-studio-customizer { width:100%;min-width:0 }
 	.roxyplayer-settings .roxyplayer-studio-customizer { position:static }
 	.roxyplayer-settings .roxyplayer-studio-intro { display:block;margin:27px 0 22px }
-	.roxyplayer-settings .roxyplayer-studio-intro p { font-size:13px }
-	.roxyplayer-settings .roxyplayer-studio-demo-tag { margin-top:12px }
-	.roxyplayer-settings .roxyplayer-studio-example { margin-bottom:23px }
-	.roxyplayer-settings .roxyplayer-studio-custom-body { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px }
+	.roxyplayer-settings .roxyplayer-studio-intro p { font-size:var(--roxyplayer-token-font-size-13) }
+	.roxyplayer-settings .roxyplayer-studio-demo-tag { margin-top:var(--roxyplayer-token-space-12) }
+	.roxyplayer-settings .roxyplayer-studio-example { margin-bottom:var(--roxyplayer-token-space-23) }
+	.roxyplayer-settings .roxyplayer-studio-custom-body { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--roxyplayer-token-space-20) }
 	.roxyplayer-settings .roxyplayer-studio-setting:nth-last-child(-n+2) { border-bottom:0 }
 }
 @media(max-width:500px) {
-	.roxyplayer-settings .roxyplayer-studio-custom-body { display:block }
-	.roxyplayer-settings .roxyplayer-studio-setting:nth-last-child(2) { border-bottom:1px solid #ececef }
-	.roxyplayer-settings .roxyplayer-studio-stage { padding:12px }
-	.roxyplayer-settings .roxyplayer-studio-window-info { gap:8px }
-	.roxyplayer-settings .roxyplayer-studio-data { padding:15px }
+	.roxyplayer-settings .roxyplayer-studio-window-info { gap:var(--roxyplayer-token-space-8) }
+	.roxyplayer-settings .roxyplayer-studio-data { padding:var(--roxyplayer-token-space-15) }
 }
 @media(prefers-reduced-motion:reduce) {
 	.roxyplayer-settings .roxyplayer-studio-open-window,.roxyplayer-settings .roxyplayer-studio-switch,.roxyplayer-settings .roxyplayer-studio-switch::after { transition:none }
@@ -124,21 +173,21 @@
 
 /* Native admin gutters and small-screen control rhythm are shared in admin.css. */
 @media(max-width:782px) {
-	.roxyplayer-settings .roxyplayer-studio-intro { margin-block:20px 18px; }
-	.roxyplayer-settings .roxyplayer-studio-example { margin-bottom:18px; }
+	.roxyplayer-settings .roxyplayer-studio-intro { margin-block:var(--roxyplayer-token-space-20) var(--roxyplayer-token-space-18); }
+	.roxyplayer-settings .roxyplayer-studio-example { margin-bottom:var(--roxyplayer-token-space-18); }
 	.roxyplayer-settings .roxyplayer-studio-open-window { min-height:36px; }
-	.roxyplayer-settings .roxyplayer-studio-section-title { gap:8px; }
+	.roxyplayer-settings .roxyplayer-studio-section-title { gap:var(--roxyplayer-token-space-8); }
 	.roxyplayer-settings .roxyplayer-studio-mode button { min-height:34px; }
 	.roxyplayer-settings .roxyplayer-studio-data label { align-items:flex-start; }
 	.roxyplayer-settings .roxyplayer-studio-data input[type="checkbox"] { flex:none; margin-top:2px; }
 }
 @media(max-width:520px) {
 	.roxyplayer-settings .roxyplayer-studio-custom-body { display:block; }
-	.roxyplayer-settings .roxyplayer-studio-setting:nth-last-child(2) { border-bottom:1px solid #ececef; }
+	.roxyplayer-settings .roxyplayer-studio-setting:nth-last-child(2) { border-bottom:1px solid var(--roxyplayer-token-studio-divider); }
 	.roxyplayer-settings .roxyplayer-studio-intro h1 { font-size:clamp(25px,8vw,32px);letter-spacing:-1px; }
-	.roxyplayer-settings .roxyplayer-studio-stage { padding:12px; }
-	.roxyplayer-settings .roxyplayer-studio-section-title h2 { gap:6px; }
-	.roxyplayer-settings .roxyplayer-studio-custom-head { padding:14px; }
-	.roxyplayer-settings .roxyplayer-studio-custom-body { padding-inline:14px; }
-	.roxyplayer-settings .roxyplayer-studio-save { gap:8px; }
+	.roxyplayer-settings .roxyplayer-studio-stage { padding:var(--roxyplayer-token-space-12); }
+	.roxyplayer-settings .roxyplayer-studio-section-title h2 { gap:var(--roxyplayer-token-space-6); }
+	.roxyplayer-settings .roxyplayer-studio-custom-head { padding:var(--roxyplayer-token-space-14); }
+	.roxyplayer-settings .roxyplayer-studio-custom-body { padding-inline:var(--roxyplayer-token-space-14); }
+	.roxyplayer-settings .roxyplayer-studio-save { gap:var(--roxyplayer-token-space-8); }
 }

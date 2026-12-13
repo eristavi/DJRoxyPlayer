@@ -1,8 +1,8 @@
 /** Native audio, control, keyboard and lifetime-scoped event bindings.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { clamp, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.28';
-import { knownDuration } from './engine-tracks.js?ver=0.0.28';
+import { clamp, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.29';
+import { knownDuration } from './engine-tracks.js?ver=0.0.29';
 
 export function bind(player, scheme) {
 	player.on(player.el,'click',event => {

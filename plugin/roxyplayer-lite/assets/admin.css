@@ -1,6 +1,15 @@
 /* Shared administration geometry. WordPress owns the surrounding admin shell.
  * Do not apply these dimensions to the shared player, native media modal,
  * other plugins, or public pages. */
+/* BEGIN GENERATED ROXYPLAYER DESIGN TOKENS */
+.roxyplayer-admin {
+	--roxyplayer-token-space-10:10px;
+	--roxyplayer-token-space-12:12px;
+	--roxyplayer-token-space-6:6px;
+	--roxyplayer-token-space-7:7px;
+}
+/* END GENERATED ROXYPLAYER DESIGN TOKENS */
+
 .roxyplayer-admin {
 	--roxyplayer-admin-gutter:20px;
 	--roxyplayer-admin-control-height:34px;
@@ -25,13 +34,13 @@
 	display:inline-flex;
 	align-items:center;
 	justify-content:center;
-	gap:6px;
+	gap:var(--roxyplayer-token-space-6);
 	height:auto;
 	min-width:0;
 	max-width:100%;
 	min-height:var(--roxyplayer-admin-control-height);
 	margin:0;
-	padding:6px 12px;
+	padding:var(--roxyplayer-token-space-6) var(--roxyplayer-token-space-12);
 	font-size:var(--roxyplayer-admin-control-font);
 	font-weight:400;
 	line-height:1.35;
@@ -61,7 +70,7 @@
 	font-size:var(--roxyplayer-admin-input-font);
 	font-weight:400;
 	line-height:1.4;
-	padding:7px 10px;
+	padding:var(--roxyplayer-token-space-7) var(--roxyplayer-token-space-10);
 }
 .roxyplayer-admin.roxyplayer-root :is(.roxyplayer-fields,.roxyplayer-search) input:not([type=hidden]) {
 	height:auto;

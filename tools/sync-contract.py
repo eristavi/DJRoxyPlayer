@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugin" / "roxyplayer-lite"
 SOURCE = ROOT / "config" / "contract.json"
+DESIGN = ROOT / "config" / "design-tokens.json"
 PHP = PLUGIN / "includes" / "class-contract.php"
 JS = PLUGIN / "assets" / "contract.js"
 
@@ -37,6 +38,84 @@ def replace_one(source, pattern, replacement, name):
     if count != 1:
         raise SystemExit("Cannot synchronize " + name)
     return changed
+
+
+def design_sources(defaults, outputs):
+    """Emit only marked, owned token declarations and the existing palette."""
+    design = json.loads(DESIGN.read_text(encoding="utf-8"))
+    tokens = design["tokens"]
+    scopes = design["scopes"]
+    palettes = design["playerPalettes"]
+    expected_files = {
+        "admin.css", "block-editor.css", "block.css", "engine.css",
+        "playlists.css", "settings.css", "waveform-queue.css",
+    }
+    expected_palette_keys = {
+        "player-bg", "player-deep", "player-surface", "player-line",
+        "player-text", "player-muted", "wave-idle", "player-hover",
+    }
+    if set(scopes) != expected_files or set(palettes) != {"dark", "light"}:
+        raise SystemExit("Unexpected design token file or palette inventory.")
+    if any(set(palette) != expected_palette_keys or
+           any(not isinstance(value, str) or not re.fullmatch(r"#[a-fA-F0-9]{6}", value)
+               for value in palette.values()) for palette in palettes.values()):
+        raise SystemExit("Invalid player palette definitions.")
+    if any(not re.fullmatch(r"[a-z][a-z0-9-]*", name) or
+           not isinstance(value, str) or not value.strip() or
+           re.search(r"[;{}\r\n]", value) for name, value in tokens.items()):
+        raise SystemExit("Invalid design token definition.")
+    ink = design["playerBeforeMountAccentInk"]
+    if not isinstance(ink, str) or not re.fullmatch(r"#[a-fA-F0-9]{6}", ink):
+        raise SystemExit("Invalid initial player accent ink.")
+    # Keep the pre-mount appearance independent of JavaScript and preserve
+    # the runtime palette/contrast overrides applied to each player instance.
+    fallback = {
+        "accent": defaults["accent"].lower(),
+        "radius": str(defaults["cornerRadius"]) + "px",
+        "wave-height": str(defaults["waveHeight"]) + "px",
+        **palettes["dark"],
+        "wave-fill": defaults["accent"].lower(),
+        "accent-ink": ink,
+    }
+    start = "/* BEGIN GENERATED ROXYPLAYER DESIGN TOKENS */"
+    end = "/* END GENERATED ROXYPLAYER DESIGN TOKENS */"
+    emitted = set()
+    for filename, scope in scopes.items():
+        path = PLUGIN / "assets" / filename
+        source = path.read_text(encoding="utf-8")
+        selector = scope["selector"]
+        keys = scope["tokens"]
+        if (not isinstance(selector, str) or not selector.strip() or
+                re.search(r"[{};]", selector) or not isinstance(keys, list) or
+                keys != sorted(set(keys)) or not set(keys) <= set(tokens)):
+            raise SystemExit("Invalid design token scope: " + filename)
+        # Exact token dependencies are local to the stylesheet. This permits
+        # independent Gutenberg portals and waveform/receiver rendering.
+        body = re.sub(re.escape(start) + r"[\s\S]*?" + re.escape(end), "", source)
+        referenced = set(re.findall(r"var\(--roxyplayer-token-([a-z0-9-]+)\)", body))
+        if referenced != set(keys):
+            raise SystemExit("Design token dependency mismatch: " + filename)
+        emitted.update(keys)
+        lines = ["\t--roxyplayer-token-" + key + ":" + tokens[key] + ";" for key in keys]
+        if filename == "engine.css":
+            lines += ["\t--roxyplayer-" + key + ":" + value + ";" for key, value in fallback.items()]
+        block = start + "\n" + selector + " {\n" + "\n".join(lines) + "\n}\n" + end
+        outputs[path] = replace_one(
+            source, re.escape(start) + r"[\s\S]*?" + re.escape(end),
+            lambda _: block, filename + " design tokens",
+        )
+    if emitted != set(tokens):
+        raise SystemExit("Unused design tokens in manifest.")
+    path = PLUGIN / "assets" / "engine-appearance.js"
+    start = "// BEGIN GENERATED ROXYPLAYER PLAYER PALETTES"
+    end = "// END GENERATED ROXYPLAYER PLAYER PALETTES"
+    block = start + "\nexport const palettes = " + json.dumps(
+        palettes, ensure_ascii=True, indent=2
+    ) + ";\n" + end
+    outputs[path] = replace_one(
+        outputs[path], re.escape(start) + r"[\s\S]*?" + re.escape(end),
+        lambda _: block, "JavaScript player palettes",
+    )
 
 
 def generated_sources():
@@ -88,18 +167,7 @@ final class Contract {
             r"(?<=\.js\?ver=)[0-9]+\.[0-9]+\.[0-9]+(?=['\"])",
             version, content,
         )
-    # The unmounted CSS fallback has to work before the JS engine runs.
-    css = PLUGIN / "assets" / "engine.css"
-    content = css.read_text(encoding="utf-8")
-    defaults = data["APPEARANCE_DEFAULTS"]
-    pattern = r"(\.roxyplayer-engine \{ --roxyplayer-accent:)[^;]+;--roxyplayer-radius:[^;]+;--roxyplayer-wave-height:[^;]+;"
-    outputs[css] = replace_one(
-        content, pattern,
-        lambda m: m[1] + defaults["accent"].lower() +
-        ";--roxyplayer-radius:" + str(defaults["cornerRadius"]) +
-        "px;--roxyplayer-wave-height:" + str(defaults["waveHeight"]) + "px;",
-        "initial CSS fallback",
-    )
+    design_sources(data["APPEARANCE_DEFAULTS"], outputs)
     return outputs
 
 

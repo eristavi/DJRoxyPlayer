@@ -1,30 +1,32 @@
 /** Validated appearance and existing color/contrast calculations.
  * Values, property names and geometry are preserved from the approved deck.
  */
-import { APPEARANCE_DEFAULTS, THEMES, WAVE_STYLES, PLAYER_RADII, WAVE_HEIGHT_MIN, WAVE_HEIGHT_MAX, WAVE_HEIGHT_STEP } from './contract.js?ver=0.0.28';
+import { APPEARANCE_DEFAULTS, THEMES, WAVE_STYLES, PLAYER_RADII, WAVE_HEIGHT_MIN, WAVE_HEIGHT_MAX, WAVE_HEIGHT_STEP } from './contract.js?ver=0.0.29';
 
+// BEGIN GENERATED ROXYPLAYER PLAYER PALETTES
 export const palettes = {
-	dark: {
-		'player-bg':'#17191d',
-		'player-deep':'#111317',
-		'player-surface':'#22252a',
-		'player-line':'#34373f',
-		'player-text':'#f8f8fa',
-		'player-muted':'#a8abb5',
-		'wave-idle':'#555963',
-		'player-hover':'#2b2e34',
-	},
-	light: {
-		'player-bg':'#ffffff',
-		'player-deep':'#f7f7f8',
-		'player-surface':'#ededf0',
-		'player-line':'#dfe0e4',
-		'player-text':'#191b20',
-		'player-muted':'#60636e',
-		'wave-idle':'#c3c6cd',
-		'player-hover':'#e9eaed',
-	},
+  "dark": {
+    "player-bg": "#17191d",
+    "player-deep": "#111317",
+    "player-surface": "#22252a",
+    "player-line": "#34373f",
+    "player-text": "#f8f8fa",
+    "player-muted": "#a8abb5",
+    "wave-idle": "#555963",
+    "player-hover": "#2b2e34"
+  },
+  "light": {
+    "player-bg": "#ffffff",
+    "player-deep": "#f7f7f8",
+    "player-surface": "#ededf0",
+    "player-line": "#dfe0e4",
+    "player-text": "#191b20",
+    "player-muted": "#60636e",
+    "wave-idle": "#c3c6cd",
+    "player-hover": "#e9eaed"
+  }
 };
+// END GENERATED ROXYPLAYER PLAYER PALETTES
 function rgb(hex) {
 	return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
 }
@@ -35,7 +37,7 @@ function luminance(a) {
 	}).reduce((n,v,i) => n+v*[.2126,.7152,.0722][i],0);
 }
 function adaptWave(hex, light) {
-	const color = rgb(hex), bg = light ? [255,255,255] : [23,25,29], L = luminance(bg);
+	const color = rgb(hex), bg = rgb(palettes[light ? 'light' : 'dark']['player-bg']), L = luminance(bg);
 	let c = color;
 	for (let i=0; i<30; i++) {
 		const l = luminance(c), r = (Math.max(l,L)+.05)/(Math.min(l,L)+.05);

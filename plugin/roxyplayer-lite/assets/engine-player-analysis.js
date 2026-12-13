@@ -1,17 +1,17 @@
 /** Selected/visible track metadata and optional analysis orchestration.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.28';
-import { clean, displayMetadata } from './engine-tracks.js?ver=0.0.28';
-import { paintCover } from './engine-view.js?ver=0.0.28';
+import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.29';
+import { clean, displayMetadata } from './engine-tracks.js?ver=0.0.29';
+import { paintCover } from './engine-view.js?ver=0.0.29';
 
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.28').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.29').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.28').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.29').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 export function readMetadata(player, track) {
