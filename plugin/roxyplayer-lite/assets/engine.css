@@ -328,3 +328,152 @@
   .roxyplayer-engine button:focus-visible,.roxyplayer-engine input:focus-visible,.roxyplayer-engine .roxyplayer-art:focus-visible { outline:2px solid Highlight; }
   .roxyplayer-engine .roxyplayer-play-primary { border:1px solid ButtonText; }
 }
+
+/* RP-08.2: intrinsic compact embedded decks. Query the actual deck's content
+ * width, not the viewport. The independent receiver and its studio preview
+ * retain their existing layouts. Only presentation changes: no new markup,
+ * no remount, and the same controls remain in the DOM. Keep an active or
+ * focused jog wheel visible until its interaction ends; likewise avoid hiding
+ * a focused secondary control on a container resize. */
+@container roxyplayer-deck (max-width:360px) {
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-player-main {
+    padding:12px min(12px,4cqi) 9px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-header {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)):not(.roxyplayer-is-scratching) .roxyplayer-art:not(:focus) {
+    display:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-art {
+    grid-column:1 / -1;justify-self:center;max-width:100%;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-info {
+    grid-column:1;min-width:0;width:100%;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-kicker,
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-format,
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-status,
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-credit,
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-tiny-divider {
+    display:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-title {
+    font-size:clamp(15px,5cqi,18px);line-height:1.25;letter-spacing:-.3px;white-space:normal;word-break:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-artist {
+    font-size:12px;margin-top:3px;max-width:100%;word-break:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-play-primary {
+    grid-column:2;width:44px;height:44px;max-width:100%;justify-self:end;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-wave-wrap {
+    height:min(var(--roxyplayer-wave-height),52px);margin:12px 0 2px;min-width:0;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)).roxyplayer-playlist .roxyplayer-wave-wrap {
+    height:min(calc(var(--roxyplayer-wave-height) * .74),52px);
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-times {
+    flex-wrap:wrap;gap:2px 6px;font-size:11px;margin-top:4px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-control-bar {
+    padding:6px min(8px,3cqi);min-height:0;flex-wrap:wrap;justify-content:space-between;gap:4px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-control-group {
+    flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;justify-content:center;gap:3px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-icon-btn {
+    width:40px;height:40px;max-width:100%;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-volume-group {
+    min-width:0;max-width:100%;flex-wrap:wrap;gap:3px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-volume:not(:focus) {
+    display:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-live-message:not(:empty) {
+    padding:0 min(12px,4cqi) 8px;overflow-wrap:anywhere;word-break:normal;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-playlist-head {
+    padding:8px min(10px,4cqi) 6px;gap:6px;flex-wrap:wrap;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-collection-record,
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-mini-art,
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-row .roxyplayer-row-play {
+    display:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-collection-count {
+    flex:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-list {
+    padding-inline:min(6px,3cqi);overflow-x:hidden;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-row {
+    gap:6px;padding:6px min(6px,3cqi);min-height:44px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-no {
+    width:18px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-list-time {
+    flex:none;white-space:nowrap;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-list-title,
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-list-artist {
+    max-width:100%;word-break:normal;
+  }
+}
+
+/* Micro: preserve DOM/tab order by stacking the existing primary button
+ * after metadata, before the existing seek waveform. Playlist transport
+ * stays available; only single-track skip/repeat become pop-out controls. */
+@container roxyplayer-deck (width < 240px) {
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-player-main {
+    padding:10px min(9px,5cqi) 8px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-header {
+    grid-template-columns:minmax(0,1fr);gap:8px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-info {
+    grid-column:1;text-align:start;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-title {
+    font-size:clamp(14px,7cqi,16px);
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-play-primary {
+    grid-column:1;justify-self:center;width:min(44px,100%);height:44px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-wave-wrap {
+    height:min(var(--roxyplayer-wave-height),36px);margin-top:9px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)).roxyplayer-playlist .roxyplayer-wave-wrap {
+    height:min(calc(var(--roxyplayer-wave-height) * .74),36px);
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-control-bar {
+    justify-content:center;gap:4px;padding-block:4px;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)):not(.roxyplayer-playlist) [data-roxyplayer-action="back"]:not(:focus),
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)):not(.roxyplayer-playlist) [data-roxyplayer-action="forward"]:not(:focus),
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)):not(.roxyplayer-playlist) [data-roxyplayer-action="repeat"]:not(:focus) {
+    display:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-collection-name {
+    flex:1 1 100%;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-collection-count {
+    margin-inline-start:0;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-no {
+    display:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-track-row {
+    gap:5px;
+  }
+}
+@container roxyplayer-deck (width < 160px) {
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-list-time {
+    display:none;
+  }
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-control-group {
+    justify-content:center;
+  }
+}
