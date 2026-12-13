@@ -12,3 +12,7 @@ Base: `6855ace760cdd8ef2d9e33fcd4b9e92389217d91`. Native v0.0.38 install and act
 ## Acceptance
 
 The latest supplied v0.0.36 reports contain three errors and thirteen warnings. RP-11.5 targeted fifteen of those; no post-RP-11.5 owner scan has been supplied. RP-11.6 targets the missing readme header. Target zero errors and zero warnings; final verification depends on actual scan responses. Prior 43 manual scenarios, real compatibility, actual translations, performance, data-preservation and provenance gates remain open. No stable release or directory submission authorized.
+
+## Native scan follow-up
+
+Run 49130648681 confirmed native replacement, installed v0.0.39 and active state. The first official check enumeration returned identifiers outside the reviewed static list; no check was executed. This deployment-only follow-up records the native check version and safe offered identifiers, executes only previously reviewed static checks, and distinguishes partial results from a completed category scan. No runtime source, version, security settings, plugin data, or other plugin changes. No AI or exclusions.

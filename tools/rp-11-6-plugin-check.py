@@ -61,9 +61,17 @@ def main():
                    "Not the authorized demo origin.")
     client = deploy.Client()
     client.login()
-    state = client.plugin_state()
+    plugins = client.plugin_page()
+    state = deploy.state(plugins)
     deploy.require(state and state["version"] == TARGET and state["active"],
                    "Expected active final candidate not confirmed; scan stopped.")
+    rows = [r for r in plugins.rows if r["attrs"].get("data-plugin", "").startswith("plugin-check/")
+            and "active" in r["attrs"].get("class", "").split()
+            and "plugin-update-tr" not in r["attrs"].get("class", "").split()]
+    deploy.require(len(rows) == 1, "Active official Plugin Check entry not confirmed.")
+    versions = re.findall(r"(?<![\d.])\d+\.\d+\.\d+(?![\d.])", "".join(rows[0]["meta"]).split("|")[0])
+    if len(versions) == 1:
+        print("PCP_NATIVE_VERSION=" + versions[0], flush=True)
     page = client.request(SCREEN, stage="Native Plugin Check screen")
     parsed = deploy.Page(page)
     deploy.require("plugin-check__plugins-dropdown" in parsed.ids and
@@ -97,17 +105,20 @@ def main():
         return result["data"]
 
     offered = ajax(get_action, [("categories[]", category) for category in CATEGORIES]).get("checks")
-    deploy.require(isinstance(offered, list) and 1 <= len(offered) <= 64
-                   and all(isinstance(check, str) and check in STATIC for check in offered)
+    deploy.require(isinstance(offered, list) and 1 <= len(offered) <= 96
+                   and all(isinstance(check, str) and re.fullmatch(r"[a-z0-9_-]{1,80}", check) for check in offered)
                    and len(offered) == len(set(offered)),
-                   "Unexpected or unreviewed check identifiers; no runtime check attempted.")
-    deploy.require({"plugin_review_phpcs", "plugin_readme"} <= set(offered),
-                   "Required directory checks not offered.")
+                   "Unexpected native check identifier response shape.")
     print("PCP_SCOPE=" + ",".join(CATEGORIES) + "; static; AI off; custom exclusions off", flush=True)
     print("PCP_OFFERED=" + ",".join(offered), flush=True)
+    selected = [check for check in offered if check in STATIC]
+    skipped = [check for check in offered if check not in STATIC]
+    print("PCP_SKIPPED=" + (",".join(skipped) if skipped else "none"), flush=True)
+    deploy.require({"plugin_review_phpcs", "plugin_readme"} <= set(selected),
+                   "Required directory checks not offered.")
     errors, warnings = Counter(), Counter()
     completed = 0
-    for check in offered:
+    for check in selected:
         result = ajax(run_action, [("checks[]", check), ("types[]", "error"), ("types[]", "warning")])
         deploy.require("errors" in result and "warnings" in result,
                        "Plugin Check results incomplete.")
@@ -124,8 +135,11 @@ def main():
     after = client.plugin_state()
     deploy.require(after and after["version"] == TARGET and after["active"],
                    "Installed version changed during scan; result not final.")
-    print("PCP_FINAL version=" + TARGET + " checks=" + str(completed) +
-          " errors=" + str(sum(errors.values())) + " warnings=" + str(sum(warnings.values())), flush=True)
+    print(("PCP_PARTIAL" if skipped else "PCP_FINAL") + " version=" + TARGET + " checks=" + str(completed) +
+          " offered=" + str(len(offered)) + " errors=" + str(sum(errors.values())) +
+          " warnings=" + str(sum(warnings.values())), flush=True)
+    if skipped:
+        raise deploy.Stop("Unreviewed checks omitted; not a full category result.")
 
 
 if __name__ == "__main__":
