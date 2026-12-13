@@ -55,6 +55,7 @@ final class Waveform_Admin {
 						'scan' => __( 'Scanning MP3 frames…', 'roxyplayer-lite' ),
 						'decode' => __( 'Decoding audio and collecting peaks…', 'roxyplayer-lite' ),
 						'save' => __( 'Saving waveform…', 'roxyplayer-lite' ),
+						'saveUnknown' => __( 'The save response could not be confirmed. Use Check saved waveform before generating again.', 'roxyplayer-lite' ),
 						'cancel' => __( 'Generation cancelled. No waveform was saved.', 'roxyplayer-lite' ),
 						'unsupported' => __( 'Incremental MP3 generation is not supported in this browser. Use a compatible secure browser or import a precomputed waveform.', 'roxyplayer-lite' ),
 						'request' => __( 'The waveform request failed. Refresh the page and try again.', 'roxyplayer-lite' ),
@@ -147,7 +148,7 @@ final class Waveform_Admin {
 				<div class="notice <?php echo is_wp_error( $result ) ? 'notice-error' : 'notice-success'; ?> inline"><p><?php echo esc_html( is_wp_error( $result ) ? $result->get_error_message() : $result ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) : ?>
-				<p><strong><?php esc_html_e( 'Saved waveform:', 'roxyplayer-lite' ); ?></strong>
+				<p data-roxyplayer-saved-status><strong><?php esc_html_e( 'Saved waveform:', 'roxyplayer-lite' ); ?></strong>
 					<?php if ( $record ) : ?>
 						<?php echo esc_html( sprintf( __( 'Available — %1$s seconds, %2$d peaks.', 'roxyplayer-lite' ), number_format_i18n( $record['duration'], 2 ), Waveforms::POINTS ) ); ?>
 						<?php if ( $record['expires'] ) : ?>

@@ -17,6 +17,8 @@
 	const meter=progress?.querySelector('progress');
 	const percent=progress?.querySelector('[data-roxyplayer-generation-percent]');
 	const status=root.querySelector('[data-roxyplayer-generation-status]');
+	const previousStatus=root.querySelector('[data-roxyplayer-saved-status]');
+	const clearStatus=()=>{if(previousStatus)previousStatus.hidden=true;if(status)status.textContent='';if(progress)progress.hidden=true;};
 	const tr=key=>config?.strings?.[key]||config?.strings?.error||'Waveform generation failed.';
 	let active=null,frame=null;
 	const sync=()=>{
@@ -39,8 +41,9 @@
 			percent.textContent=meter.value+'%';
 		}
 	};
-	source.addEventListener('change',sync);sync();
-	id.addEventListener('input',()=>{title.textContent='';});
+	source.addEventListener('change',()=>{sync();clearStatus();});sync();
+	id.addEventListener('input',()=>{title.textContent='';clearStatus();});
+	url.addEventListener('input',clearStatus);
 	const remove=root.querySelector('[data-roxyplayer-remove-waveform]');
 	remove?.addEventListener('click',event=>{if(!window.confirm(remove.dataset.confirm))event.preventDefault();});
 	button.addEventListener('click',()=>{
@@ -50,7 +53,7 @@
 			frame.on('select',()=>{
 				const selection=frame.state().get('selection').toJSON();
 				if(active||selection.length!==1||selection[0].type!=='audio'||!Number.isSafeInteger(Number(selection[0].id)))return;
-				id.value=selection[0].id;title.textContent=selection[0].title||selection[0].filename||'';
+				id.value=selection[0].id;title.textContent=selection[0].title||selection[0].filename||'';clearStatus();
 			});
 		}
 		frame.open();
@@ -82,7 +85,11 @@
 				}
 			} finally {await reader.cancel().catch(()=>{});}
 			const data=JSON.parse(new TextDecoder().decode(bytes.subarray(0,used)));
-			if(!response.ok||data?.success!==true)throw Error(typeof data?.data?.message==='string'?data.data.message.slice(0,600):tr('request'));
+			if(!response.ok||data?.success!==true) {
+				const failure=Error(typeof data?.data?.message==='string'?data.data.message.slice(0,600):tr('request'));
+				failure.serverRejected=data?.success===false&&typeof data?.data?.message==='string';
+				throw failure;
+			}
 			return data.data;
 		} finally {
 			clearTimeout(timer);
@@ -103,7 +110,7 @@
 	});
 	form.addEventListener('submit',event=>{if(active)event.preventDefault();});
 	window.addEventListener('pagehide',()=>{
-		if(active)finish(active,tr(active.saving?'error':'cancel'));
+		if(active)finish(active,tr(active.saving?'saveUnknown':'cancel'));
 	});
 	generate.addEventListener('click',async()=>{
 		if(active)return;
@@ -112,7 +119,7 @@
 		if(!nonce){report(tr('request'));return;}
 		const selection={waveform_source:source.value,attachment_id:source.value==='media'?id.value:'0',audio_url:source.value==='url'?url.value:''};
 		const job={nonce,controller:new AbortController(),worker:null,timer:null,saving:false};
-		active=job;lock(true);report(tr('prepare'),0);
+		active=job;clearStatus();lock(true);report(tr('prepare'),0);
 		job.timer=setTimeout(()=>{if(active===job&&!job.saving)finish(job,tr('timeout'));},config.timeout);
 		try {
 			const details=await request(job,'roxyplayer_waveform_prepare',selection);
@@ -121,8 +128,8 @@
 			const workerUrl=new URL(config.workerUrl,location.href);
 			if(workerUrl.origin!==location.origin)throw Error(tr('unsupported'));
 			job.worker=new Worker(workerUrl.href,{type:'module',name:'roxyplayer-waveform'});
-			job.worker.onerror=()=>finish(job,tr('unsupported'));
-			job.worker.onmessageerror=()=>finish(job,tr('error'));
+			job.worker.onerror=()=>{if(!job.saving)finish(job,tr('unsupported'));};
+			job.worker.onmessageerror=()=>{if(!job.saving)finish(job,tr('error'));};
 			job.worker.onmessage=async({data})=>{
 				if(active!==job||job.saving)return;
 				if(data?.type==='progress') {
@@ -143,9 +150,12 @@
 						waveform_source:details.kind,attachment_id:String(details.id),audio_url:details.kind==='url'?details.url:'',
 						ticket:details.ticket,waveform_json:JSON.stringify(data.waveform),
 					});
-					if(active===job)finish(job,typeof saved?.message==='string'?saved.message:tr('error'),100);
+					if(active===job) {
+						if(typeof saved?.message==='string')finish(job,saved.message,100);
+						else finish(job,tr('saveUnknown'));
+					}
 				} catch(error) {
-					if(active===job)finish(job,error?.message===tr('request')?tr('error'):(error?.message||tr('error')));
+					if(active===job)finish(job,error?.serverRejected?error.message:tr('saveUnknown'));
 				}
 			};
 			// Only the resolved source is sent to the worker, never the admin nonce or ticket.
