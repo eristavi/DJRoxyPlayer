@@ -5,29 +5,25 @@ No credentials, session cookies, nonce values, raw pages or account data logged.
 """
 import argparse
 import hashlib
+import io
 import http.cookiejar
-import json
 import os
 from pathlib import Path
 import re
 import secrets
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 import zipfile
+from runtime_inventory import runtime_files
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.30"
-PREVIOUS = "0.0.29"
-# Owner reported successful manual v0.0.28 update; v0.0.29 ZIP was supplied
-# after HTTP 403. Allow only these two exact compatible development versions.
-ALLOWED_PRIOR = ("0.0.28", PREVIOUS)
-PREVIOUS_SHA = "38cd908a0735369d8438a17612c1b8ccbaf38925756fd34a8fbf6745678a2bbb"
-ENGINE_ASSETS = ["engine.css","engine.js","engine-media.js","engine-view.js","engine-popup.js","engine-launcher.js","engine-analysis.js","engine-waveform.js","waveform-mp3-worker.js"]
-ASSET_PATH = "/wp-content/plugins/roxyplayer-lite/assets/"
+TARGET = "0.0.31"
+PREVIOUS = "0.0.30"
+# Native installation of 0.0.30 was confirmed. Retain the exact version guard.
+ALLOWED_PRIOR = (PREVIOUS,)
 LIMIT = 8 * 1024 * 1024
 
 
@@ -68,29 +64,19 @@ class Page(HTMLParser):
     def __init__(self, data):
         super().__init__(convert_charrefs=True)
         self.forms, self.links, self.rows, self.ids = [], [], [], {}
-        self.scripts = []
         self.form = self.row = None
-        self.selects, self.select = {}, None
         self.meta = False
         self.feed(data.decode("utf-8", errors="replace"))
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if a.get("id"):
             self.ids[a["id"]] = a
-        if tag == "script":
-            self.scripts.append(a)
         if tag == "form":
             self.form = {"attrs": a, "fields": {}, "inputs": []}
             self.forms.append(self.form)
         if tag == "input" and self.form is not None and a.get("name"):
             self.form["fields"][a["name"]] = a
             self.form["inputs"].append(a)
-        if tag == "select":
-            self.select = {"attrs": a, "options": []}
-            if a.get("id"):
-                self.selects[a["id"]] = self.select
-        if tag == "option" and self.select is not None:
-            self.select["options"].append(a)
         if tag == "tr":
             self.row = {"attrs": a, "links": [], "meta": [], "text": []}
             self.rows.append(self.row)
@@ -104,8 +90,6 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "form":
             self.form = None
-        if tag == "select":
-            self.select = None
         if tag == "div":
             self.meta = False
         if tag == "tr":
@@ -177,33 +161,30 @@ def overwrite_link(page, direction):
             "Invalid replacement confirmation.")
     return u
 
-def checked_zip(path, version, digest=None):
+def checked_zip(path, version):
+    require(path.is_file() and 0 < path.stat().st_size <= LIMIT, "ZIP size outside accepted bound.")
     raw = path.read_bytes()
     require(0 < len(raw) <= LIMIT, "ZIP size outside accepted bound.")
     actual = hashlib.sha256(raw).hexdigest()
-    if digest is not None:
-        require(actual == digest, "ZIP SHA-256 mismatch.")
-    with zipfile.ZipFile(path) as z:
+    checksum = path.with_name(path.name + ".sha256")
+    require(checksum.is_file() and checksum.stat().st_size <= 1024,
+            "Expected ZIP checksum sidecar unavailable.")
+    require(checksum.read_text(encoding="ascii").strip() == actual + "  " + path.name,
+            "ZIP SHA-256 mismatch.")
+    expected = {"roxyplayer-lite/" + name for name in runtime_files()}
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
         entries = z.infolist()
-        names = [entry.filename for entry in entries if not entry.is_dir()]
-        require(len(names) == len(set(names)) and PLUGIN in names
-                and all(n.startswith("roxyplayer-lite/") and not any(p in ("", ".", "..") for p in n.split("/"))
-                        and "\\" not in n for n in names)
-                and all((entry.external_attr >> 16) & 0o170000 != 0o120000 for entry in entries)
+        names = [entry.filename for entry in entries]
+        require(len(names) == len(set(names)) and set(names) == expected
+                and all(not entry.is_dir() and (entry.external_attr >> 16) & 0o170000 != 0o120000
+                        for entry in entries)
                 and sum(entry.file_size for entry in entries) <= LIMIT,
                 "Unexpected plugin archive contents.")
         require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", z.read(PLUGIN)),
                 "Unexpected plugin version in ZIP.")
         require(z.testzip() is None, "ZIP integrity failed.")
-        assets = {Path(n).name: hashlib.sha256(z.read(n)).hexdigest()
-                  for n in names if n.startswith("roxyplayer-lite/assets/")}
-    if version == TARGET:
-        require({"admin.css", "playlists.css", "playlists.js", "settings.css", "settings.js", "brand.svg", "block.css", "block-editor.css", "block-editor.js", "engine-demo.js", *ENGINE_ASSETS} <= set(assets),
-                "Expected manager, Settings, engine or Gutenberg assets missing from package.")
-        require({"roxyplayer-lite/blocks/single-player/block.json", "roxyplayer-lite/blocks/playlist-player/block.json", "roxyplayer-lite/blocks/popout-player/block.json", "roxyplayer-lite/includes/class-blocks.php", "roxyplayer-lite/includes/class-waveforms.php", "roxyplayer-lite/includes/class-waveform-admin.php", "roxyplayer-lite/assets/waveforms-admin.js", "roxyplayer-lite/includes/class-waveform-queue.php", "roxyplayer-lite/assets/waveform-queue.js", "roxyplayer-lite/assets/waveform-queue.css"} <= set(names),
-                "Expected Gutenberg block registration files missing from package.")
     print("Verified ZIP " + version + " SHA256 " + actual, flush=True)
-    return raw, assets
+    return raw
 
 
 def multipart(fields, filename, data):
@@ -316,27 +297,14 @@ class Client:
     def plugin_state(self):
         return state(self.plugin_page())
 
-    def inventory(self):
-        # Record only native list metadata, never emit third-party plugin names.
-        page = self.plugin_page()
-        require("the-list" in page.ids, "Authenticated native plugin list unavailable.")
-        return sorted(
-            (row["attrs"]["data-plugin"], "active" in row["attrs"].get("class", "").split(),
-             "".join(row["meta"]).strip())
-            for row in page.rows
-            if row["attrs"].get("data-plugin")
-            and row["attrs"]["data-plugin"] != PLUGIN
-            and "plugin-update-tr" not in row["attrs"].get("class", "").split()
-        )
-
     def install(self, version, raw, current):
+        require(version == TARGET, "Only the authorized target version may be installed.")
         installer = "/wp-admin/plugin-install.php?tab=upload"
         form, fields = upload_form(Page(self.request(installer, stage="Load native upload form")))
         body, kind = multipart(fields, "roxyplayer-lite-" + version + ".zip", raw)
         print("Submitting native ZIP upload for " + version + ".", flush=True)
         page = Page(self.request(form, body, kind, referer=installer, stage="Native ZIP upload"))
-        direction = "update-plugin" if version == TARGET else "downgrade-plugin"
-        link = overwrite_link(page, direction)
+        link = overwrite_link(page, "update-plugin")
         if link:
             require(current is not None and current["version"] != version,
                     "Unexpected existing directory; replacement refused.")
@@ -361,97 +329,6 @@ class Client:
         print("PASS: target plugin " + ("active" if active else "inactive") + ".", flush=True)
         return after
 
-    def verify_engine(self, assets):
-        # The production receiver is read-only and contains no saved playlist.
-        visitor = Client()
-        receiver = visitor.request("/?roxyplayer_window=1", stage="Independent player receiver")
-        require(all(marker in receiver for marker in (
-            b"data-roxyplayer-window", b"data-roxyplayer-deck",
-        )) and not any(marker in receiver for marker in (
-            b"data-roxyplayer-config", b"data-roxyplayer-files", b"data-roxyplayer-load",
-        )),
-                "Independent player shell missing or contains unexpected source data.")
-        page = Page(receiver)
-        modules = [script for script in page.scripts if script.get("type") == "module"]
-        require(len(modules) == 1 and len(page.scripts) == 1,
-                "Receiver contains unexpected scripts.")
-        module = url(modules[0].get("src", ""))
-        style = url(page.ids.get("roxyplayer-engine-css", {}).get("href", ""))
-        for file, address in (("engine.js", module), ("engine.css", style)):
-            parsed = urllib.parse.urlsplit(address)
-            require(parsed.path == ASSET_PATH + file
-                    and urllib.parse.parse_qs(parsed.query).get("ver") == [TARGET],
-                    "Unexpected independent-player asset reference.")
-        for file in ENGINE_ASSETS + ["brand.svg"]:
-            address = module if file == "engine.js" else style if file == "engine.css" else ORIGIN + ASSET_PATH + file + "?ver=" + TARGET
-            require(hashlib.sha256(visitor.request(address, stage="Shared engine asset verification")).hexdigest() == assets[file],
-                    "Deployed engine asset differs from the accepted ZIP.")
-        print("PASS: public independent receiver and exact shared engine/brand bytes.", flush=True)
-
-    def verify(self, assets):
-        installed = self.plugin_state()
-        require(installed and installed["version"] == TARGET and installed["active"],
-                "Expected active target plugin not confirmed.")
-        overview = self.request("/wp-admin/admin.php?page=roxyplayer", stage="Playlist overview")
-        editor = self.request("/wp-admin/admin.php?page=roxyplayer&view=create", stage="Playlist editor")
-        require(b'data-roxyplayer-config' in overview and b'roxyplayer-root' in overview
-                and b'roxyplayer-search' in overview,
-                "Playlist overview controls not confirmed.")
-        require(all(marker in editor for marker in (
-            b'data-roxyplayer-editor', b'data-roxyplayer-tracks',
-            b'data-roxyplayer-url-dialog', b'data-roxyplayer-action="media"',
-            b'data-roxyplayer-action="cover"', b'data-roxyplayer-action="url"',
-        )), "Playlist editor controls not confirmed.")
-        for raw, mode in ((overview, "overview"), (editor, "editor")):
-            config = re.search(rb'<script\b[^>]*data-roxyplayer-config[^>]*>(.*?)</script>', raw, re.S)
-            require(config is not None, "Manager JSON configuration missing.")
-            values = json.loads(config.group(1))
-            require(values.get("mode") == mode
-                    and re.fullmatch(r"[a-zA-Z0-9]{10}", values.get("nonce", "")) is not None,
-                    "Manager configuration/nonce not confirmed.")
-        page = Page(editor)
-        for file, element_id, attr in (
-            ("playlists.css", "roxyplayer-playlists-css", "href"),
-            ("playlists.js", "roxyplayer-playlists-js", "src"),
-        ):
-            link = url(page.ids.get(element_id, {}).get(attr, ""))
-            require(urllib.parse.urlsplit(link).path == "/wp-content/plugins/roxyplayer-lite/assets/" + file,
-                    "Unexpected manager asset URL.")
-            require(hashlib.sha256(self.request(link, stage="Manager asset verification")).hexdigest() == assets[file],
-                    "Deployed manager asset differs from tested ZIP.")
-        public = Client().request("/", stage="Public site health")
-        unrelated = self.request("/wp-admin/plugins.php", stage="Unrelated admin scope")
-        require(not re.search(rb'<(?:link|script)\b[^>]+(?:roxyplayer-lite/|roxyplayer-playlists)', public, re.I)
-                and b'id="roxyplayer-playlists-css"' not in unrelated
-                and b'id="roxyplayer-playlists-js"' not in unrelated
-                and b"roxyplayer-engine-css" not in unrelated
-                and b"/assets/engine.js" not in unrelated,
-                "Manager assets leaked outside their intended screen.")
-        print("PASS: live overview, new playlist editor, nonce, exact CSS/JS, public health and asset isolation.", flush=True)
-        self.verify_engine(assets)
-        print("Read-only verification: no demo playlists, media, settings or unrelated plugins modified.", flush=True)
-
-    def rollback(self, before, previous_raw):
-        current = self.plugin_state()
-        if before is None:
-            if current is None:
-                print("Recovery: no target plugin installed.", flush=True)
-                return
-            require(current["version"] == TARGET, "Unexpected target version; automatic recovery refused.")
-            self.set_active(current, False)
-            print("Recovery: fresh target left inactive; no data deleted.", flush=True)
-        elif before["version"] == PREVIOUS:
-            require(current is None or current["version"] in (PREVIOUS, TARGET),
-                    "Unexpected target version; automatic recovery refused.")
-            if current is None or current["version"] != PREVIOUS:
-                current = self.install(PREVIOUS, previous_raw, current)
-            self.set_active(current, before["active"])
-            print("Recovery: exact prior version and activation state confirmed.", flush=True)
-        elif before["version"] == TARGET:
-            require(current and current["version"] == TARGET, "Target changed unexpectedly during activation.")
-            self.set_active(current, before["active"])
-        Client().request("/", stage="Recovery public health")
-
 
 def main():
     parser = argparse.ArgumentParser(description="Direct demo plugin installation, without CI.")
@@ -460,7 +337,7 @@ def main():
     require(os.environ.get("WP_WEBSITE", "").strip().rstrip("/") == ORIGIN,
             "WP_WEBSITE is not the authorized demo origin.")
     # Archive identity/scope checks are part of safe installation, not tests.
-    new_raw, _ = checked_zip(args.target, TARGET)
+    new_raw = checked_zip(args.target, TARGET)
     client = Client()
     client.login()
     before = client.plugin_state()

@@ -8,8 +8,16 @@ namespace RoxyPlayer;
 defined( 'ABSPATH' ) || exit;
 
 final class Messages {
-	/** Add one inert catalogue only when the player or its previews are used. */
-	public static function enqueue(): void {
+	private static array $counts = array();
+	private static bool $dynamic_counts = false;
+
+	/** Register known public counts; null admits dynamic editor/receiver mounts. */
+	public static function enqueue( ?int $count = null ): void {
+		if ( null === $count ) {
+			self::$dynamic_counts = true;
+		} elseif ( $count >= 0 && $count <= Contract::MAX_TRACKS ) {
+			self::$counts[ $count ] = true;
+		}
 		add_action( 'wp_footer', array( self::class, 'print_catalog' ), 1 );
 		add_action( 'admin_footer', array( self::class, 'print_catalog' ), 1 );
 	}
@@ -109,7 +117,8 @@ final class Messages {
 		}
 		$forms = array();
 		$indices = array();
-		for ( $count = 0; $count <= Contract::MAX_TRACKS; ++$count ) {
+		$counts = self::$dynamic_counts || ! self::$counts ? range( 0, Contract::MAX_TRACKS ) : array_keys( self::$counts );
+		foreach ( $counts as $count ) {
 			/* translators: %d: number of recordings in a playlist. */
 			$pattern = _n( '%d track', '%d tracks', $count, 'roxyplayer-lite' );
 			$index = array_search( $pattern, $forms, true );
@@ -117,7 +126,7 @@ final class Messages {
 				$index = count( $forms );
 				$forms[] = $pattern;
 			}
-			$indices[] = $index;
+			$indices[ $count ] = $index;
 		}
 		return array( 'forms' => $forms, 'indices' => $indices );
 	}

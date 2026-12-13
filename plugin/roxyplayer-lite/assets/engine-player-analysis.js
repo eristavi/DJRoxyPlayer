@@ -1,17 +1,17 @@
 /** Selected/visible track metadata and optional analysis orchestration.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.30';
-import { clean, displayMetadata } from './engine-tracks.js?ver=0.0.30';
-import { paintCover } from './engine-view.js?ver=0.0.30';
+import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=0.0.31';
+import { clean, displayMetadata } from './engine-tracks.js?ver=0.0.31';
+import { paintCover } from './engine-view.js?ver=0.0.31';
 
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.30').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=0.0.31').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.30').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=0.0.31').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 export function readMetadata(player, track) {
@@ -47,7 +47,7 @@ export function applyTags(player, track,tags) {
 			victim.metadataChecked=false;
 			player.coverBytes-=entry;
 			player.coverCache.delete(victim);
-			player.updateRow(player.tracks.indexOf(victim));
+			player.updateRow(player.trackIndices.get(victim));
 		}
 		if(player.coverBytes+tags.coverBlob.size<=limit) {
 			track.embeddedUrl=URL.createObjectURL(tags.coverBlob);
@@ -61,7 +61,7 @@ export function applyTags(player, track,tags) {
 		player.updateWindowCaption();
 		paintCover(player.coverHolder,track);
 	}
-	player.updateRow(player.tracks.indexOf(track));
+	player.updateRow(player.trackIndices.get(track));
 	if (player.track === track) player.notifyMetadata();
 }
 

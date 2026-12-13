@@ -1,13 +1,13 @@
 /** Vinyl gesture, native seek handoff and bounded scratch resource lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { DISC_PERIOD, MAX_INPUT, MAX_SCRATCH_SECONDS, clamp, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile } from './engine-media.js?ver=0.0.30';
-import { awaitWithTimeout } from './media-io.js?ver=0.0.30';
-import { cls } from './engine-view.js?ver=0.0.30';
+import { DISC_PERIOD, MAX_INPUT, MAX_SCRATCH_SECONDS, clamp, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile } from './engine-media.js?ver=0.0.31';
+import { awaitWithTimeout } from './media-io.js?ver=0.0.31';
+import { cls } from './engine-view.js?ver=0.0.31';
 
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.30').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=0.0.31').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 export function attachScratch(player, gesture) {

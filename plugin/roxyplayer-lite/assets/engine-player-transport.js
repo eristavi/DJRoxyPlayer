@@ -1,8 +1,8 @@
 /** Native audio transport, playlist navigation and animation-frame lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { playbackErrorCode } from './engine-messages.js?ver=0.0.30';
-import { clamp } from './engine-media.js?ver=0.0.30';
+import { playbackErrorCode } from './engine-messages.js?ver=0.0.31';
+import { clamp } from './engine-media.js?ver=0.0.31';
 
 export function startFrame(player) {
 	if(player.frame) return;
@@ -77,8 +77,14 @@ export function select(player, index) {
 export function nextIndex(player, direction, wrap = true) {
 	if (player.tracks.length < 2) return -1;
 	if (player.shuffle && direction > 0) {
-		const choices = player.tracks.map((t,i) => t.url && i !== player.index ? i : -1).filter(i => i >= 0);
-		return choices.length ? choices[Math.floor(Math.random()*choices.length)] : -1;
+		let count = 0;
+		for (let i=0;i<player.tracks.length;i++) if (i!==player.index && player.tracks[i].url) count++;
+		if (!count) return -1;
+		let choice = Math.floor(Math.random()*count);
+		for (let i=0;i<player.tracks.length;i++) {
+			if (i!==player.index && player.tracks[i].url && choice--===0) return i;
+		}
+		return -1;
 	}
 	const step = direction < 0 ? -1 : 1;
 	for (let n = 1; n < player.tracks.length; n++) {

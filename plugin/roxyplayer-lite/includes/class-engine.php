@@ -48,9 +48,9 @@ final class Engine {
 	 *
 	 * @return void
 	 */
-	public static function enqueue(): void {
+	public static function enqueue( ?int $count = null ): void {
 		self::register();
-		Messages::enqueue();
+		Messages::enqueue( $count );
 		wp_enqueue_style( self::STYLE );
 		wp_enqueue_script_module( self::MODULE );
 	}
@@ -72,7 +72,7 @@ final class Engine {
 	 * @return string Owned markup, with inert JSON configuration.
 	 */
 	public static function render( array $collection, array $appearance = array() ): string {
-		self::enqueue();
+		self::enqueue( count( $collection['tracks'] ?? array() ) );
 
 		$config = self::configuration( $collection, $appearance );
 		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
@@ -104,7 +104,7 @@ final class Engine {
 
 	/** Launcher-only markup: inert source configuration and an owned mount point. */
 	public static function render_launcher( array $collection, array $appearance, array $launcher ): string {
-		self::enqueue();
+		self::enqueue( count( $collection['tracks'] ?? array() ) );
 		$config             = self::configuration( $collection, $appearance );
 		$config['launcher'] = $launcher;
 		$json = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );

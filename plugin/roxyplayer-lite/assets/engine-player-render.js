@@ -1,11 +1,11 @@
 /** Deck rendering, presentation state and editor updates.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=0.0.30';
-import { clamp, safeUrl } from './engine-media.js?ver=0.0.30';
-import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=0.0.30';
-import { optional, displayMetadata } from './engine-tracks.js?ver=0.0.30';
-import { sourceKey } from './engine-popup.js?ver=0.0.30';
+import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=0.0.31';
+import { clamp, safeUrl } from './engine-media.js?ver=0.0.31';
+import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=0.0.31';
+import { optional, displayMetadata } from './engine-tracks.js?ver=0.0.31';
+import { sourceKey } from './engine-popup.js?ver=0.0.31';
 
 export function setAppearance(player, value, sync, scheme) {
 	player.appearance = appearance(value);
@@ -65,11 +65,17 @@ export function setTrackOverrides(player, values = {}) {
 
 export function setMessage(player, code) {
 	player.messageCode = code;
-	if (player.message) player.message.textContent = messageText(code);
+	if (player.message) {
+		const value = messageText(code);
+		if (player.message.textContent !== value) player.message.textContent = value;
+	}
 }
 export function setStatus(player, code) {
 	player.statusCode = code;
-	if (player.status) player.status.textContent = statusText(code);
+	if (player.status) {
+		const value = statusText(code);
+		if (player.status.textContent !== value) player.status.textContent = value;
+	}
 }
 export function toggleButton(player, name,on) {
 	const button=$('[data-roxyplayer-action="'+name+'"]',player.el);
@@ -131,12 +137,24 @@ export function renderList(player) {
 	player.renderCollection();
 	player.list.innerHTML=player.tracks.map(rowMarkup).join('');
 	player.rows=Array.from(player.list.children);
+	player.rowArtworkReady = new WeakSet();
+	// Cache references to the original row nodes; never replace the rows on
+	// a play/pause, metadata update or track change.
+	player.rowViews = player.rows.map(row => ({
+		number: $(sel('track-no'),row),
+		title: $(sel('list-title'),row),
+		artist: $(sel('list-artist'),row),
+		time: $(sel('list-time'),row),
+		play: $(sel('row-play'),row),
+		cover: $(sel('mini-cover'),row),
+		playing: null,
+	}));
 	player.rows.forEach((_,i)=>player.updateRow(i));
 }
 
 export function updateRow(player, index) {
-	const row=player.rows?.[index], t=player.tracks[index];
-	if (!row || !t) return;
+	const row=player.rows?.[index], t=player.tracks[index], view=player.rowViews?.[index];
+	if (!row || !t || !view) return;
 	const selected=index===player.index, playing=selected&&player.playing;
 	row.classList.toggle(cls('selected'),selected);
 	row.classList.toggle(cls('is-playing'),playing);
@@ -144,13 +162,24 @@ export function updateRow(player, index) {
 	else row.removeAttribute('aria-current');
 	row.disabled = !t.url;
 	const label=phrase(!t.url?'rowUnavailable':playing?'rowPause':'rowPlay',t.title||t.fallbackTitle);
-	row.setAttribute('aria-label',[label,t.artist,Number.isFinite(t.duration)&&t.duration>0?fmt(t.duration):''].filter(Boolean).join(', '));
-	$(sel('track-no'),row).innerHTML=playing?icon('logo',15):String(index+1).padStart(2,'0');
-	$(sel('list-title'),row).textContent=t.title;
-	$(sel('list-artist'),row).textContent=t.artist;
-	$(sel('list-time'),row).textContent=fmt(t.duration);
-	$(sel('row-play'),row).innerHTML=icon(playing?'pause':'play',15);
-	paintCover($(sel('mini-cover'),row),t);
+	const accessible = [label,t.artist,Number.isFinite(t.duration)&&t.duration>0?fmt(t.duration):''].filter(Boolean).join(', ');
+	if (row.getAttribute('aria-label') !== accessible) row.setAttribute('aria-label',accessible);
+	if (view.playing !== playing) {
+		view.number.innerHTML=playing?icon('logo',15):String(index+1).padStart(2,'0');
+		view.play.innerHTML=icon(playing?'pause':'play',15);
+		view.playing=playing;
+	}
+	if (view.title.textContent !== t.title) view.title.textContent=t.title;
+	if (view.artist.textContent !== t.artist) view.artist.textContent=t.artist;
+	const duration = fmt(t.duration);
+	if (view.time.textContent !== duration) view.time.textContent=duration;
+	// Keep the full accessible row geometry. An unvisited off-screen row
+	// needs neither an image node nor SVG label measurement. Selected and
+	// previously revealed rows are updated immediately.
+	if (!player.deferRowArtwork || selected || player.rowArtworkReady.has(row)) {
+		player.rowArtworkReady.add(row);
+		paintCover(view.cover,t);
+	}
 }
 
 export function renderTrack(player) {
@@ -171,7 +200,6 @@ export function renderTrack(player) {
 	player.audio.load();
 	player.redraw();
 	player.refreshPlay();
-	player.updateRow(player.index);
 	player.notifyMetadata();
 	if (player.visible) player.readMetadata(t);
 }
@@ -193,7 +221,17 @@ export function refreshTime(player) {
 	if (!player.audio || player.disposed) return;
 	const dur=player.duration,pos=player.time,pct=Number.isFinite(dur)&&dur>0?clamp(pos/dur,0,1):0;
 	const seekable=Number.isFinite(dur)&&dur>0&&!!player.track.url;
-	const elapsed=fmt(pos),total=fmt(dur),description=seekable?phrase('timePosition',elapsed,total):t('positionUnavailable');
+	// Native time and smooth progress are still sampled each frame. Only
+	// rebuild formatted clock/ARIA phrases when a displayed second changes.
+	const elapsedSecond = Number.isFinite(pos) ? Math.max(0,Math.floor(pos)) : null;
+	const totalSecond = Number.isFinite(dur) ? Math.max(0,Math.floor(dur)) : null;
+	let labels = player.timeLabels;
+	if (!labels || labels.elapsedSecond !== elapsedSecond || labels.totalSecond !== totalSecond || labels.seekable !== seekable) {
+		const elapsed = fmt(pos), total = fmt(dur);
+		labels = player.timeLabels = {elapsedSecond,totalSecond,seekable,elapsed,total,
+			description:seekable?phrase('timePosition',elapsed,total):t('positionUnavailable')};
+	}
+	const {elapsed,total,description} = labels;
 	if(player.elapsed.textContent!==elapsed) player.elapsed.textContent=elapsed;
 	if(player.total.textContent!==total) player.total.textContent=total;
 	const percent=String(Math.round(pct*100));
@@ -203,7 +241,7 @@ export function refreshTime(player) {
 	if(player.vinyl.getAttribute('aria-valuetext')!==description) player.vinyl.setAttribute('aria-valuetext',description);
 	const seekValue=String(Math.round(pct*1000));
 	if(player.seekInput.value!==seekValue)player.seekInput.value=seekValue;
-	player.seekInput.disabled=!seekable;
+	if (player.seekInput.disabled === seekable) player.seekInput.disabled=!seekable;
 	if(player.seekInput.getAttribute('aria-valuetext')!==description) player.seekInput.setAttribute('aria-valuetext',description);
 	if(player.lastProgress!==pct) {
 		player.progressClip?.setAttribute('width',String(pct*WAVEFORM_VIEW_WIDTH));

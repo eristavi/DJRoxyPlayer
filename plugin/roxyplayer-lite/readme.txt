@@ -3,7 +3,7 @@ Contributors: eristavi
 Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.30
+Stable tag: 0.0.31
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ Vinyl-inspired WordPress audio player with playlists, seekable waveforms, indepe
 
 == Description ==
 
-RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.30; stable release acceptance remains pending.
+RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.31; stable release acceptance remains pending.
 
 * Single Player: one Media Library recording or direct audio URL.
 * Playlist Player: a reusable saved collection managed centrally in RoxyPlayer > Playlists.
@@ -62,6 +62,12 @@ No. This development build has not completed manual audio, responsive, accessibi
 The plugin stores playlists, appearance preferences, compact waveform records and queue state in the native WordPress database. It does not store copies of decoded audio in waveform records. Browser playback and optional analysis request the configured audio and artwork URLs, including external hosts selected by the site owner; those hosts may receive normal request information. Same-site REST/AJAX is used for authorized preview, management and signed waveform reads. The plugin requires no external audio account or telemetry service and does not download remote recordings in PHP. WordPress media URLs remain subject to the site's own file-access policies. Use media you have permission to publish.
 
 == Changelog ==
+
+= 0.0.31 =
+* RP-10.7: defer the original bounded ID3 parser and off-screen miniature artwork, cache row references and displayed clock phrases, avoid redundant icon and text updates. Keep the full accessible playlist, smooth native playback and existing audio resource limits.
+* Read bounded playback entries and their summary from one ordered SQL statement, skip exactly unchanged child rows under the existing transaction/revision lock, and batch removed-reference deletes. Optimize localized plural-count delivery for known public collections.
+* Use one exact production-file manifest and verify the ZIP checksum at installation; remove obsolete inactive deployment verification/rollback code. Keep all existing design references, stylesheets, block metadata, schema and external dependency requirements unchanged.
+* Final engineering source batch; actual browser/host performance and manual functional acceptance remain pending. No stable publication.
 
 = 0.0.30 =
 * RP-10.6: native gettext catalogue for player controls, accessible labels, statuses, scratch and pop-out feedback; shared message source generates the PHP catalogue and English fallback. WordPress locale and plural rules are authoritative.

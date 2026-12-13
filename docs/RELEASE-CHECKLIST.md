@@ -1,6 +1,6 @@
 # RoxyPlayer Lite — Release readiness
 
-**Candidate:** v0.0.30 development build (RP-10.6); RP-10.7 pending. **Stable target:** v1.0.0, reserved for separately authorized publication.
+**Candidate:** v0.0.31 development build (RP-10.7); all planned RP-10 source batches implemented. **Stable target:** v1.0.0, reserved for separately authorized publication.
 
 ## Evidence and remaining work
 
@@ -21,12 +21,14 @@ The three runtime matrices total **43 open manual scenarios**. Their existing ID
 
 ## Candidate checklist
 
-- [ ] Complete RP-10.1 through RP-10.7 and document any remaining risks; verify the centralized configuration and version synchronization in the actual artifact.
+- [x] Implement the planned RP-10.1 through RP-10.7 source changes; see [final source refinement](RP-10-7-CONFORMANCE.md). This is not a functional acceptance or stable release gate passed.
+- [ ] Record actual candidate package metrics, deployment result, and configuration/manifest synchronization.
 - [ ] Complete the concurrency-specific scenarios in [RP-10.2](RP-10-2-CONFORMANCE.md), including stale editor saves, queue cursor wraparound, guard expiry/contended writes, source replacement, older tickets and actual persistent object caching.
 - [ ] Complete the shared-parser and bounded-I/O regression scenarios in [RP-10.3](RP-10-3-CONFORMANCE.md); verify real decoder output and optional failure isolation on ordinary hosting.
-- [ ] Complete the player lifecycle, multi-player, editor, independent-window and visual regression scenarios in [RP-10.4](RP-10-4-CONFORMANCE.md). Measure the additional static module requests and cold/cached loading cost in RP-10.7.
-- [ ] Verify the actual rendered appearance, scoped inheritance, native admin/editor/portal compatibility and all responsive/accessibility scenarios in [RP-10.5](RP-10-5-CONFORMANCE.md); measure compressed CSS and style cost in RP-10.7.
+- [ ] Complete the player lifecycle, multi-player, editor, independent-window and visual regression scenarios in [RP-10.4](RP-10-4-CONFORMANCE.md). The static dependency inventory is recorded in RP-10.7; measure actual cold/cached browser requests and loading cost during manual acceptance.
+- [ ] Verify the actual rendered appearance, scoped inheritance, native admin/editor/portal compatibility and all responsive/accessibility scenarios in [RP-10.5](RP-10-5-CONFORMANCE.md); the compressed CSS comparison is recorded in RP-10.7; actual style/layout cost still needs manual profiling.
 - [ ] Verify native gettext extraction and real translated language packs, plural forms, editor/receiver locale, escaped translated strings, stable message states and authorization/ambiguous-write errors in [RP-10.6](RP-10-6-CONFORMANCE.md).
+- [ ] Verify the RP-10.7 changes on actual small/large playlists, off-screen/focused artwork, localized timing/counts, optional metadata load failure, exact persisted track comparisons, batched deletions and concurrent editor saves; profile in representative host/browser conditions.
 - [ ] Verify and record exact installed candidate version, commit, ZIP filename, size, SHA-256 and deployment result.
 - [ ] Complete all manual runtime cases in the three linked matrices on the same candidate or explicitly document intervening changes and regression scope.
 - [ ] Record real compatibility with supported WordPress/PHP/database combinations, ordinary shared/managed hosting and relevant browsers. No invented Tested up to field or WCAG claim.
