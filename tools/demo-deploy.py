@@ -180,8 +180,16 @@ def checked_zip(path, version):
                         for entry in entries)
                 and sum(entry.file_size for entry in entries) <= LIMIT,
                 "Unexpected plugin archive contents.")
-        require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", z.read(PLUGIN)),
+        header = z.read(PLUGIN)[:8192]
+        require(re.search(rb"(?m)^\s*\*\s*Plugin Name:\s*RoxyPlayer Lite\s*$", header)
+                and re.search(rb"(?m)^\s*\*\s*Text Domain:\s*roxyplayer-lite\s*$", header),
+                "Native plugin identity missing from the first 8 KiB of the entry file.")
+        require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", header),
                 "Unexpected plugin version in ZIP.")
+        require(not any(
+            re.search(rb"(?mi)^[ \t/*#@]*Plugin Name:\s*\S", z.read(name)[:8192])
+            for name in names if name != PLUGIN and name.count("/") == 1 and name.endswith(".php")
+        ), "More than one native plugin entry file found.")
         require(z.testzip() is None, "ZIP integrity failed.")
     print("Verified ZIP " + version + " SHA256 " + actual, flush=True)
     return raw
@@ -225,7 +233,24 @@ class Client:
                 require(len(body) <= LIMIT, "Response exceeded safety limit.")
                 return body
         except urllib.error.HTTPError as error:
-            raise Stop("%s: HTTP %d." % (stage, error.code)) from None
+            # Classify a bounded response locally. Never log the body, headers,
+            # cookies, nonce values, server identifiers or account information.
+            try:
+                raw = error.read(131072).decode("utf-8", errors="replace").lower()
+            except (OSError, ValueError):
+                raw = ""
+            finally:
+                error.close()
+            detail = ""
+            if "wp-die-message" in raw and ("link you followed has expired" in raw or "are you sure you want to do this" in raw):
+                detail = " WordPress rejected the request confirmation."
+            elif "wp-die-message" in raw and ("not allowed" in raw or "permission" in raw):
+                detail = " WordPress denied the action."
+            elif "captcha" in raw or "verify you are human" in raw or "interactive security challenge" in raw:
+                detail = " Interactive verification required."
+            elif "access denied" in raw or "request blocked" in raw or "forbidden" in raw:
+                detail = " Access denied; exact server-side rule not established."
+            raise Stop("%s: HTTP %d.%s" % (stage, error.code, detail)) from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise Stop(stage + ": TLS/network request failed or timed out.") from None
 
@@ -303,18 +328,23 @@ class Client:
         form, fields = upload_form(Page(self.request(installer, stage="Load native upload form")))
         body, kind = multipart(fields, "roxyplayer-lite-" + version + ".zip", raw)
         print("Submitting native ZIP upload for " + version + ".", flush=True)
-        page = Page(self.request(form, body, kind, referer=installer, stage="Native ZIP upload"))
+        upload_result = self.request(form, body, kind, referer=installer, stage="Native ZIP upload")
+        page = Page(upload_result)
         link = overwrite_link(page, "update-plugin")
         if link:
             require(current is not None and current["version"] != version,
                     "Unexpected existing directory; replacement refused.")
+            print("Native replacement confirmation found; verifying unchanged installed plugin.", flush=True)
             again = self.plugin_state()
             require(again and again["version"] == current["version"]
                     and again["active"] == current["active"],
                     "Target plugin changed during upload; replacement refused.")
             self.request(link, referer=form, stage="Native replacement confirmation")
         after = self.plugin_state()
-        require(after and after["version"] == version, "Plugin ZIP installation not confirmed.")
+        if not after or after["version"] != version:
+            if not link and b"destination folder already exists" in upload_result.lower():
+                raise Stop("Existing plugin directory detected, but WordPress did not offer native replacement. No deletion or forced overwrite attempted.")
+            raise Stop("Plugin ZIP installation not confirmed.")
         print("PASS: native plugin list confirms installed version " + version + ".", flush=True)
         return after
 
@@ -341,9 +371,12 @@ def main():
     client = Client()
     client.login()
     before = client.plugin_state()
-    require(before is None or before["version"] in (*ALLOWED_PRIOR, TARGET),
+    require(before is not None,
+            "Previously installed plugin entry missing from native list. Refusing a fresh install over an unknown directory.")
+    require(before["version"] in (*ALLOWED_PRIOR, TARGET),
             "Unknown installed version: deployment stopped before upload.")
-    if before is None or before["version"] != TARGET:
+    print("Native plugin list before update: " + before["version"] + (" active." if before["active"] else " inactive."), flush=True)
+    if before["version"] != TARGET:
         current = client.install(TARGET, new_raw, before)
     else:
         current = before
