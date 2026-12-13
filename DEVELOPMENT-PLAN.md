@@ -66,12 +66,12 @@ Owner-approved pre-release engineering phase, following the RP-09.5 development 
 | --- | --- |
 | RP-10.1 — v0.0.25 | Shared release/configuration contract, typed validation limits, generated version stamps and initial CSS fallback; source implementation documented in docs/RP-10-1-CONFORMANCE.md. |
 | RP-10.2 — v0.0.26 | Stale playlist edit protection, guarded waveform mutations and ticket fencing, bounded queue traversal and uncertain-request recovery; see docs/RP-10-2-CONFORMANCE.md. |
-| RP-10.3 | Common JS utilities, MP3 parser and range/resource management. |
+| RP-10.3 — v0.0.27 | Shared MPEG/ID3 layout parser, bounded media I/O, cancellation and timeout utilities; see docs/RP-10-3-CONFORMANCE.md. |
 | RP-10.4 | Behavior-preserving player modularization and source readability. |
 | RP-10.5 | Scoped design tokens and redundant CSS cleanup. |
 | RP-10.6 | Internationalization and standardized internal states/errors. |
 | RP-10.7 | Measured performance review, complete runtime package inventory and final source review. |
 
-RP-10.1 v0.0.25 deployed successfully (run 49114063451). RP-10.2 v0.0.26 implements the concurrency corrections. Runtime concurrency and failure-recovery acceptance remains outstanding.
+RP-10.1 v0.0.25 deployed successfully (run 49114063451). RP-10.2 v0.0.26 implements the concurrency corrections and deployed successfully (run 49114859809, attempt 3). RP-10.3 v0.0.27 consolidates shared media parsing and optional I/O. Runtime concurrency, decoding and failure-recovery acceptance remain outstanding.
 
-Next implementation batch: RP-10.3. Manual acceptance and stable publication remain separate.
+Next implementation batch: RP-10.4. Manual acceptance and stable publication remain separate.

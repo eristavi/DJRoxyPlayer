@@ -2,8 +2,8 @@
  * Shared presentation from Baseline 01. Static approved markup and SVGs only.
  * Dynamic strings are escaped or set through textContent.
  */
-import { N } from './engine-media.js?ver=0.0.26';
-import { APPEARANCE_DEFAULTS, THEMES, WAVE_STYLES, PLAYER_RADII, WAVE_HEIGHT_MIN, WAVE_HEIGHT_MAX, WAVE_HEIGHT_STEP } from './contract.js?ver=0.0.26';
+import { N } from './engine-media.js?ver=0.0.27';
+import { APPEARANCE_DEFAULTS, THEMES, WAVE_STYLES, PLAYER_RADII, WAVE_HEIGHT_MIN, WAVE_HEIGHT_MAX, WAVE_HEIGHT_STEP } from './contract.js?ver=0.0.27';
 
 export const WAVEFORM_VIEW_WIDTH = 720;
 export const $ = (selector, root) => root.querySelector(selector);

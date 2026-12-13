@@ -24,6 +24,9 @@ DIRECTORIES = {"assets", "includes", "views", "blocks"} | {
 }
 REQUIRED = ROOT_FILES | BLOCK_FILES | {
     "assets/engine.js", "assets/engine.css", "assets/brand.svg", "assets/contract.js",
+    "assets/media-utils.js", "assets/media-io.js", "assets/mp3-layout.js",
+    "assets/engine-analysis.js", "assets/engine-media.js", "assets/engine-waveform.js",
+    "assets/engine-scratch-rolling.js", "assets/engine-scratch-worker.js", "assets/waveform-mp3-worker.js",
     "includes/class-engine.php", "includes/class-lifecycle.php", "includes/class-contract.php",
     "views/popout.php",
 }

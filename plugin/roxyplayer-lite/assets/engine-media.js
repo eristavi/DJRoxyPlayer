@@ -3,7 +3,14 @@
  * ID3 and scratch algorithms adapted from immutable Baseline 01 (MIT).
  * Native HTML audio remains independent of optional byte analysis.
  */
-import { WAVEFORM_POINTS, MAX_TRACKS as PLAYLIST_LIMIT, MAX_URL_LENGTH, MAX_METADATA_LENGTH, MP3_MAX_TAG_BYTES, REST_NAMESPACE, WAVEFORM_ROUTE, DURATION_TOLERANCE_MIN, DURATION_TOLERANCE_MAX, DURATION_TOLERANCE_FRACTION } from './contract.js?ver=0.0.26';
+import { WAVEFORM_POINTS, MAX_TRACKS as PLAYLIST_LIMIT, MAX_METADATA_LENGTH, MP3_MAX_TAG_BYTES, REST_NAMESPACE, WAVEFORM_ROUTE } from './contract.js?ver=0.0.27';
+
+import { clamp, safeUrl, canProbeUrl, waveformDurationMatches, readSyncsafe } from './media-utils.js?ver=0.0.27';
+import { cancelBody, createOptionalQueue, withTimeout, validateRange, readBoundedBlob } from './media-io.js?ver=0.0.27';
+
+// Maintain existing module consumers while lightweight helpers remain
+// independently importable by workers and future extracted controllers.
+export { clamp, safeUrl, canProbeUrl, waveformDurationMatches, createOptionalQueue };
 
 export const N = WAVEFORM_POINTS;
 export const DISC_PERIOD = 2.8;
@@ -13,13 +20,12 @@ export const MAX_TRACKS = PLAYLIST_LIMIT;
 export const MAX_WAVE_SECONDS = 900;
 export const MAX_SCRATCH_SECONDS = 360;
 export const SCRATCH_MAX_BYTES = 128 * 1024 * 1024;
-export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 // Read only the ID3 tag, independently of waveform analysis and file length.
 // Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.
 const MAX_ID3_BYTES=MP3_MAX_TAG_BYTES, MAX_COVER_BYTES=8*1024*1024;
 const MAX_ID3_FRAMES=16384, MAX_TAG_TEXT_BYTES=16*1024;
-const syncSafe=(b,o)=>{if(o+4>b.length||((b[o]|b[o+1]|b[o+2]|b[o+3])&128))return -1;return b[o]*2097152+b[o+1]*16384+b[o+2]*128+b[o+3]};
+const syncSafe=readSyncsafe;
 const bigEndian=(b,o,n)=>{let v=0;for(let i=0;i<n;i++)v=v*256+b[o+i];return v};
 const ascii=(b,o,n)=>String.fromCharCode(...b.subarray(o,o+n));
 function deunsync(b){const out=new Uint8Array(b.length);let j=0;for(let i=0;i<b.length;i++){out[j++]=b[i];if(b[i]===255&&b[i+1]===0)i++}return out.subarray(0,j)}
@@ -132,18 +138,6 @@ export class ScratchVoice{
  }
 }
 
-/**
- * HTTP(S) resources only. Same-origin WordPress media may use an authenticated
- * session. External analysis omits credentials and refuses redirects.
- */
-export function safeUrl(value) {
-	if (typeof value !== 'string' || value.length > MAX_URL_LENGTH || /[\x00-\x20\\]/.test(value)) return '';
-	try {
-		const url = new URL(value);
-		return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
-	} catch { return ''; }
-}
-
 /** Same-origin, signed, read-only waveform references only. The nonce never
  * becomes a URL parameter and is only accepted for editor-scoped references. */
 export function normalizeWaveformRef(raw) {
@@ -166,53 +160,6 @@ export function normalizeWaveformRef(raw) {
 	} catch {return null;}
 }
 
-export function waveformDurationMatches(expected,actual) {
-	return Number.isFinite(expected)&&expected>0&&Number.isFinite(actual)&&actual>0&&
-		Math.abs(expected-actual)<=Math.max(DURATION_TOLERANCE_MIN,Math.min(DURATION_TOLERANCE_MAX,actual*DURATION_TOLERANCE_FRACTION));
-}
-
-/** Refuse obvious private-network literals for cross-origin optional probes. */
-export function canProbeUrl(value) {
-	const normalized=safeUrl(value);
-	if(!normalized)return false;
-	const url = new URL(normalized);
-	if(location.protocol==='https:'&&url.protocol!=='https:')return false;
-	if (url.origin === location.origin) return true;
-	const host = url.hostname.toLowerCase().replace(/\.$/, '');
-	if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return false;
-	if (host.startsWith('[')) return false;
-	const ip = host.split('.').map(Number);
-	if (ip.length === 4 && ip.every(Number.isInteger)) {
-		const [a, b] = ip;
-		if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) ||
-			(a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
-			(a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19))) return false;
-	}
-	return true;
-}
-
-async function boundedBody(response, limit) {
-	const declared = response.headers.get('content-length');
-	if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
-		await response.body?.cancel();
-		throw new Error('Audio response exceeds limit');
-	}
-	if (!response.body) throw new Error('Streaming response unavailable');
-	const reader = response.body.getReader();
-	const chunks = [];
-	let size = 0;
-	try {
-		while (true) {
-			const { value, done } = await reader.read();
-			if (done) break;
-			size += value.length;
-			if (size > limit) throw new Error('Audio response exceeds limit');
-			chunks.push(value);
-		}
-	} finally { await reader.cancel().catch(() => {}); }
-	return new Blob(chunks, { type: (response.headers.get('content-type') || '').split(';')[0] });
-}
-
 async function request(url, signal, range = null) {
 	if (!canProbeUrl(url)) throw new Error('Optional audio probe refused');
 	const same = new URL(url).origin === location.origin;
@@ -223,69 +170,20 @@ async function request(url, signal, range = null) {
 	});
 }
 
-async function withTimeout(signal, milliseconds, fn) {
-	const controller = new AbortController();
-	const abort = () => controller.abort();
-	if (signal.aborted) abort();
-	else signal.addEventListener('abort', abort, { once: true });
-	const timer = setTimeout(abort, milliseconds);
-	try { return await fn(controller.signal); }
-	finally { clearTimeout(timer); controller.abort(); signal.removeEventListener('abort', abort); }
-}
-
 async function rangeBytes(url, start, end, signal) {
 	const response = await request(url, signal, 'bytes=' + start + '-' + end);
-	const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') || '');
-	const encoding=response.headers.get('content-encoding');
-	if (response.status !== 206 || (encoding&&encoding.toLowerCase()!=='identity') || !match || Number(match[1]) !== start ||
-		Number(match[2]) !== Math.min(end, Number(match[3]) - 1) || !Number.isSafeInteger(Number(match[3]))) {
-		await response.body?.cancel();
-		throw new Error('Bounded byte range unavailable');
+	try {
+		const { total, size, etag, modified } = validateRange(response, start, end, MAX_ID3_BYTES);
+		const data = await readBoundedBlob(response, size, { exact: true });
+		// Metadata reads intentionally allow an absent validator. Do not
+		// confuse this best-effort tag probe with strict decoder admission.
+		const validator = etag && etag.length <= 256 && /^"[^"\r\n]*"$/.test(etag) ? 'etag:' + etag :
+			modified && modified.length <= 128 && Number.isFinite(Date.parse(modified)) ? 'modified:' + modified : null;
+		return { data, total, type: data.type, validator };
+	} catch (error) {
+		await cancelBody(response);
+		throw error;
 	}
-	const size = Number(match[2]) - start + 1;
-	if (size < 1 || size > MAX_ID3_BYTES) {
-		await response.body?.cancel();
-		throw new Error('Invalid byte range');
-	}
-	const data = await boundedBody(response, size);
-	if (data.size !== size) throw new Error('Incomplete audio range');
-	const etag=response.headers.get('etag'),modified=response.headers.get('last-modified');
-	const validator=etag&&etag.length<=256&&/^"[^"\r\n]*"$/.test(etag)?'etag:'+etag:
-		modified&&modified.length<=128&&Number.isFinite(Date.parse(modified))?'modified:'+modified:null;
-	return { data, total: Number(match[3]), type: data.type, validator };
-}
-
-/**
- * Bounded, cancellable waiting queue for optional work. Aborting a running
- * operation does not free its slot until the underlying operation settles.
- * A null result means the job was not admitted, not that playback failed.
- */
-export function createOptionalQueue(maxWaiting) {
-	let active = false;
-	const waiting = [];
-	function pump() {
-		if (active || !waiting.length) return;
-		const item = waiting.shift();
-		item.signal?.removeEventListener('abort', item.cancel);
-		if (item.signal?.aborted) { item.resolve(null); pump(); return; }
-		active = true;
-		Promise.resolve().then(() => item.signal?.aborted ? null : item.work())
-			.then(item.resolve, item.reject).finally(() => { active = false; pump(); });
-	}
-	return (signal, work) => new Promise((resolve, reject) => {
-		if (signal?.aborted || (active && waiting.length >= maxWaiting)) { resolve(null); return; }
-		const item = { signal, work, resolve, reject, cancel: null };
-		item.cancel = () => {
-			const index = waiting.indexOf(item);
-			if (index < 0) return;
-			waiting.splice(index, 1);
-			signal?.removeEventListener('abort', item.cancel);
-			resolve(null);
-		};
-		waiting.push(item);
-		signal?.addEventListener('abort', item.cancel, { once: true });
-		pump();
-	});
 }
 
 const metadataQueue = createOptionalQueue(16);
@@ -355,10 +253,10 @@ export async function analysisFile(track, signal, duration) {
 		return await withTimeout(signal, 15000, async (active) => {
 			const response = await request(track.src, active);
 			if (!response.ok || response.status !== 200) {
-				await response.body?.cancel();
+				await cancelBody(response);
 				return null;
 			}
-			const blob = await boundedBody(response, MAX_INPUT);
+			const blob = await readBoundedBlob(response, MAX_INPUT);
 			return new File([blob], new URL(track.src).pathname.split('/').pop() || 'audio', { type: blob.type });
 		});
 	} catch { return null; }

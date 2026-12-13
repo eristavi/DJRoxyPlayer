@@ -3,7 +3,7 @@ Contributors: eristavi
 Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Requires PHP: 8.3
-Stable tag: 0.0.26
+Stable tag: 0.0.27
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ Vinyl-inspired WordPress audio player with playlists, seekable waveforms, indepe
 
 == Description ==
 
-RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.26; stable release acceptance remains pending.
+RoxyPlayer Lite gives recordings a distinctive vinyl-inspired player, with a shared native audio engine and three WordPress blocks. This is development version 0.0.27; stable release acceptance remains pending.
 
 * Single Player: one Media Library recording or direct audio URL.
 * Playlist Player: a reusable saved collection managed centrally in RoxyPlayer > Playlists.
@@ -62,6 +62,12 @@ No. This development build has not completed manual audio, responsive, accessibi
 The plugin stores playlists, appearance preferences, compact waveform records and queue state in the native WordPress database. It does not store copies of decoded audio in waveform records. Browser playback and optional analysis request the configured audio and artwork URLs, including external hosts selected by the site owner; those hosts may receive normal request information. Same-site REST/AJAX is used for authorized preview, management and signed waveform reads. The plugin requires no external audio account or telemetry service and does not download remote recordings in PHP. WordPress media URLs remain subject to the site's own file-access policies. Use media you have permission to publish.
 
 == Changelog ==
+
+= 0.0.27 =
+* RP-10.3: consolidate MPEG Layer III frame calculations, ID3 prefix layout and sample-rate definitions into one shared parser, retaining the separate legacy and strict streaming admission policies.
+* Extract worker-safe URL, duration, signature and validator utilities. Share bounded response readers, exact byte-range validation, optional-work queues and request/promise timeout cleanup across optional audio analysis, saved waveform reads and workers.
+* Keep native audio transport independent; preserve provider-specific validator rules, resource budgets, PCM/waveform algorithms, layouts and persistent formats. Reject inconsistent range response lengths uniformly and cancel rejected response bodies.
+* No new settings, database migrations, third-party dependencies or required server services. Source refactoring only; manual audio and browser regression acceptance remains pending.
 
 = 0.0.26 =
 * RP-10.2: reject stale playlist editor saves with exact bounded snapshot revisions under the existing transaction lock. Add a request timeout and truthful uncertain-result recovery; no automatic retry.

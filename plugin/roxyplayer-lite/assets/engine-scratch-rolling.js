@@ -2,9 +2,10 @@
  * RP-08.7 experimental range-only scratch provider. No prefetch during
  * playback, no host dependency and no change to the legacy scratch cache.
  */
-import { safeUrl } from './engine-media.js?ver=0.0.26';
+import { safeUrl } from './media-utils.js?ver=0.0.27';
+import { MP3_SAMPLE_RATES } from './mp3-layout.js?ver=0.0.27';
 
-import { ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_SECONDS, ROLLING_MAX_WINDOWS } from './contract.js?ver=0.0.26';
+import { ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_SECONDS, ROLLING_MAX_WINDOWS } from './contract.js?ver=0.0.27';
 
 const WINDOW_SECONDS=ROLLING_WINDOW_SECONDS;
 const WINDOW_TIMEOUT=20000;
@@ -23,7 +24,7 @@ export function startRollingScratch(track,duration,position,onWindow,onError) {
 		!(/\.mp3$/i.test(parsed.pathname)||/^(mp3|mpeg|audio\/mpeg)$/i.test(track.format||'')))return null;
 
 	let worker;
-	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=0.0.26',import.meta.url),{type:'module'});}
+	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=0.0.27',import.meta.url),{type:'module'});}
 	catch {return null;}
 	let live=true,busy=false,sequence=0,lastPosition=null,requestTimer,sessionTimer;
 	const release=()=>{
@@ -55,7 +56,7 @@ export function startRollingScratch(track,duration,position,onWindow,onError) {
 		busy=false;
 		if(data?.type!=='window'||data.id!==sequence){fail();return;}
 		const {rate,start,frames,planes}=data;
-		if(![8000,11025,12000,16000,22050,24000,32000,44100,48000].includes(rate)||
+		if(!MP3_SAMPLE_RATES.includes(rate)||
 			!Number.isSafeInteger(start)||start<0||!Number.isSafeInteger(frames)||frames<1||frames>WINDOW_SECONDS*rate+1||
 			(start+frames)/rate>duration+.001||!Array.isArray(planes)||![1,2].includes(planes.length)||
 			planes.some(plane=>!(plane instanceof Float32Array)||plane.length!==frames||plane.buffer.byteLength>(WINDOW_SECONDS*rate+1)*4)) {
