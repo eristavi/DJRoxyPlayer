@@ -1,5 +1,9 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.3
+
+* Restore volume sliders in compact embedded players. Keep mute available in the iPhone and iPad pop-out and give the playlist more room by keeping the controls together.
+
 ## 1.0.2
 
 * Improve pop-out volume on small screens with a larger slider on supported browsers, device-volume guidance where the browser blocks audio level changes, and a separate mute control.

@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Provide shared generated release, appearance and resource-limit constants. */
 final class Contract {
-	public const RELEASE_VERSION             = '1.0.2';
+	public const RELEASE_VERSION             = '1.0.3';
 	public const APPEARANCE_DEFAULTS         = array(
 		'theme'        => 'dark',
 		'accent'       => '#F6CB49',

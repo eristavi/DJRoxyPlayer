@@ -1,11 +1,11 @@
 /** Deck rendering, presentation state and editor updates.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=1.0.2';
-import { clamp, safeUrl } from './engine-media.js?ver=1.0.2';
-import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=1.0.2';
-import { optional, displayMetadata } from './engine-tracks.js?ver=1.0.2';
-import { sourceKey } from './engine-popup.js?ver=1.0.2';
+import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=1.0.3';
+import { clamp, safeUrl } from './engine-media.js?ver=1.0.3';
+import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=1.0.3';
+import { optional, displayMetadata } from './engine-tracks.js?ver=1.0.3';
+import { sourceKey } from './engine-popup.js?ver=1.0.3';
 
 export function setAppearance(player, value, sync, scheme) {
 	player.appearance = appearance(value);
@@ -88,7 +88,6 @@ export function updateVolume(player) {
 	if (player.deviceVolumeOnly) {
 		const restoreFocus = player.el.ownerDocument.activeElement === player.volumeInput;
 		player.volumeInput.hidden = true;
-		player.deviceVolumeHint.hidden = false;
 		button.setAttribute('aria-describedby',player.deviceVolumeHint.id);
 		if (restoreFocus) button.focus();
 	}
@@ -97,8 +96,8 @@ export function updateVolume(player) {
 		player.volumeMuted = muted;
 		button.innerHTML=icon(muted?'mute':'volume');
 		button.setAttribute('aria-label',label);
-		button.title=label;
 	}
+	button.title = player.deviceVolumeOnly ? label + ' — ' + t('deviceVolume') : label;
 	if(Number(player.volumeInput.value)!==volume)player.volumeInput.value=String(volume);
 	const description=phrase(player.audio.muted?'mutedPercent':'volumePercent',Math.round(volume*100));
 	if(player.volumeInput.getAttribute('aria-valuetext')!==description)player.volumeInput.setAttribute('aria-valuetext',description);

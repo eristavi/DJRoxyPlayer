@@ -376,6 +376,7 @@ with sync_playwright() as playwright:
         for control in ("play","popout","volume"):
             expect(button(single,control)).to_be_visible()
         expect(single.locator(PREFIX+"seek")).to_be_enabled()
+        expect(single.locator(PREFIX+"volume")).to_be_visible()
         assert single.locator(PREFIX+"player").evaluate("el=>el.scrollWidth<=el.clientWidth+2"), "Narrow player overflows"
     single.evaluate("el=>el.style.removeProperty('width')")
     single.screenshot(path=str(OUT/f"{BROWSER}-engine-mobile.png"))
@@ -436,7 +437,7 @@ with sync_playwright() as playwright:
     mobile_slider = slider.bounding_box()
     expect(mute).to_have_css("width","44px")
     mute_target = mute.bounding_box()
-    assert mobile_slider["width"] > 2 * desktop_slider["width"], mobile_slider
+    assert mobile_slider["width"] >= 44, mobile_slider
     assert min(mobile_slider["height"],mute_target["width"],mute_target["height"]) >= 44
     assert deck.locator(PREFIX+"control-bar").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     slider.press("Home")
@@ -514,9 +515,9 @@ with sync_playwright() as playwright:
     expect(phone.locator(PREFIX+"volume")).to_have_attribute("hidden","")
     expect(phone.locator(PREFIX+"volume")).not_to_be_visible()
     hint = phone.locator(PREFIX+"device-volume-hint")
-    expect(hint).to_be_visible()
+    expect(hint).to_be_hidden()
     phone_mute = button(phone,"volume")
-    expect(phone_mute).to_have_accessible_description(hint.inner_text())
+    expect(phone_mute).to_have_accessible_description(hint.text_content())
     expect(phone_mute).to_have_accessible_name("Mute")
     click_play(phone)
     phone_mute.tap()
@@ -526,5 +527,43 @@ with sync_playwright() as playwright:
     assert audio(phone).evaluate("el=>!el.muted&&!el.paused")
     assert phone.locator(PREFIX+"control-bar").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     mobile.close()
+
+    # An Apple mobile browser can report successful volume writes even when
+    # actual output stays fixed. Keep the native setter here to cover that case.
+    iphone = browser.new_context(viewport={"width":390,"height":680},has_touch=True,
+                                 user_agent=playwright.devices["iPhone 13"]["user_agent"])
+    iphone_page = iphone.new_page()
+    iphone_page.goto(ENGINE)
+    inline_playlist = iphone_page.locator("[data-roxyplayer-engine]").nth(1)
+    inline_playlist.evaluate("(el)=>{el.style.width='340px';}")
+    expect(inline_playlist.locator(PREFIX+"volume")).to_be_visible()
+    inline_playlist.locator(PREFIX+"volume").evaluate("""el=>{
+        el.valueAsNumber=.35;
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+    }""")
+    assert .3 < audio(inline_playlist).evaluate("el=>el.volume") < .4
+    with iphone_page.expect_popup(timeout=15000) as opened:
+        button(inline_playlist,"popout").click()
+    iphone_window = opened.value
+    iphone_window.set_viewport_size({"width":390,"height":680})
+    iphone_deck = iphone_window.locator("[data-roxyplayer-window]")
+    expect(iphone_deck.locator(PREFIX+"collection-name")).to_have_text("Engine collection",timeout=20000)
+    expect(iphone_deck.locator(PREFIX+"volume")).to_have_attribute("hidden","")
+    iphone_mute = button(iphone_deck,"volume")
+    expect(iphone_mute).to_be_visible()
+    for control in ("prev","next","shuffle","repeat"):
+        expect(button(iphone_deck,control)).to_be_visible()
+        assert abs(button(iphone_deck,control).evaluate("el=>el.getBoundingClientRect().y+el.offsetHeight/2") -
+                   iphone_mute.evaluate("el=>el.getBoundingClientRect().y+el.offsetHeight/2")) < 1
+    iphone_list = iphone_deck.locator(PREFIX+"track-list")
+    assert iphone_list.bounding_box()["height"] >= 3 * iphone_list.locator(PREFIX+"track-row").first.bounding_box()["height"]
+    button(iphone_deck,"next").click()
+    expect(iphone_deck.locator(PREFIX+"track-title")).to_have_text("Direct URL tone")
+    click_play(iphone_deck)
+    iphone_mute.tap()
+    assert audio(iphone_deck).evaluate("el=>el.muted&&!el.paused")
+    iphone_mute.tap()
+    assert audio(iphone_deck).evaluate("el=>!el.muted&&!el.paused")
+    iphone.close()
     browser.close()
     print(f"{BROWSER}: real audio, waveform, PCM scratch, ID3, baseline geometry, instance isolation, CORS fallback and independent handover passed.",flush=True)

@@ -443,8 +443,9 @@
   .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-volume-group {
     min-width:0;max-width:100%;flex-wrap:wrap;gap:var(--roxyplayer-token-space-3);
   }
-  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-volume:not(:focus) {
-    display:none;
+  .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-volume {
+    inline-size:var(--roxyplayer-token-player-compact-primary-size);
+    max-inline-size:100%;min-block-size:var(--roxyplayer-token-space-24);margin:0;
   }
   .roxyplayer-engine:not(:where(.roxyplayer-popout,.roxyplayer-popout-preview)) > .roxyplayer-player:not(:where(.roxyplayer-popup-player)) .roxyplayer-live-message:not(:empty) {
     padding:0 min(12px,4cqi) 8px;overflow-wrap:anywhere;word-break:normal;
@@ -533,34 +534,31 @@
   }
 }
 
-/* Let the volume group take the space after the transport buttons. Its
- * companion group can wrap without squeezing the slider back to desktop size. */
+/* Let the slider use space left by the transport controls. Wrap only when the
+ * control groups themselves cannot fit together. */
 @container roxyplayer-deck (max-width:420px) {
   .roxyplayer-engine .roxyplayer-status { max-width:65px }
   .roxyplayer-engine .roxyplayer-show-brand .roxyplayer-status { display:none }
   .roxyplayer-engine .roxyplayer-popup-player .roxyplayer-control-bar,
   .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-control-bar { flex-wrap:wrap; }
+  .roxyplayer-engine.roxyplayer-popout .roxyplayer-popup-shell .roxyplayer-popup-player .roxyplayer-control-bar,
+  .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-control-bar { padding-block:var(--roxyplayer-token-space-3); }
   .roxyplayer-engine .roxyplayer-popup-player .roxyplayer-control-group:first-child,
-  .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-control-group:first-child { flex:1 1 100%; }
+  .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-control-group:first-child { flex:1 1 auto; }
   .roxyplayer-engine .roxyplayer-popup-player .roxyplayer-control-group:last-child,
   .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-control-group:last-child { margin-inline-start:auto; }
   .roxyplayer-engine .roxyplayer-popup-player .roxyplayer-volume-group,
   .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-volume-group { flex:1;min-inline-size:0; }
   .roxyplayer-engine .roxyplayer-popup-player .roxyplayer-volume,
   .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-volume {
-    flex:1;min-inline-size:0;block-size:var(--roxyplayer-token-player-compact-primary-size);
-    margin:0;
+    flex:1;min-inline-size:var(--roxyplayer-token-player-compact-primary-size);
+    block-size:var(--roxyplayer-token-player-compact-primary-size);margin:0;
   }
   .roxyplayer-engine .roxyplayer-popup-player [data-roxyplayer-action="volume"],
   .roxyplayer-engine.roxyplayer-popout-preview [data-roxyplayer-action="volume"] {
     inline-size:var(--roxyplayer-token-player-compact-primary-size);
     block-size:var(--roxyplayer-token-player-compact-primary-size);
   }
-}
-.roxyplayer-engine .roxyplayer-device-volume-hint {
-  font-size:var(--roxyplayer-token-font-size-11);
-  color:var(--roxyplayer-player-muted);
-  overflow-wrap:anywhere;
 }
 /* RP-09.3: accessibility and compatibility corrections only. Preserve the
  * locked compact/micro container thresholds and existing control visibility. */
