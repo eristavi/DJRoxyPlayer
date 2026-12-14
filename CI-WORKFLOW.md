@@ -23,3 +23,7 @@ The owner authorized merging PR #49, publishing v1.0.2 and then installing that 
 ## v1.0.3 demo update (RP-13.4)
 
 The owner authorized merging PR #50 and installing v1.0.3 on btcy.eu for iPhone testing before publication. The merge title is `RP-13.4: deploy v1.0.3 to btcy.eu for iPhone testing`. The demo job downloads the exact package verified by promotion and checks the installed version and activation through WordPress. Publication requires a separate authorization after the device tests.
+
+## v1.0.4 demo update (RP-13.5)
+
+The owner authorized merging PR #51 and installing v1.0.4 on btcy.eu to test the Gutenberg Pop-out Player checkbox before publication. The merge title is `RP-13.5: deploy v1.0.4 to btcy.eu for Gutenberg testing`. Deployment uses the ZIP verified by promotion and checks the installed version and activation through WordPress.
