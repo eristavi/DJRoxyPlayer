@@ -427,9 +427,14 @@ with sync_playwright() as playwright:
     slider = deck.locator(PREFIX+"volume")
     desktop_slider = slider.bounding_box()
     assert desktop_slider["width"] == 60 and desktop_slider["height"] == 3, desktop_slider
+    mute = button(deck,"volume")
+    mute.click()
+    assert audio(deck).evaluate("el=>el.muted&&!el.paused")
+    mute.click()
+    assert audio(deck).evaluate("el=>!el.muted&&!el.paused")
     popup.set_viewport_size({"width":320,"height":740})
     mobile_slider = slider.bounding_box()
-    mute = button(deck,"volume")
+    expect(mute).to_have_css("width","44px")
     mute_target = mute.bounding_box()
     assert mobile_slider["width"] > 2 * desktop_slider["width"], mobile_slider
     assert min(mobile_slider["height"],mute_target["width"],mute_target["height"]) >= 44
