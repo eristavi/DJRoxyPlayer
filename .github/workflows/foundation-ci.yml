@@ -255,8 +255,8 @@ jobs:
     if: >-
       github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'RP-13.3: publish v1.0.2 and deploy to btcy.eu')
-    needs: public-release
+      startsWith(github.event.head_commit.message, 'RP-13.4: deploy v1.0.3 to btcy.eu for iPhone testing')
+    needs: promotion
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -279,6 +279,7 @@ jobs:
         run: |
           set -euo pipefail
           version="$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')"
+          test "$version" = 1.0.3
           python3 tools/demo-deploy.py --target "verified-dist/roxyplayer-lite-$version.zip"
 
   public-release:

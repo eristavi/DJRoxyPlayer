@@ -3,10 +3,10 @@
  * ID3 and scratch algorithms adapted from immutable Baseline 01 (MIT).
  * Native HTML audio remains independent of optional byte analysis.
  */
-import { WAVEFORM_POINTS, MAX_TRACKS as PLAYLIST_LIMIT, MP3_MAX_TAG_BYTES, REST_NAMESPACE, WAVEFORM_ROUTE } from './contract.js?ver=1.0.2';
+import { WAVEFORM_POINTS, MAX_TRACKS as PLAYLIST_LIMIT, MP3_MAX_TAG_BYTES, REST_NAMESPACE, WAVEFORM_ROUTE } from './contract.js?ver=1.0.3';
 
-import { clamp, safeUrl, canProbeUrl, waveformDurationMatches } from './media-utils.js?ver=1.0.2';
-import { cancelBody, createOptionalQueue, withTimeout, validateRange, readBoundedBlob, awaitWithTimeout } from './media-io.js?ver=1.0.2';
+import { clamp, safeUrl, canProbeUrl, waveformDurationMatches } from './media-utils.js?ver=1.0.3';
+import { cancelBody, createOptionalQueue, withTimeout, validateRange, readBoundedBlob, awaitWithTimeout } from './media-io.js?ver=1.0.3';
 
 // Maintain existing module consumers while lightweight helpers remain
 // independently importable by workers and future extracted controllers.
@@ -23,6 +23,14 @@ export const SCRATCH_MAX_BYTES = 128 * 1024 * 1024;
 
 export const DEFAULT_PLAYBACK_VOLUME = .8;
 
+/** Apple mobile browsers can reflect element volume without adjusting output. */
+export function usesDeviceMediaVolume(navigator) {
+	const { userAgent, platform, maxTouchPoints } = navigator;
+	return /\b(?:iPhone|iPad|iPod)\b/i.test(userAgent)
+		|| /^(?:iPhone|iPad|iPod)/i.test(platform)
+		|| (platform === 'MacIntel' && maxTouchPoints > 1);
+}
+
 export function setMediaVolume(audio, volume) {
 	try {
 		audio.volume = volume;
@@ -38,7 +46,7 @@ export function setMediaVolume(audio, volume) {
 const MAX_ID3_BYTES = MP3_MAX_TAG_BYTES;
 let metadataParser;
 function loadMetadataParser() {
-	return metadataParser ||= import('./engine-metadata.js?ver=1.0.2').catch(error => {
+	return metadataParser ||= import('./engine-metadata.js?ver=1.0.3').catch(error => {
 		metadataParser = null;
 		throw error;
 	});
