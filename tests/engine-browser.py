@@ -443,12 +443,14 @@ with sync_playwright() as playwright:
     assert audio(deck).evaluate("el=>el.volume") == 0
     mute.click()
     assert audio(deck).evaluate("el=>el.volume>0&&!el.muted&&!el.paused")
-    slider.press("End")
-    assert audio(deck).evaluate("el=>el.volume") == 1
+    slider.click(position={"x":mobile_slider["width"]/3,"y":mobile_slider["height"]/2})
+    chosen_volume = audio(deck).evaluate("el=>el.volume")
+    assert .2 < chosen_volume < .5, chosen_volume
     mute.click()
     assert audio(deck).evaluate("el=>el.muted&&!el.paused")
     mute.click()
-    assert audio(deck).evaluate("el=>el.volume===1&&!el.muted&&!el.paused")
+    assert audio(deck).evaluate("el=>!el.muted&&!el.paused")
+    assert audio(deck).evaluate("el=>el.volume") == chosen_volume
     popup.set_viewport_size({"width":460,"height":670})
     before=audio(deck).evaluate("el=>el.currentTime")
     button(single,"popout").click()
