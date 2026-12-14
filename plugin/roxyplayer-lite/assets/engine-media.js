@@ -26,7 +26,8 @@ export const DEFAULT_PLAYBACK_VOLUME = .8;
 export function setMediaVolume(audio, volume) {
 	try {
 		audio.volume = volume;
-		return audio.volume === volume;
+		// Some native media backends round the stored volume to float precision.
+		return Math.fround(audio.volume) === Math.fround(volume);
 	} catch {
 		return false;
 	}
