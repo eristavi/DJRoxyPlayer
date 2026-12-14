@@ -221,5 +221,59 @@ with sync_playwright() as playwright:
     public_probe.goto(BASE)
     assert public_probe.locator("#roxyplayer-playlists-css,#roxyplayer-playlists-js").count() == 0
     assert not errors, errors
+    # Toggle one launcher in the native block inspector and save the post.
+    # The second launcher represents an existing block without the new attribute.
+    launcher_id = os.environ["RP_CI_LAUNCHER_PAGE"]
+    editor_url = f"{BASE}/wp-admin/post.php?post={launcher_id}&action=edit"
+    editor = context.new_page()
+
+    def select_launcher(index):
+        editor.wait_for_function("""() => wp.data.select('core/block-editor')?.getBlocks()
+            .filter(block => block.name === 'roxyplayer/popout-player').length === 2""")
+        editor.evaluate("""index => {
+            wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
+            const block = wp.data.select('core/block-editor').getBlocks()[index];
+            wp.data.dispatch('core/block-editor').selectBlock(block.clientId);
+            wp.data.dispatch('core/interface').enableComplementaryArea('core/edit-post', 'edit-post/block');
+        }""", index)
+
+    editor.goto(editor_url, wait_until="domcontentloaded")
+    select_launcher(0)
+    status_checkbox = editor.get_by_role("checkbox", name="Show pop-out status messages", exact=True)
+    expect(status_checkbox).to_be_checked()
+    status_checkbox.uncheck()
+    expect(status_checkbox).not_to_be_checked()
+    editor.evaluate("() => wp.data.dispatch('core/editor').savePost()")
+    editor.reload(wait_until="domcontentloaded")
+    select_launcher(0)
+    expect(status_checkbox).not_to_be_checked()
+    select_launcher(1)
+    expect(status_checkbox).to_be_checked()
+    editor.close()
+
+    launcher_page = browser.new_page(viewport={"width": 900, "height": 700})
+    launcher_page.goto(f"{BASE}/?page_id={launcher_id}")
+    launchers = launcher_page.locator("[data-roxyplayer-launcher]")
+    expect(launchers).to_have_count(2)
+    quiet, default = launchers.nth(0), launchers.nth(1)
+    quiet_status = quiet.get_by_role("status")
+    expect(quiet.get_by_role("button")).to_be_enabled()
+    quiet_height = quiet.bounding_box()["height"]
+    with launcher_page.expect_popup(timeout=15000) as opened:
+        quiet.get_by_role("button").click()
+    popup = opened.value
+    expect(popup.locator(".roxyplayer-track-title")).not_to_be_empty(timeout=20000)
+    popup.close()
+
+    launcher_page.evaluate("window.open = () => null")
+    quiet.get_by_role("button").click()
+    expect(quiet_status).to_contain_text("Your browser blocked the pop-out.")
+    expect(quiet_status).to_have_css("clip-path", "inset(50%)")
+    assert quiet.bounding_box()["height"] == quiet_height
+    default.get_by_role("button").click()
+    default_status = default.get_by_role("status")
+    expect(default_status).to_contain_text("Your browser blocked the pop-out.")
+    expect(default_status).to_have_css("clip-path", "none")
+    expect(default_status).to_be_visible()
     browser.close()
     print(f"{BROWSER}: native media, persistence, mixed sources, restore artwork, ordering, deletion, reference geometry, responsive layout and isolation passed.")

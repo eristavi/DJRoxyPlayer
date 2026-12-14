@@ -22,8 +22,8 @@ from runtime_inventory import runtime_files
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
 TARGET = json.loads((Path(__file__).resolve().parents[1] / "config" / "contract.json").read_text())["RELEASE_VERSION"]
-# The native plugin list confirmed this version on the demo after RP-13.3.
-PREVIOUS = "1.0.2"
+# The native plugin list confirmed this version on the demo after RP-13.4.
+PREVIOUS = "1.0.3"
 ALLOWED_PRIOR = (PREVIOUS,)
 LIMIT = 8 * 1024 * 1024
 

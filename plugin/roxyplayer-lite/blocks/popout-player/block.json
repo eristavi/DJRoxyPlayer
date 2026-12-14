@@ -67,6 +67,10 @@
       ],
       "default": "button"
     },
+    "showStatus": {
+      "type": "boolean",
+      "default": true
+    },
     "buttonText": {
       "type": "string"
     },

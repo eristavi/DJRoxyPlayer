@@ -1,5 +1,9 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.4
+
+* Add a per-block checkbox to show or hide the status messages beneath the Pop-out Player launcher.
+
 ## 1.0.3
 
 * Restore volume sliders in compact embedded players. Keep mute available in the iPhone and iPad pop-out and give the playlist more room by keeping the controls together.
