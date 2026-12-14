@@ -1,5 +1,9 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.2
+
+* Improve pop-out volume on small screens with a larger slider on supported browsers, device-volume guidance where the browser blocks audio level changes, and a separate mute control.
+
 ## 1.0.1
 
 * RP-13.2: resolve a native media track's default title from its embedded song title, not the attachment post title. Expose the stored title to the authorized native media picker; use the filename when no nonblank tag exists and preserve explicit overrides.

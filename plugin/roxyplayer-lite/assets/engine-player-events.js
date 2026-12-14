@@ -1,9 +1,9 @@
 /** Native audio, control, keyboard and lifetime-scoped event bindings.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { mediaErrorCode } from './engine-messages.js?ver=1.0.1';
-import { clamp, forgetFile, waveformDurationMatches } from './engine-media.js?ver=1.0.1';
-import { knownDuration } from './engine-tracks.js?ver=1.0.1';
+import { mediaErrorCode } from './engine-messages.js?ver=1.0.2';
+import { clamp, forgetFile, waveformDurationMatches, DEFAULT_PLAYBACK_VOLUME, setMediaVolume } from './engine-media.js?ver=1.0.2';
+import { knownDuration } from './engine-tracks.js?ver=1.0.2';
 
 export function bind(player, scheme) {
 	if (player.list && player.deferRowArtwork) {
@@ -29,11 +29,14 @@ export function bind(player, scheme) {
 		else if (action === 'prev') player.move(-1);
 		else if (action === 'next') player.move(1);
 		else if (action === 'volume') {
-			if (player.audio.volume === 0) {
-				try {player.audio.volume=.8;} catch {}
-				player.audio.muted=false;
-				if(player.audio.volume===0)player.setMessage('deviceVolume');
-			} else player.audio.muted=!player.audio.muted;
+			if (!player.deviceVolumeOnly && player.audio.volume === 0) {
+				const restored = setMediaVolume(player.audio,DEFAULT_PLAYBACK_VOLUME);
+				player.audio.muted = false;
+				if (!restored) {
+					if (player.deviceVolumeHint) player.deviceVolumeOnly = true;
+					else player.setMessage('deviceVolume');
+				}
+			} else player.audio.muted = !player.audio.muted;
 			player.updateVolume();
 		} else if (action === 'repeat') {
 			player.loop=!player.loop; player.toggleButton('repeat',player.loop);
@@ -43,12 +46,12 @@ export function bind(player, scheme) {
 	});
 	player.on(player.seekInput,'input',()=>player.seek(player.duration*Number(player.seekInput.value)/1000,true));
 	player.on(player.volumeInput,'input',()=>{
-		const requested=Number(player.volumeInput.value);
-		if(!Number.isFinite(requested))return;
-		try {player.audio.volume=clamp(requested,0,1);} catch {}
-		player.audio.muted=false;
-		if(Math.abs(player.audio.volume-requested)>.011)
-			player.setMessage('deviceVolume');
+		if (player.deviceVolumeOnly) return;
+		const requested = player.volumeInput.valueAsNumber;
+		if (!Number.isFinite(requested)) return;
+		if (setMediaVolume(player.audio,requested)) player.audio.muted = false;
+		else if (player.deviceVolumeHint) player.deviceVolumeOnly = true;
+		else player.setMessage('deviceVolume');
 		player.updateVolume();
 	});
 	player.on(player.audio,'volumechange',()=>{if(!player.disposed)player.updateVolume();});

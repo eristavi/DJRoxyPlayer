@@ -15,3 +15,7 @@ The owner separately authorized v1.0.0 publication on 13 December 2026. A truste
 ## v1.0.1 maintenance release (RP-13.2)
 
 Owner authorized merge and public publication on 13 December 2026. The same full exact-tree acceptance, verified ZIP/checksum, immutable tag and downloaded draft-asset verification gates apply. The authorized publication title is `RP-13.2: publish approved RoxyPlayer Lite v1.0.1`. Only the version-specific release job changes; previous releases remain immutable and no live site installation is authorized.
+
+## v1.0.2 maintenance release and demo update (RP-13.3)
+
+The owner authorized merging PR #49, publishing v1.0.2 and then installing that version on btcy.eu. The merge title is `RP-13.3: publish v1.0.2 and deploy to btcy.eu`. The demo job runs after public release succeeds and installs the same ZIP verified against PR acceptance. It checks the archive identity, installed version and activation through WordPress.

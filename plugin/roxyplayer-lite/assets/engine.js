@@ -2,19 +2,19 @@
  * Shared RoxyPlayer Lite player. Baseline 01 control geometry, transport,
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
-import { t } from './engine-messages.js?ver=1.0.1';
-import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis } from './engine-media.js?ver=1.0.1';
-import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=1.0.1';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=1.0.1';
-import { Launcher } from './engine-launcher-controller.js?ver=1.0.1';
-import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=1.0.1';
-import * as events from './engine-player-events.js?ver=1.0.1';
-import * as render from './engine-player-render.js?ver=1.0.1';
-import * as transport from './engine-player-transport.js?ver=1.0.1';
-import * as analysis from './engine-player-analysis.js?ver=1.0.1';
-import * as scratch from './engine-player-scratch.js?ver=1.0.1';
-export { localTrack } from './engine-tracks.js?ver=1.0.1';
-export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=1.0.1';
+import { t } from './engine-messages.js?ver=1.0.2';
+import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis, DEFAULT_PLAYBACK_VOLUME, setMediaVolume } from './engine-media.js?ver=1.0.2';
+import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=1.0.2';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=1.0.2';
+import { Launcher } from './engine-launcher-controller.js?ver=1.0.2';
+import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=1.0.2';
+import * as events from './engine-player-events.js?ver=1.0.2';
+import * as render from './engine-player-render.js?ver=1.0.2';
+import * as transport from './engine-player-transport.js?ver=1.0.2';
+import * as analysis from './engine-player-analysis.js?ver=1.0.2';
+import * as scratch from './engine-player-scratch.js?ver=1.0.2';
+export { localTrack } from './engine-tracks.js?ver=1.0.2';
+export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=1.0.2';
 
 const players = new Set();
 const pauseOthers = current => players.forEach(player => { if (player !== current) player.pause(); });
@@ -73,10 +73,17 @@ class Player {
 			this.updateWindowCaption();
 			return;
 		}
-		this.el.innerHTML = markup(this.id,this.playlist,this.popup || this.windowPreview);
+		const popoutDeck = this.popup || this.windowPreview;
+		this.el.innerHTML = markup(this.id,this.playlist,popoutDeck);
 		this.audio = $('audio',this.el);
-		// Some mobile browsers expose volume but restrict programmatic changes.
-		try {this.audio.volume = Number.isFinite(config.volume) ? clamp(config.volume,0,1) : .8;} catch {}
+		const volume = Number.isFinite(config.volume) ? clamp(config.volume,0,1) : DEFAULT_PLAYBACK_VOLUME;
+		// Probe a distinct value if the transfer already matches native volume.
+		// There is no source attached while the probe and initialization run.
+		const needsProbe = popoutDeck && this.audio.volume === volume;
+		const probeVolume = volume === DEFAULT_PLAYBACK_VOLUME ? 1 : DEFAULT_PLAYBACK_VOLUME;
+		const volumeWritable = !needsProbe || setMediaVolume(this.audio,probeVolume);
+		const volumeApplied = setMediaVolume(this.audio,volume);
+		this.deviceVolumeOnly = popoutDeck && (!volumeWritable || !volumeApplied);
 		this.audio.muted = !!config.muted;
 		this.wave = $(sel('wave-svg'),this.el);
 		this.vinyl = $(sel('art'),this.el);
@@ -92,7 +99,7 @@ class Player {
 		this.coverHolder.classList.add(cls('art-local'));
 		this.playButton = $('[data-roxyplayer-action="play"]',this.el);
 		this.volumeInput = $(sel('volume'),this.el);
-		this.volumeInput.value = this.audio.volume;
+		this.deviceVolumeHint = $(sel('device-volume-hint'),this.el);
 		this.list = $(sel('track-list'),this.el);
 		const view = this.el.ownerDocument.defaultView || window;
 		this.deferRowArtwork = 'IntersectionObserver' in view;
@@ -261,7 +268,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=1.0.1';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=1.0.2';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {

@@ -1,11 +1,11 @@
 /** Deck rendering, presentation state and editor updates.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=1.0.1';
-import { clamp, safeUrl } from './engine-media.js?ver=1.0.1';
-import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=1.0.1';
-import { optional, displayMetadata } from './engine-tracks.js?ver=1.0.1';
-import { sourceKey } from './engine-popup.js?ver=1.0.1';
+import { t, phrase, trackCount, statusText, messageText } from './engine-messages.js?ver=1.0.2';
+import { clamp, safeUrl } from './engine-media.js?ver=1.0.2';
+import { $, fmt, icon, rowMarkup, paintCover, drawWave, appearance, paintAppearance, WAVEFORM_VIEW_WIDTH, cls, sel } from './engine-view.js?ver=1.0.2';
+import { optional, displayMetadata } from './engine-tracks.js?ver=1.0.2';
+import { sourceKey } from './engine-popup.js?ver=1.0.2';
 
 export function setAppearance(player, value, sync, scheme) {
 	player.appearance = appearance(value);
@@ -83,7 +83,15 @@ export function toggleButton(player, name,on) {
 }
 export function updateVolume(player) {
 	const button=$('[data-roxyplayer-action="volume"]',player.el);
-	const volume=player.audio.volume,muted=player.audio.muted||volume===0;
+	const volume = player.audio.volume;
+	const muted = player.audio.muted || (!player.deviceVolumeOnly && volume === 0);
+	if (player.deviceVolumeOnly) {
+		const restoreFocus = player.el.ownerDocument.activeElement === player.volumeInput;
+		player.volumeInput.hidden = true;
+		player.deviceVolumeHint.hidden = false;
+		button.setAttribute('aria-describedby',player.deviceVolumeHint.id);
+		if (restoreFocus) button.focus();
+	}
 	const label=t(muted?'unmute':'mute');
 	if(player.volumeMuted !== muted || button.getAttribute('aria-label')!==label) {
 		player.volumeMuted = muted;

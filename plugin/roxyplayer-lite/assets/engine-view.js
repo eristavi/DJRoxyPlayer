@@ -2,8 +2,8 @@
  * Shared presentation from Baseline 01. Static approved markup and SVGs only.
  * Dynamic strings are escaped or set through textContent.
  */
-import { t } from './engine-messages.js?ver=1.0.1';
-import { N } from './engine-media.js?ver=1.0.1';
+import { t } from './engine-messages.js?ver=1.0.2';
+import { N } from './engine-media.js?ver=1.0.2';
 export const WAVEFORM_VIEW_WIDTH = 720;
 export const cls = name => 'roxyplayer-' + name;
 export const sel = name => '.' + cls(name);
@@ -69,7 +69,9 @@ export function markup(id, playlist, popup = false) {
 		`${playlist?button('prev',t('previous')):button('back',t('back'),'jump-btn')}${playlist?button('next',t('next')):button('forward',t('forward'),'jump-btn')}`,
 		`<span class="roxyplayer-tiny-divider"></span>`,
 		`<div class="roxyplayer-volume-group">${button('volume',t('mute'))}`,
-		`<input class="roxyplayer-volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="${esc(t('volume'))}"></div></div>`,
+		`<input class="roxyplayer-volume" type="range" min="0" max="1" step="0.01" aria-label="${esc(t('volume'))}">`,
+		popup ? `<span id="${id}-device-volume" class="roxyplayer-device-volume-hint" hidden>${esc(t('deviceVolume'))}</span>` : '',
+		`</div></div>`,
 		`<div class="roxyplayer-control-group"><span class="roxyplayer-status"></span>${playlist?button('shuffle',t('shuffle')):''}`,
 		`${button('repeat',t('repeat'))}${!popup?button('popout',t('popout'),'popout-icon'):''}`,
 		`<span class="roxyplayer-format"></span><span class="roxyplayer-credit">${icon('logo',15)} Roxy Player</span></div></div>`,
@@ -92,7 +94,7 @@ export function rowMarkup(t, i) {
 	].join('');
 }
 
-export { paintCover } from './engine-artwork.js?ver=1.0.1';
+export { paintCover } from './engine-artwork.js?ver=1.0.2';
 
 export function drawWave(wave, t, id, waveStyle) {
 	const uid = id + '-clip';
@@ -123,4 +125,4 @@ export function drawWave(wave, t, id, waveStyle) {
 	].join('');
 }
 
-export { palettes, defaults, appearanceOverrides, resolveAppearance, appearance, paintAppearance } from './engine-appearance.js?ver=1.0.1';
+export { palettes, defaults, appearanceOverrides, resolveAppearance, appearance, paintAppearance } from './engine-appearance.js?ver=1.0.2';

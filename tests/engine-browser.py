@@ -424,6 +424,34 @@ with sync_playwright() as playwright:
     assert audio(deck).evaluate("el=>el.currentTime")>=2.8
     assert popup.evaluate("""()=>{const transfers=window.__rpciMessages.filter(m=>m.type==='transfer');return transfers.length>0&&transfers.every(m=>m.state.tracks.length>0&&m.state.tracks.every(t=>!('url' in t)&&!('embeddedUrl' in t)&&!String(t.src||'').startsWith('blob:')));}""")
     popup.screenshot(path=str(OUT/f"{BROWSER}-engine-popout.png"))
+    slider = deck.locator(PREFIX+"volume")
+    desktop_slider = slider.bounding_box()
+    assert desktop_slider["width"] == 60 and desktop_slider["height"] == 3, desktop_slider
+    mute = button(deck,"volume")
+    mute.click()
+    assert audio(deck).evaluate("el=>el.muted&&!el.paused")
+    mute.click()
+    assert audio(deck).evaluate("el=>!el.muted&&!el.paused")
+    popup.set_viewport_size({"width":320,"height":740})
+    mobile_slider = slider.bounding_box()
+    expect(mute).to_have_css("width","44px")
+    mute_target = mute.bounding_box()
+    assert mobile_slider["width"] > 2 * desktop_slider["width"], mobile_slider
+    assert min(mobile_slider["height"],mute_target["width"],mute_target["height"]) >= 44
+    assert deck.locator(PREFIX+"control-bar").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    slider.press("Home")
+    assert audio(deck).evaluate("el=>el.volume") == 0
+    mute.click()
+    assert audio(deck).evaluate("el=>el.volume>0&&!el.muted&&!el.paused")
+    slider.click(position={"x":mobile_slider["width"]/3,"y":mobile_slider["height"]/2})
+    chosen_volume = audio(deck).evaluate("el=>el.volume")
+    assert .2 < chosen_volume < .5, chosen_volume
+    mute.click()
+    assert audio(deck).evaluate("el=>el.muted&&!el.paused")
+    mute.click()
+    assert audio(deck).evaluate("el=>!el.muted&&!el.paused")
+    assert audio(deck).evaluate("el=>el.volume") == chosen_volume
+    popup.set_viewport_size({"width":460,"height":670})
     before=audio(deck).evaluate("el=>el.currentTime")
     button(single,"popout").click()
     expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
@@ -467,5 +495,36 @@ with sync_playwright() as playwright:
     other_page=context.new_page()
     other_page.goto(BASE)
     assert other_page.locator("#roxyplayer-engine-css,script[src*='/assets/engine.js']").count()==0
+    # Simulate the native volume setter being ignored, including a handover
+    # already at the browser's default volume. Native playback and mute stay real.
+    mobile = browser.new_context(viewport={"width":320,"height":740},has_touch=True)
+    mobile.add_init_script("""Object.defineProperty(HTMLMediaElement.prototype,'volume',{
+        ...Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'volume'),
+        set() {}
+    });""")
+    phone_page = mobile.new_page()
+    phone_page.goto(ENGINE)
+    phone_source = phone_page.locator("[data-roxyplayer-engine]").first
+    with phone_page.expect_popup(timeout=15000) as opened:
+        button(phone_source,"popout").click()
+    phone_window = opened.value
+    phone_window.set_viewport_size({"width":320,"height":740})
+    phone = phone_window.locator("[data-roxyplayer-window]")
+    expect(phone.locator(PREFIX+"track-title")).to_have_text("Approved test tone",timeout=20000)
+    expect(phone.locator(PREFIX+"volume")).to_have_attribute("hidden","")
+    expect(phone.locator(PREFIX+"volume")).not_to_be_visible()
+    hint = phone.locator(PREFIX+"device-volume-hint")
+    expect(hint).to_be_visible()
+    phone_mute = button(phone,"volume")
+    expect(phone_mute).to_have_accessible_description(hint.inner_text())
+    expect(phone_mute).to_have_accessible_name("Mute")
+    click_play(phone)
+    phone_mute.tap()
+    expect(phone_mute).to_have_accessible_name("Unmute")
+    assert audio(phone).evaluate("el=>el.muted&&!el.paused")
+    phone_mute.tap()
+    assert audio(phone).evaluate("el=>!el.muted&&!el.paused")
+    assert phone.locator(PREFIX+"control-bar").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    mobile.close()
     browser.close()
     print(f"{BROWSER}: real audio, waveform, PCM scratch, ID3, baseline geometry, instance isolation, CORS fallback and independent handover passed.",flush=True)
