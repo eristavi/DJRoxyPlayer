@@ -556,7 +556,9 @@ with sync_playwright() as playwright:
         assert abs(button(iphone_deck,control).evaluate("el=>el.getBoundingClientRect().y+el.offsetHeight/2") -
                    iphone_mute.evaluate("el=>el.getBoundingClientRect().y+el.offsetHeight/2")) < 1
     iphone_list = iphone_deck.locator(PREFIX+"track-list")
-    assert iphone_list.bounding_box()["height"] >= 3 * iphone_list.locator(PREFIX+"track-row").first.bounding_box()["height"]
+    list_height = iphone_list.bounding_box()["height"]
+    row_height = iphone_list.locator(PREFIX+"track-row").first.bounding_box()["height"]
+    assert list_height >= 3 * row_height, (list_height,row_height)
     button(iphone_deck,"next").click()
     expect(iphone_deck.locator(PREFIX+"track-title")).to_have_text("Direct URL tone")
     click_play(iphone_deck)

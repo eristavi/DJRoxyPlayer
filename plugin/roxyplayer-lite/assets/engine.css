@@ -539,6 +539,11 @@
 @container roxyplayer-deck (max-width:420px) {
   .roxyplayer-engine .roxyplayer-status { max-width:65px }
   .roxyplayer-engine .roxyplayer-show-brand .roxyplayer-status { display:none }
+  .roxyplayer-engine .roxyplayer-popup-shell .roxyplayer-popup-player.roxyplayer-playlist .roxyplayer-art {
+    --roxyplayer-playlist-art-limit:min(36cqi,18dvh);
+    max-inline-size:var(--roxyplayer-playlist-art-limit);
+    max-block-size:var(--roxyplayer-playlist-art-limit);
+  }
   .roxyplayer-engine .roxyplayer-popup-player .roxyplayer-control-bar,
   .roxyplayer-engine.roxyplayer-popout-preview .roxyplayer-control-bar { flex-wrap:wrap; }
   .roxyplayer-engine.roxyplayer-popout .roxyplayer-popup-shell .roxyplayer-popup-player .roxyplayer-control-bar,
