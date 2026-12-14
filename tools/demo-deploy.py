@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import io
 import http.cookiejar
+import json
 import os
 from pathlib import Path
 import re
@@ -20,10 +21,10 @@ from runtime_inventory import runtime_files
 
 ORIGIN = "https://btcy.eu"
 PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
-TARGET = "0.0.39"
-PREVIOUS = "0.0.38"
-# Native installation of 0.0.38 was confirmed. Retain the exact version guard.
-ALLOWED_PRIOR = (PREVIOUS,)
+TARGET = json.loads((Path(__file__).resolve().parents[1] / "config" / "contract.json").read_text())["RELEASE_VERSION"]
+PREVIOUS = "0.0.39"
+# Accept the last verified demo builds and the public builds available for manual installation.
+ALLOWED_PRIOR = ("0.0.38", PREVIOUS, "1.0.0", "1.0.1")
 LIMIT = 8 * 1024 * 1024
 
 
@@ -361,7 +362,7 @@ class Client:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Direct demo plugin installation, without CI.")
+    parser = argparse.ArgumentParser(description="Install the verified RoxyPlayer Lite package on the demo.")
     parser.add_argument("--target", type=Path, required=True)
     args = parser.parse_args()
     require(os.environ.get("WP_WEBSITE", "").strip().rstrip("/") == ORIGIN,

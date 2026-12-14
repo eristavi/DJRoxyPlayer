@@ -96,7 +96,7 @@ Enjoy the music.
 
 RoxyPlayer Lite is distributed under GPL-2.0-or-later. Explore the [source code](https://github.com/eristavi/RoxyPlayer), read the [user guide](https://github.com/eristavi/RoxyPlayer/blob/main/docs/USER-GUIDE.md), or [report an issue](https://github.com/eristavi/RoxyPlayer/issues). Feedback and contributions are welcome.
 
-Available on GitHub Releases. [Download the plugin and checksum](https://github.com/eristavi/RoxyPlayer/releases/tag/v1.0.1). Not a WordPress.org directory listing.
+Available on GitHub Releases. [Download the plugin and checksum](https://github.com/eristavi/RoxyPlayer/releases/latest). Not a WordPress.org directory listing.
 
 == Installation ==
 
@@ -138,7 +138,7 @@ Deactivation and default uninstall preserve plugin data. An explicit Settings pr
 
 = What has been tested? =
 
-Full automated WordPress, PHP, database and three-browser CI and exact-package verification are release gates. Additional manual hosting, accessibility and edge-case checks remain open. See the [release notes](https://github.com/eristavi/RoxyPlayer/releases/tag/v1.0.1). Test in staging before upgrading.
+Full automated WordPress, PHP, database and three-browser CI and exact-package verification are release gates. Additional manual hosting, accessibility and edge-case checks remain open. See the [release notes](https://github.com/eristavi/RoxyPlayer/releases/latest). Test in staging before upgrading.
 
 == Privacy ==
 
