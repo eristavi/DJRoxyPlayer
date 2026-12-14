@@ -2,8 +2,8 @@
  * Shared frontend/editor launcher presentation. All dynamic text and image
  * URLs are assigned through DOM APIs. No audio or hidden deck is created.
  */
-import { safeUrl } from './engine-media.js?ver=1.0.3';
-import { icon } from './engine-view.js?ver=1.0.3';
+import { safeUrl } from './engine-media.js?ver=1.0.4';
+import { icon } from './engine-view.js?ver=1.0.4';
 
 const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '';
 const choice = (value, options, fallback) => options.includes(value) ? value : fallback;
@@ -30,6 +30,7 @@ export function launcherSettings(input, accent) {
 		artStyle: choice(input.artStyle,rules.artStyles,defaults.artStyle),
 		artSize: size,
 		position: choice(input.position,rules.positions,defaults.position),
+		showStatus: input.showStatus !== false,
 		color, ink: contrastingInk(color), accent, accentInk: contrastingInk(accent),
 		imageUrl: safeUrl(input.imageUrl), brandUrl: safeUrl(input.brandUrl), labels: rules.labels,
 	};
@@ -48,6 +49,7 @@ export function createLauncherView(root, settings, source, open, signal) {
 	button.disabled = !source.available;
 	frame.append(button);
 	const status = make('p','status');
+	status.classList.toggle('roxyplayer-launcher-status-hidden',!settings.showStatus);
 	status.setAttribute('role','status');
 	status.setAttribute('aria-live','polite');
 	mount.replaceChildren(frame,status);

@@ -80,7 +80,11 @@
 .roxyplayer-launcher button:disabled { opacity:.55;cursor:not-allowed; }
 .roxyplayer-launcher button:focus-visible { outline:2px solid currentColor;outline-offset:4px;box-shadow:0 0 0 2px Canvas; }
 .roxyplayer-launcher .roxyplayer-launcher-status { font:13px/1.5 var(--roxyplayer-token-font-system-stack);color:inherit;margin:var(--roxyplayer-token-space-10) 0 0;overflow-wrap:anywhere; }
-.roxyplayer-launcher .roxyplayer-launcher-status:empty { display:none; }
+/* Keep the live region available to assistive technology without taking up space. */
+.roxyplayer-launcher .roxyplayer-launcher-status:is(:empty,.roxyplayer-launcher-status-hidden) {
+	position:absolute;inline-size:1px;block-size:1px;padding:0;margin:0;border:0;
+	overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
 @media(max-width:640px) {
 	.roxyplayer-launcher .roxyplayer-launcher-button { padding:13px var(--roxyplayer-token-space-18);font-size:var(--roxyplayer-token-font-size-14); }
 	.roxyplayer-launcher .roxyplayer-launcher-button[data-size="large"] { padding:var(--roxyplayer-token-space-16) var(--roxyplayer-token-space-23);font-size:var(--roxyplayer-token-font-size-17); }

@@ -239,17 +239,18 @@ final class Blocks {
 		$art_size  = $attributes['artSize'] ?? $defaults['artSize'];
 		$art_size  = is_int( $art_size ) && $art_size >= $rules['artMin'] && $art_size <= $rules['artMax'] && 0 === ( $art_size - $rules['artMin'] ) % $rules['artStep'] ? $art_size : $defaults['artSize'];
 		$launcher  = array(
-			'type'     => self::launcher_choice( $attributes['launcherType'] ?? null, $rules['types'], $defaults['type'] ),
-			'text'     => $text,
-			'size'     => self::launcher_choice( $attributes['buttonSize'] ?? null, $rules['sizes'], $defaults['size'] ),
-			'radius'   => self::launcher_choice( $attributes['buttonRadius'] ?? null, $rules['radii'], $defaults['radius'] ),
-			'color'    => is_string( $color ) && 7 === strlen( $color ) ? $color : '',
-			'artStyle' => self::launcher_choice( $attributes['artStyle'] ?? null, $rules['artStyles'], $defaults['artStyle'] ),
-			'artSize'  => $art_size,
-			'position' => self::launcher_choice( $attributes['launcherPosition'] ?? null, $rules['positions'], $defaults['position'] ),
-			'imageUrl' => 'artwork' === ( $attributes['launcherType'] ?? '' ) && 'custom' === ( $attributes['artStyle'] ?? '' ) ? $source->image( self::id( $attributes['launcherArtworkId'] ?? 0 ), false ) : '',
-			'brandUrl' => plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' ),
-			'rules'    => $rules,
+			'type'       => self::launcher_choice( $attributes['launcherType'] ?? null, $rules['types'], $defaults['type'] ),
+			'text'       => $text,
+			'size'       => self::launcher_choice( $attributes['buttonSize'] ?? null, $rules['sizes'], $defaults['size'] ),
+			'radius'     => self::launcher_choice( $attributes['buttonRadius'] ?? null, $rules['radii'], $defaults['radius'] ),
+			'color'      => is_string( $color ) && 7 === strlen( $color ) ? $color : '',
+			'artStyle'   => self::launcher_choice( $attributes['artStyle'] ?? null, $rules['artStyles'], $defaults['artStyle'] ),
+			'artSize'    => $art_size,
+			'position'   => self::launcher_choice( $attributes['launcherPosition'] ?? null, $rules['positions'], $defaults['position'] ),
+			'imageUrl'   => 'artwork' === ( $attributes['launcherType'] ?? '' ) && 'custom' === ( $attributes['artStyle'] ?? '' ) ? $source->image( self::id( $attributes['launcherArtworkId'] ?? 0 ), false ) : '',
+			'brandUrl'   => plugins_url( 'assets/brand.svg', dirname( __DIR__ ) . '/roxyplayer-lite.php' ),
+			'showStatus' => false !== ( $attributes['showStatus'] ?? true ),
+			'rules'      => $rules,
 		);
 		$overrides = is_array( $attributes['appearance'] ?? null ) ? $attributes['appearance'] : array();
 		return '<div ' . $wrapper . '>' . Engine::render_launcher( $collection, $overrides, $launcher ) . '</div>';

@@ -283,7 +283,14 @@
 				),
 				select('launcherPosition', __('Alignment', 'roxyplayer-lite'), [
 					{ label: __('Left', 'roxyplayer-lite'), value: 'left' }, { label: __('Center', 'roxyplayer-lite'), value: 'center' }, { label: __('Right', 'roxyplayer-lite'), value: 'right' },
-				], defaults.position)
+				], defaults.position),
+				h(CheckboxControl, {
+					label: __('Show pop-out status messages', 'roxyplayer-lite'),
+					help: __('Display status messages beneath this launcher.', 'roxyplayer-lite'),
+					checked: attributes.showStatus !== false,
+					onChange: value => setAttributes({ showStatus: value }),
+					__nextHasNoMarginBottom: true,
+				})
 			)
 		);
 	}
@@ -311,7 +318,7 @@
 				type: attributes.launcherType, text: attributes.buttonText,
 				size: attributes.buttonSize, radius: attributes.buttonRadius, color: attributes.buttonColor,
 				artStyle: attributes.artStyle, artSize: attributes.artSize, position: attributes.launcherPosition,
-				imageUrl, brandUrl: config.brandUrl, rules: config.launcherRules,
+				showStatus: attributes.showStatus, imageUrl, brandUrl: config.brandUrl, rules: config.launcherRules,
 			},
 		};
 		const key = JSON.stringify(playerConfig);
