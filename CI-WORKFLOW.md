@@ -19,3 +19,7 @@ Owner authorized merge and public publication on 13 December 2026. The same full
 ## v1.0.2 maintenance release and demo update (RP-13.3)
 
 The owner authorized merging PR #49, publishing v1.0.2 and then installing that version on btcy.eu. The merge title is `RP-13.3: publish v1.0.2 and deploy to btcy.eu`. The demo job runs after public release succeeds and installs the same ZIP verified against PR acceptance. It checks the archive identity, installed version and activation through WordPress.
+
+## v1.0.3 demo update (RP-13.4)
+
+The owner authorized merging PR #50 and installing v1.0.3 on btcy.eu for iPhone testing before publication. The merge title is `RP-13.4: deploy v1.0.3 to btcy.eu for iPhone testing`. The demo job downloads the exact package verified by promotion and checks the installed version and activation through WordPress. Publication requires a separate authorization after the device tests.
