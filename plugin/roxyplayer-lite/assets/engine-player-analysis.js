@@ -1,17 +1,17 @@
 /** Selected/visible track metadata and optional analysis orchestration.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=1.0.4';
-import { clean, displayMetadata } from './engine-tracks.js?ver=1.0.4';
-import { paintCover } from './engine-view.js?ver=1.0.4';
+import { MAX_INPUT, MAX_SCRATCH_SECONDS, readLocalMetadata, readRemoteMetadata, canAnalyzeDuration, hasScratch, forgetFile, waveformDurationMatches } from './engine-media.js?ver=1.0.6';
+import { clean, displayMetadata } from './engine-tracks.js?ver=1.0.6';
+import { paintCover } from './engine-view.js?ver=1.0.6';
 
 let waveformProviderPromise;
 function loadWaveformProvider() {
-	return waveformProviderPromise ||= import('./engine-waveform.js?ver=1.0.4').catch(error=>{waveformProviderPromise=null;throw error;});
+	return waveformProviderPromise ||= import('./engine-waveform.js?ver=1.0.6').catch(error=>{waveformProviderPromise=null;throw error;});
 }
 let legacyProviderPromise;
 function loadLegacyProvider() {
-	return legacyProviderPromise ||= import('./engine-analysis.js?ver=1.0.4').catch(error=>{legacyProviderPromise=null;throw error;});
+	return legacyProviderPromise ||= import('./engine-analysis.js?ver=1.0.6').catch(error=>{legacyProviderPromise=null;throw error;});
 }
 
 export function readMetadata(player, track) {
@@ -144,6 +144,7 @@ export function prepare(player, forceScratch=false) {
 			// preparation also computes legacy peaks from decoded PCM.
 			if(track.savedWaveformDuration===null)track.peaks=result.peaks;
 			track.scratchUnavailable=!result.scratchEligible;
+			if(result.scratchEligible&&!player.scratch)player.cancelScratchPreload();
 			player.analysisComplete=true;
 			player.setStatus('statusAudio');
 			player.redraw();

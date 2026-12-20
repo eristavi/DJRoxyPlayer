@@ -50,6 +50,10 @@ final class Lifecycle {
 			add_action(
 				'admin_notices',
 				static function () use ( $result ): void {
+					$screen = get_current_screen();
+					if ( ! $screen || ! in_array( $screen->id, array( 'toplevel_page_roxyplayer', 'roxyplayer_page_roxyplayer-settings', 'roxyplayer_page_roxyplayer-waveforms' ), true ) ) {
+						return;
+					}
 					wp_admin_notice( esc_html( $result->get_error_message() ), array( 'type' => 'error' ) );
 				}
 			);

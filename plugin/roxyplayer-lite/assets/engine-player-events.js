@@ -1,9 +1,9 @@
 /** Native audio, control, keyboard and lifetime-scoped event bindings.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { mediaErrorCode } from './engine-messages.js?ver=1.0.4';
-import { clamp, forgetFile, waveformDurationMatches, DEFAULT_PLAYBACK_VOLUME, setMediaVolume } from './engine-media.js?ver=1.0.4';
-import { knownDuration } from './engine-tracks.js?ver=1.0.4';
+import { mediaErrorCode } from './engine-messages.js?ver=1.0.6';
+import { clamp, forgetFile, waveformDurationMatches, DEFAULT_PLAYBACK_VOLUME, setMediaVolume } from './engine-media.js?ver=1.0.6';
+import { knownDuration } from './engine-tracks.js?ver=1.0.6';
 
 export function bind(player, scheme) {
 	if (player.list && player.deferRowArtwork) {
@@ -22,7 +22,10 @@ export function bind(player, scheme) {
 			const index = Number(button.dataset.roxyplayerIndex);
 			if (index === player.index) player.toggle();
 			else { player.select(index); player.play(); }
-		} else if (action === 'play') player.toggle();
+		} else if (action === 'play') {
+			if (event.isTrusted && player.audio.paused)player.unlockScratchAudio();
+			player.toggle();
+		}
 		else if (action === 'popout') player.transport?.open(player);
 		else if (action === 'back') player.seek(player.time-10,true);
 		else if (action === 'forward') player.seek(player.time+10,true);
@@ -95,17 +98,23 @@ export function bind(player, scheme) {
 		player.updateRow(player.index);
 		player.refreshTime();
 		player.prepare();
+		player.preloadScratch();
 	};
 	player.on(player.audio,'loadedmetadata',syncDuration);
 	player.on(player.audio,'durationchange',syncDuration);
-	player.on(player.audio,'timeupdate',()=>player.refreshTime());
+	player.on(player.audio,'timeupdate',()=>{player.refreshTime();player.preloadScratch();});
+	player.on(player.audio,'seeked',()=>player.preloadScratch(true));
+	player.on(player.el.ownerDocument,'visibilitychange',()=>{
+		if (player.el.ownerDocument.hidden)player.cancelScratchPreload();
+		else player.preloadScratch();
+	});
 	player.on(player.audio,'play',()=>{
 		if(player.disposed||player.audio.paused)return;
 		player.playing=true; player.refreshPlay(); player.startFrame();
 	});
 	player.on(player.audio,'playing',()=>{
 		if(player.disposed||player.audio.paused||player.audio.readyState<2)return;
-		player.playing=true; player.refreshPlay(); player.startFrame(); player.transport?.playing?.(player);
+		player.playing=true; player.refreshPlay(); player.startFrame(); player.preloadScratch(); player.transport?.playing?.(player);
 	});
 	player.on(player.audio,'pause',()=>{
 		// A queued pause event must not undo a subsequent play request.
@@ -117,6 +126,7 @@ export function bind(player, scheme) {
 		if(player.disposed||!player.audio.error)return;
 		++player.playRevision;
 		player.finishScratch(false);
+		player.cancelScratchPreload();
 		player.cancelAnalysis();
 		player.playing=false; player.stopFrame(); player.refreshPlay();
 		if (player.track?.url) player.setMessage(mediaErrorCode(player.audio.error));

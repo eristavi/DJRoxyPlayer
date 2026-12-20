@@ -1,10 +1,10 @@
 === RoxyPlayer Lite ===
-Contributors: eristavi
+Contributors: risi
 Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.0.4
+Stable tag: 1.0.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,13 +138,23 @@ Deactivation and default uninstall preserve plugin data. An explicit Settings pr
 
 = What has been tested? =
 
-Full automated WordPress, PHP, database and three-browser CI and exact-package verification are release gates. Additional manual hosting, accessibility and edge-case checks remain open. See the [release notes](https://github.com/eristavi/RoxyPlayer/releases/latest). Test in staging before upgrading.
+Earlier releases were verified with automated WordPress, PHP, database and browser checks. Additional hosting, accessibility and edge-case checks remain open. See the [release notes](https://github.com/eristavi/RoxyPlayer/releases/latest). Test in staging before upgrading.
 
 == Privacy ==
 
 RoxyPlayer stores playlists, appearance preferences, compact waveform records and queue state in the WordPress database. Audio and decoded PCM are not copied into waveform records. The browser requests configured recordings and artwork directly from their selected locations; external hosts may receive normal HTTP request information. Optional metadata, waveform and scratch processing may make additional media byte-range requests. Same-site REST/AJAX supports authorized management, preview and signed waveform reads. The plugin does not require an external account, telemetry service or remote decoder, and does not download remote audio in PHP. WordPress and the hosting server remain responsible for media-file access policies. Publish only media you have permission to use.
 
 == Changelog ==
+
+= 1.0.6 =
+
+* Keep automatic waveform generation running silently on unrelated administration screens; show inline progress and controls only on media and RoxyPlayer screens.
+* Limit database migration error notices to RoxyPlayer screens.
+* Correct the WordPress.org contributor username.
+
+= 1.0.5 =
+
+* Preload a short vinyl scratch buffer for the selected track in one visible player when the browser supports MP3 decoding and the host serves verified byte ranges.
 
 = 1.0.4 =
 

@@ -757,12 +757,23 @@ final class Waveform_Queue {
 			) ) {
 			return;
 		}
-		wp_enqueue_style( 'roxyplayer-waveform-queue', plugins_url( 'assets/waveform-queue.css', $plugin_file ), array(), Engine::VERSION );
+		// Keep the durable runner active on eligible screens, but expose UI only
+		// in the Media Library, media upload and RoxyPlayer's own screens.
+		$show_status = in_array(
+			$hook,
+			array( 'upload.php', 'media-new.php', 'toplevel_page_roxyplayer', 'roxyplayer_page_roxyplayer-settings', 'roxyplayer_page_roxyplayer-waveforms' ),
+			true
+		);
+		if ( $show_status ) {
+			wp_enqueue_style( 'roxyplayer-waveform-queue', plugins_url( 'assets/waveform-queue.css', $plugin_file ), array(), Engine::VERSION );
+		}
 		wp_enqueue_script( 'roxyplayer-waveform-queue', plugins_url( 'assets/waveform-queue.js', $plugin_file ), array(), Engine::VERSION, true );
 		wp_localize_script(
 			'roxyplayer-waveform-queue',
 			'roxyplayerWaveformQueue',
 			array(
+				'showStatus' => $show_status,
+				'viewerId'   => get_current_user_id(),
 				'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
 				'workerUrl'  => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/waveform-mp3-worker.js', $plugin_file ) ),
 				'nonce'      => wp_create_nonce( self::NONCE ),

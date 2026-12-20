@@ -1,5 +1,17 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.6 — RP-WP-02 directory review candidate
+
+* Synchronize the submitted 1.0.5 source and retain its scratch preload implementation.
+* Keep the automatic waveform runner silent on Dashboard and post editor screens. Show inline status and controls on media and RoxyPlayer screens only.
+* Limit migration errors to RoxyPlayer screens and persist dismissed waveform failures across navigation in the same admin tab.
+* Correct the WordPress.org contributor to `risi`. Preserve the name, slug, existing AJAX/REST security and player features.
+* Local generated-contract, scoped-assets, JS syntax/import, isolated queue regression and package checks passed. Live WordPress, PHP lint and official Plugin Check remain pending; no deployment or GitHub Actions run requested.
+
+## 1.0.5
+
+* Preload a short vinyl scratch buffer for the selected track in one visible player when the browser supports MP3 decoding and the host serves verified byte ranges.
+
 ## 1.0.4
 
 * Add a per-block checkbox to show or hide the status messages beneath the Pop-out Player launcher.
