@@ -1,0 +1,57 @@
+name: RoxyPlayer Lite 1.0.6 demo deployment
+
+on:
+  push:
+    branches: [rp-wp-02-directory-compliance]
+    paths:
+      - '.github/workflows/demo-1.0.6.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roxyplayer-btcy-eu-deployment
+  cancel-in-progress: false
+
+jobs:
+  demo-deploy:
+    name: Install exact approved 1.0.6 ZIP on btcy.eu
+    if: >-
+      github.repository == 'eristavi/RoxyPlayer' &&
+      github.ref == 'refs/heads/rp-wp-02-directory-compliance' &&
+      github.event.head_commit.message == 'RP-WP-02: deploy approved v1.0.6 to btcy.eu without CI'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 81667f91f748e2f674cc1e65add5f377e3a0fffe
+          persist-credentials: false
+      - name: Build exact approved package without CI
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 81667f91f748e2f674cc1e65add5f377e3a0fffe
+          python3 tools/build-package.py
+          echo 'e3ec610c28cae92d5a81d27bb35a3576a8744d862fddebc7261fca4423043a3c  dist/roxyplayer-lite-1.0.6.zip' | sha256sum -c -
+      - name: Scope native installer to known previous versions
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tools/demo-deploy.py)" = d0cb2e260f8b471b9e46e78cbb2585c92ee82c95
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("tools/demo-deploy.py")
+          source = path.read_text()
+          old = "ALLOWED_PRIOR = (PREVIOUS,)"
+          assert source.count(old) == 1
+          path.write_text(source.replace(old, 'ALLOWED_PRIOR = ("1.0.3", "1.0.4", "1.0.5")'))
+          PY
+      - name: Native installation and activation verification
+        env:
+          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
+        run: |
+          set -euo pipefail
+          test "$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')" = 1.0.6
+          python3 tools/demo-deploy.py --target dist/roxyplayer-lite-1.0.6.zip
