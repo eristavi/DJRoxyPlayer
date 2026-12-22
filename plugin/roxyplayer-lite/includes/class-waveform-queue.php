@@ -699,8 +699,7 @@ final class Waveform_Queue {
 			wp_send_json_success( array( 'state' => 'saved' ) );
 		}
 		$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? (string) filter_var( wp_unslash( $_POST['ticket'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[0-9]{1,12}\.[a-f0-9]{64}$/D' ) ) ) : '';
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::parse_import checks exact JSON, size and peak ranges; preserve bytes.
-		$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
+		$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? filter_var( wp_unslash( $_POST['waveform_json'] ), FILTER_CALLBACK, array( 'options' => array( Waveform_Import::class, 'from_json' ) ) ) : Waveform_Import::from_json( '' );
 		$result = Waveforms::save_generated( 'media', $id, '', $ticket, $json, $marker, $token );
 		if ( is_wp_error( $result ) ) {
 			// Contention or an unconfirmed write is not a permanent source

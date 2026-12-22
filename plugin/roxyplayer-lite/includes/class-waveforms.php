@@ -678,29 +678,37 @@ final class Waveforms {
 	 */
 	private static function write_external( string $key, ?array $record, ?string $expected_state ): true|\WP_Error {
 		global $wpdb;
-		// Atomic insert-if-absent avoids a first-writer race resetting the map.
-		// The site-scoped native options table owns this non-autoloaded record.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomic initialization; native option caches invalidated on insertion.
-		$created = $wpdb->query(
-			$wpdb->prepare(
-				"INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
-				$wpdb->options,
-				self::EXTERNAL_OPTION,
-				maybe_serialize( array() )
-			)
-		);
-		if ( false === $created ) {
-			return self::error( __( 'The external waveform cache could not be initialized.', 'roxyplayer-lite' ) );
-		}
-		if ( 1 === $created ) {
-			wp_cache_delete( self::EXTERNAL_OPTION, 'options' );
-			wp_cache_delete( 'notoptions', 'options' );
-		}
+		$initialized = false;
 		for ( $attempt = 0; $attempt < 3; ++$attempt ) {
 			// Read the actual stored value, not a possibly outdated object-cache copy.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare-and-swap needs the actual stored bytes, never the request-local or native option cache.
 			$old = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::EXTERNAL_OPTION ) );
-			if ( $wpdb->last_error || ! is_string( $old ) || strlen( $old ) > 256 * 1024 ) {
+			if ( $wpdb->last_error ) {
+				break;
+			}
+			if ( null === $old && ! $initialized ) {
+				// Initialize only if absent; concurrent first writers cannot reset the map.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomic initialization; invalidate native option caches on insertion.
+				$created = $wpdb->query(
+					$wpdb->prepare(
+						"INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+						$wpdb->options,
+						self::EXTERNAL_OPTION,
+						maybe_serialize( array() )
+					)
+				);
+				if ( false === $created ) {
+					return self::error( __( 'The external waveform cache could not be initialized.', 'roxyplayer-lite' ) );
+				}
+				if ( 1 === $created ) {
+					wp_cache_delete( self::EXTERNAL_OPTION, 'options' );
+					wp_cache_delete( 'notoptions', 'options' );
+				}
+				$initialized = true;
+				--$attempt;
+				continue;
+			}
+			if ( ! is_string( $old ) || strlen( $old ) > 256 * 1024 ) {
 				break;
 			}
 			$map = maybe_unserialize( $old );
@@ -743,7 +751,10 @@ final class Waveforms {
 			if ( 1 === $updated ) {
 				wp_cache_delete( self::EXTERNAL_OPTION, 'options' );
 				wp_cache_delete( 'notoptions', 'options' );
-				wp_cache_delete( 'alloptions', 'options' );
+				$alloptions = wp_cache_get( 'alloptions', 'options' );
+				if ( is_array( $alloptions ) && array_key_exists( self::EXTERNAL_OPTION, $alloptions ) ) {
+					wp_cache_delete( 'alloptions', 'options' );
+				}
 				return true;
 			}
 			if ( false === $updated ) {
@@ -911,20 +922,20 @@ final class Waveforms {
 	/**
 	 * Verify a completed generation request and persist peaks only for the unchanged authorized source.
 	 *
-	 * @param string      $kind             Source kind, media or url.
-	 * @param int         $id               Native attachment ID.
-	 * @param string      $url              Exact validated direct audio URL.
-	 * @param string      $ticket           Exact expiring generation ticket to verify.
-	 * @param string      $json             Exact submitted waveform JSON.
-	 * @param string|null $expected_pending Expected pending job marker, or null for a manual operation.
-	 * @param string|null $lease_token      Current automatic job lease identifier, or null for manual generation.
+	 * @param string                           $kind             Source kind, media or url.
+	 * @param int                              $id               Native attachment ID.
+	 * @param string                           $url              Exact validated direct audio URL.
+	 * @param string                           $ticket           Exact expiring generation ticket to verify.
+	 * @param string|Waveform_Import|\WP_Error $json             Exact JSON, validated import or validation error.
+	 * @param string|null                      $expected_pending Expected pending job marker, or null for a manual operation.
+	 * @param string|null                      $lease_token      Current automatic job lease identifier, or null for manual generation.
 	 * @return true|\WP_Error
 	 */
-	public static function save_generated( string $kind, int $id, string $url, string $ticket, string $json, ?string $expected_pending = null, ?string $lease_token = null ): true|\WP_Error {
+	public static function save_generated( string $kind, int $id, string $url, string $ticket, string|Waveform_Import|\WP_Error $json, ?string $expected_pending = null, ?string $lease_token = null ): true|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) || ( 'media' === $kind && ! self::can_edit_attachment( $id ) ) ) {
 			return self::error( __( 'You cannot generate waveforms for this source.', 'roxyplayer-lite' ) );
 		}
-		$parsed = self::parse_import( $json );
+		$parsed = $json instanceof Waveform_Import ? $json->data() : ( is_wp_error( $json ) ? $json : self::parse_import( $json ) );
 		if ( is_wp_error( $parsed ) ) {
 			return $parsed;
 		}

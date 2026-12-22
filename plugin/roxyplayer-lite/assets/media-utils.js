@@ -4,7 +4,7 @@
 import {
 	MAX_URL_LENGTH, DURATION_TOLERANCE_MIN, DURATION_TOLERANCE_MAX,
 	DURATION_TOLERANCE_FRACTION,
-} from './contract.js?ver=1.0.7';
+} from './contract.js?ver=1.0.8';
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
