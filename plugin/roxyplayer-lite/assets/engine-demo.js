@@ -1,5 +1,5 @@
 /** Browser-generated illustrative audio; never used in published content. */
-import { N } from './engine-media.js?ver=1.0.9';
+import { N } from './engine-media.js?ver=1.0.10';
 
 // Generate tiny, silent PCM recordings in the browser, not in the database
 // or Media Library. The illustrative peaks are marked demo-only. Native

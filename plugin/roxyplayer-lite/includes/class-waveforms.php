@@ -305,9 +305,9 @@ final class Waveforms {
 			return null;
 		}
 		clearstatcache( true, $path );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The verified local file can vanish between checks; test the result below without emitting its filesystem path.
-		$stat = @stat( $path );
-		if ( ! is_array( $stat ) || $stat['size'] < 1 ) {
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The previously verified path can disappear during a concurrent media change; reject failure without exposing the filesystem path.
+		$stat = @lstat( $path );
+		if ( ! is_array( $stat ) || 0100000 !== ( $stat['mode'] & 0170000 ) || $stat['size'] < 1 ) {
 			return null;
 		}
 		$fingerprint = array(
