@@ -1,5 +1,16 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.9 — RP-QI-06 residual inspection remediation
+
+* Read original scalar navigation inputs via an explicit validation schema while retaining capability enforcement and nonce-protected mutations.
+* Consolidate the playlist manager's bounded page and indexed summaries into one query; share transaction lifecycle and avoid identical parent writes.
+* Validate the fixed v1 compact waveform encoding without round-trip decoding or re-encoding.
+* Keep the installed schema, stored waveform representation, original digest semantics and all three players unchanged. See [residual inspection remediation](RP-QI-06.md).
+
+## 1.0.8 — RP-QI-04–05 inspection remediation
+
+* Validate playlist and waveform JSON at their request boundaries, verify native temporary uploads, batch new track writes, and avoid redundant waveform option initialization. See [inspection remediation](RP-QI-04-05.md).
+
 ## 1.0.7 — RP-QI-01–03 inspection remediation
 
 * Validate request method, identifiers, enums, URLs and opaque tokens at their point of acquisition without normalizing malformed values; retain exact structured JSON and upload validation.

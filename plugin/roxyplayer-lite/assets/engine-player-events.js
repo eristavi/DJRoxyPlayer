@@ -1,9 +1,9 @@
 /** Native audio, control, keyboard and lifetime-scoped event bindings.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { mediaErrorCode } from './engine-messages.js?ver=1.0.8';
-import { clamp, forgetFile, waveformDurationMatches, DEFAULT_PLAYBACK_VOLUME, setMediaVolume } from './engine-media.js?ver=1.0.8';
-import { knownDuration } from './engine-tracks.js?ver=1.0.8';
+import { mediaErrorCode } from './engine-messages.js?ver=1.0.9';
+import { clamp, forgetFile, waveformDurationMatches, DEFAULT_PLAYBACK_VOLUME, setMediaVolume } from './engine-media.js?ver=1.0.9';
+import { knownDuration } from './engine-tracks.js?ver=1.0.9';
 
 export function bind(player, scheme) {
 	if (player.list && player.deferRowArtwork) {

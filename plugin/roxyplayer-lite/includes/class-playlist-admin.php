@@ -213,42 +213,20 @@ final class Playlist_Admin {
 	}
 
 	/**
-	 * Return summary rows and image data for a bounded page in two queries.
+	 * Decorate the already aggregated bounded page with native image data.
 	 *
-	 * @param array $rows Playlist rows.
-	 * @return array|\WP_Error Rows with counts and duration.
+	 * @param array $rows Playlist rows with aggregate fields.
+	 * @return array Rows with counts and duration.
 	 */
-	private static function overview( array $rows ): array|\WP_Error {
-		global $wpdb;
-
-		if ( ! $rows ) {
-			return array();
-		}
-
-		$tables = Schema::tables();
-		$ids    = array_map( 'intval', array_column( $rows, 'id' ) );
-		// A page never exceeds PAGE_SIZE. Repeat an already selected ID for the
-		// unused slots: the SQL shape stays literal and the result set unchanged.
-		if ( count( $ids ) > Playlist_Repository::PAGE_SIZE ) {
-			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
-		}
-		$parameters = array_merge( array( $tables['tracks'] ), array_pad( $ids, Playlist_Repository::PAGE_SIZE, $ids[0] ) );
-		if ( 26 !== count( $parameters ) ) {
-			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
-		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Fresh totals; exactly 26 parameters verified above. PHPCS cannot count the prepared argument array.
-		$counts = $wpdb->get_results( $wpdb->prepare( 'SELECT playlist_id, COUNT(*) AS track_count, COALESCE(SUM(duration_seconds), 0) AS known_seconds, COUNT(*) - COUNT(duration_seconds) AS unknown_count FROM %i WHERE playlist_id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d) GROUP BY playlist_id', $parameters ), ARRAY_A );
-		if ( $wpdb->last_error ) {
-			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
-		}
-		$counts = array_column( $counts, null, 'playlist_id' );
+	private static function overview( array $rows ): array {
 		Engine_Source::prime_attachments( array_column( $rows, 'cover_attachment_id' ) );
 		foreach ( $rows as &$row ) {
-			$row['summary'] = $counts[ $row['id'] ] ?? array(
-				'track_count'   => 0,
-				'known_seconds' => 0,
-				'unknown_count' => 0,
+			$row['summary'] = array(
+				'track_count'   => (int) $row['track_count'],
+				'known_seconds' => (float) $row['known_seconds'],
+				'unknown_count' => (int) $row['unknown_count'],
 			);
+			unset( $row['track_count'], $row['known_seconds'], $row['unknown_count'] );
 			$cover          = self::media( (int) $row['cover_attachment_id'] );
 			$row['cover']   = $cover['cover'] ?? '';
 		}
@@ -313,21 +291,30 @@ final class Playlist_Admin {
 			wp_die( esc_html__( 'Permission denied.', 'roxyplayer-lite' ) );
 		}
 
-		// Read-only navigation parameters. Mutations use a separate nonce-protected handler.
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
-		$mode = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
-		$raw_id = isset( $_GET['id'] ) && is_string( $_GET['id'] ) ? (string) filter_var( wp_unslash( $_GET['id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '0';
-		$id     = Playlist_Writer::id( $raw_id ) ?? 0;
+		// Read-only, capability-gated routing. Read the original PHP request once
+		// with a scalar validation schema, not mutable, WordPress-slashed globals.
+		// These values never authorize or execute writes; bookmarkable links remain valid.
+		$numeric = array( 'filter' => FILTER_VALIDATE_REGEXP, 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) );
+		$request = filter_input_array(
+			INPUT_GET,
+			array(
+				'view'  => array( 'filter' => FILTER_VALIDATE_REGEXP, 'options' => array( 'regexp' => '/^(?:create|edit)$/D' ) ),
+				'id'    => $numeric,
+				's'     => array( 'filter' => FILTER_CALLBACK, 'flags' => FILTER_REQUIRE_SCALAR, 'options' => static fn( string $value ): string => mb_substr( sanitize_text_field( $value ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) ),
+				'paged' => $numeric,
+				'saved' => $numeric,
+			)
+		);
+		$request = is_array( $request ) ? $request : array();
+		$mode    = is_string( $request['view'] ?? null ) ? $request['view'] : '';
+		$id      = Playlist_Writer::id( $request['id'] ?? 0 ) ?? 0;
 		if ( 'edit' === $mode && ! $id ) {
 			wp_admin_notice( esc_html__( 'Invalid playlist ID.', 'roxyplayer-lite' ), array( 'type' => 'error' ) );
 			return;
 		}
-		$search = isset( $_GET['s'] ) && is_string( $_GET['s'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_GET['s'] ) ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
-		$raw_page = isset( $_GET['paged'] ) && is_string( $_GET['paged'] ) ? (string) filter_var( wp_unslash( $_GET['paged'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '1';
-		$page     = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $raw_page ) ?? 1 ) );
-		$raw_saved = isset( $_GET['saved'] ) && is_string( $_GET['saved'] ) ? (string) filter_var( wp_unslash( $_GET['saved'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '0';
-		$saved     = 'edit' === $mode && $id && 1 === Playlist_Writer::id( $raw_saved );
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$search = is_string( $request['s'] ?? null ) ? $request['s'] : '';
+		$page   = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $request['paged'] ?? 1 ) ?? 1 ) );
+		$saved  = 'edit' === $mode && $id && 1 === Playlist_Writer::id( $request['saved'] ?? 0 );
 
 		$is_editor = in_array( $mode, array( 'create', 'edit' ), true );
 		$base      = admin_url( 'admin.php?page=roxyplayer' );
@@ -347,7 +334,7 @@ final class Playlist_Admin {
 		if ( $is_editor ) {
 			$result = self::editor( 'edit' === $mode ? $id : 0 );
 		} else {
-			$result = $repo->list_page( $page, Playlist_Repository::PAGE_SIZE, $search );
+			$result = $repo->overview_page( $page, $search );
 			if ( ! is_wp_error( $result ) ) {
 				$result = self::overview( $result );
 			}

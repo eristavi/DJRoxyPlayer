@@ -89,26 +89,10 @@ final class Playlist_Repository {
 	 * @return array|WP_Error
 	 */
 	public function editor_snapshot( int $playlist_id ): array|WP_Error {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required native transaction boundary for the consistent editor snapshot; not a cacheable read.
-		if ( ! Schema::transactional() || false === $wpdb->query( 'START TRANSACTION' ) ) {
+		if ( ! Schema::transactional() ) {
 			return $this->error();
 		}
-		$committed = false;
-		try {
-			$snapshot = $this->locked_snapshot( $playlist_id );
-			if ( is_wp_error( $snapshot ) ) {
-				return $snapshot;
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the consistent read transaction; no cacheable result.
-			$committed = false !== $wpdb->query( 'COMMIT' );
-			return $committed ? $snapshot : $this->error();
-		} finally {
-			if ( ! $committed ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release locks and discard failed transaction; no cacheable result.
-				$wpdb->query( 'ROLLBACK' );
-			}
-		}
+		return Playlist_Transaction::execute( fn() => $this->locked_snapshot( $playlist_id ), fn() => $this->error() );
 	}
 
 	/**
@@ -131,16 +115,55 @@ final class Playlist_Repository {
 		$offset   = ( min( self::MAX_PAGE_NUMBER, max( 1, $page ) ) - 1 ) * $per_page;
 		$search   = mb_substr( sanitize_text_field( $search ), 0, self::MAX_SEARCH_LENGTH );
 
-		if ( '' === $search ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded plugin-owned data read.
-			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i ORDER BY id DESC LIMIT %d OFFSET %d', $tables['playlists'], $per_page, $offset ), ARRAY_A );
-		} else {
-			$like = '%' . $wpdb->esc_like( $search ) . '%';
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded prepared search of plugin-owned data.
-			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE name LIKE %s OR description LIKE %s ORDER BY id DESC LIMIT %d OFFSET %d', $tables['playlists'], $like, $like, $per_page, $offset ), ARRAY_A );
-		}
-
+		$like = '%' . $wpdb->esc_like( $search ) . '%';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded plugin-owned data read; a constant empty-search condition avoids duplicated query paths.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE (%s = '' OR name LIKE %s OR description LIKE %s) ORDER BY id DESC LIMIT %d OFFSET %d", $tables['playlists'], $search, $like, $like, $per_page, $offset ), ARRAY_A );
 		return $wpdb->last_error ? $this->error() : $rows;
+	}
+
+	/**
+	 * Read the manager's bounded page and its current track summaries together.
+	 * The derived table limits parents before joining the indexed child rows.
+	 *
+	 * @param int    $page   One-based page number.
+	 * @param string $search Optional playlist name/description search.
+	 * @return array|WP_Error
+	 */
+	public function overview_page( int $page, string $search ): array|WP_Error {
+		global $wpdb;
+		if ( ! Schema::available() ) {
+			return $this->error();
+		}
+		$tables = Schema::tables();
+		$offset = ( min( self::MAX_PAGE_NUMBER, max( 1, $page ) ) - 1 ) * self::PAGE_SIZE;
+		$search = mb_substr( sanitize_text_field( $search ), 0, self::MAX_SEARCH_LENGTH );
+		$like = '%' . $wpdb->esc_like( $search ) . '%';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One fresh bounded page and its indexed child aggregates; no stale summary or separate ID-list statement.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.id, p.name, p.description, p.cover_attachment_id, p.created_at, p.updated_at,
+				 totals.track_count, totals.known_seconds, totals.unknown_count
+				 FROM %i AS p INNER JOIN
+				 (SELECT selected.id AS playlist_id, COUNT(t.id) AS track_count,
+				  COALESCE(SUM(t.duration_seconds), 0) AS known_seconds,
+				  COUNT(t.id) - COUNT(t.duration_seconds) AS unknown_count
+				  FROM (SELECT id FROM %i WHERE (%s = '' OR name LIKE %s OR description LIKE %s)
+				  ORDER BY id DESC LIMIT %d OFFSET %d) AS selected
+				  LEFT JOIN %i AS t ON t.playlist_id = selected.id
+				  GROUP BY selected.id) AS totals ON p.id = totals.playlist_id
+				  ORDER BY p.id DESC",
+				$tables['playlists'],
+				$tables['playlists'],
+				$search,
+				$like,
+				$like,
+				self::PAGE_SIZE,
+				$offset,
+				$tables['tracks']
+			),
+			ARRAY_A
+		);
+		return $wpdb->last_error || ! is_array( $rows ) ? $this->error() : $rows;
 	}
 
 	/**

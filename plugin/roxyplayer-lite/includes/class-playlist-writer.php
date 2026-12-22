@@ -246,154 +246,175 @@ final class Playlist_Writer {
 		}
 		$tables = Schema::tables();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic writes to plugin-owned InnoDB tables.
-		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
-			return self::failure();
-		}
-
-		$committed = false;
-		try {
-			$old      = array();
-			$existing = array();
-			if ( $id ) {
-				$old = ( new Playlist_Repository() )->locked_snapshot( $id );
-				if ( is_wp_error( $old ) ) {
-					return $old;
-				}
-				if ( ! hash_equals( $old['revision'], $revision ) ) {
-					return self::conflict();
-				}
-				$existing = array_column( $old['tracks'], null, 'id' );
-			}
-
-			// Prime only references that will actually need validation. Native
-			// readability and MIME checks below still decide authorization.
-			$references = array();
-			$cover_id = self::id( $input['cover_attachment_id'] ?? 0 );
-			if ( $cover_id && (int) ( $old['cover_attachment_id'] ?? 0 ) !== $cover_id ) {
-				$references[] = $cover_id;
-			}
-			foreach ( $tracks as $track ) {
-				if ( ! is_array( $track ) ) {
-					return self::invalid();
-				}
-				$prior_id = self::id( $track['id'] ?? 0 );
-				$prior = $existing[ $prior_id ] ?? array();
-				foreach ( array( 'attachment_id', 'artwork_attachment_id' ) as $field ) {
-					if ( 'attachment_id' === $field && 'media' !== ( $track['source_type'] ?? '' ) ) {
-						continue;
+		return Playlist_Transaction::execute(
+			static function () use ( $wpdb, $id, $input, $name, $description, $tracks, $revision, $tables ) {
+				$old      = array();
+				$existing = array();
+				if ( $id ) {
+					$old = ( new Playlist_Repository() )->locked_snapshot( $id );
+					if ( is_wp_error( $old ) ) {
+						return $old;
 					}
-					$reference = self::id( $track[ $field ] ?? 0 );
-					if ( $reference && (int) ( $prior[ $field ] ?? 0 ) !== $reference ) {
-						$references[] = $reference;
+					if ( ! hash_equals( $old['revision'], $revision ) ) {
+						return self::conflict();
+					}
+					$existing = array_column( $old['tracks'], null, 'id' );
+				}
+
+				// Prime only references that will actually need validation. Native
+				// readability and MIME checks below still decide authorization.
+				$references = array();
+				$cover_id = self::id( $input['cover_attachment_id'] ?? 0 );
+				if ( $cover_id && (int) ( $old['cover_attachment_id'] ?? 0 ) !== $cover_id ) {
+					$references[] = $cover_id;
+				}
+				foreach ( $tracks as $track ) {
+					if ( ! is_array( $track ) ) {
+						return self::invalid();
+					}
+					$prior_id = self::id( $track['id'] ?? 0 );
+					$prior = $existing[ $prior_id ] ?? array();
+					foreach ( array( 'attachment_id', 'artwork_attachment_id' ) as $field ) {
+						if ( 'attachment_id' === $field && 'media' !== ( $track['source_type'] ?? '' ) ) {
+							continue;
+						}
+						$reference = self::id( $track[ $field ] ?? 0 );
+						if ( $reference && (int) ( $prior[ $field ] ?? 0 ) !== $reference ) {
+							$references[] = $reference;
+						}
 					}
 				}
-			}
-			Engine_Source::prime_attachments( $references, false );
+				Engine_Source::prime_attachments( $references, false );
 
-			$cover = self::image( $input['cover_attachment_id'] ?? 0, (int) ( $old['cover_attachment_id'] ?? 0 ) );
-			if ( is_wp_error( $cover ) ) {
-				return $cover;
-			}
+				$cover = self::image( $input['cover_attachment_id'] ?? 0, (int) ( $old['cover_attachment_id'] ?? 0 ) );
+				if ( is_wp_error( $cover ) ) {
+					return $cover;
+				}
 
-			$normalized = array();
-			foreach ( $tracks as $position => $track ) {
-				if ( ! is_array( $track ) ) {
-					return self::invalid();
-				}
-				$track_id = self::id( $track['id'] ?? 0 );
-				if ( null === $track_id ) {
-					return self::invalid();
-				}
-				if ( $track_id && ( ! isset( $existing[ $track_id ] ) || isset( $normalized[ 'existing-' . $track_id ] ) ) ) {
-					return self::invalid();
-				}
-				$row = self::normalize_track( $track, $existing[ $track_id ] ?? array(), $position );
-				if ( is_wp_error( $row ) ) {
-					return $row;
-				}
-				$normalized[ $track_id ? 'existing-' . $track_id : 'new-' . $position ] = array( $track_id, $row );
-			}
-
-			$details = array(
-				'name'                => $name,
-				'description'         => $description ?? '',
-				'cover_attachment_id' => $cover,
-				'updated_at'          => current_time( 'mysql', true ),
-			);
-
-			if ( $id ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Owned table mutation within transaction.
-				if ( false === $wpdb->update( $tables['playlists'], $details, array( 'id' => $id ) ) ) {
-					return self::failure();
-				}
-			} else {
-				$details['created_at'] = $details['updated_at'];
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Owned table mutation within transaction.
-				if ( false === $wpdb->insert( $tables['playlists'], $details ) ) {
-					return self::failure();
-				}
-				$id = (int) $wpdb->insert_id;
-				if ( $id < 1 || $id > self::MAX_ID ) {
-					return self::failure();
-				}
-			}
-
-			$new_rows = array();
-			foreach ( $normalized as list( $track_id, $row ) ) {
-				$row['playlist_id'] = $id;
-				if ( $track_id ) {
-					if ( self::unchanged_track( $row, $existing[ $track_id ] ) ) {
-						unset( $existing[ $track_id ] );
-						continue;
+				$normalized = array();
+				foreach ( $tracks as $position => $track ) {
+					if ( ! is_array( $track ) ) {
+						return self::invalid();
 					}
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keep stable entry IDs and prevent cross-playlist updates.
-					$ok = $wpdb->update(
-						$tables['tracks'],
-						$row,
-						array(
-							'id'          => $track_id,
-							'playlist_id' => $id,
-						)
-					);
-					unset( $existing[ $track_id ] );
+					$track_id = self::id( $track['id'] ?? 0 );
+					if ( null === $track_id ) {
+						return self::invalid();
+					}
+					if ( $track_id && ( ! isset( $existing[ $track_id ] ) || isset( $normalized[ 'existing-' . $track_id ] ) ) ) {
+						return self::invalid();
+					}
+					$row = self::normalize_track( $track, $existing[ $track_id ] ?? array(), $position );
+					if ( is_wp_error( $row ) ) {
+						return $row;
+					}
+					$normalized[ $track_id ? 'existing-' . $track_id : 'new-' . $position ] = array( $track_id, $row );
+				}
+
+				// An identical save must not cause a parent-row write or advance its revision.
+				if ( $id && self::same_playlist( $old, $name, $description ?? '', $cover, $normalized, $existing ) ) {
+					return $id;
+				}
+
+				$details = array(
+					'name'                => $name,
+					'description'         => $description ?? '',
+					'cover_attachment_id' => $cover,
+					'updated_at'          => current_time( 'mysql', true ),
+				);
+
+				if ( $id ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Owned table mutation within transaction.
+					if ( false === $wpdb->update( $tables['playlists'], $details, array( 'id' => $id ) ) ) {
+						return self::failure();
+					}
 				} else {
-					$new_rows[] = $row;
-					continue;
+					$details['created_at'] = $details['updated_at'];
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Owned table mutation within transaction.
+					if ( false === $wpdb->insert( $tables['playlists'], $details ) ) {
+						return self::failure();
+					}
+					$id = (int) $wpdb->insert_id;
+					if ( $id < 1 || $id > self::MAX_ID ) {
+						return self::failure();
+					}
 				}
-				if ( false === $ok ) {
+
+				$new_rows = array();
+				foreach ( $normalized as list( $track_id, $row ) ) {
+					$row['playlist_id'] = $id;
+					if ( $track_id ) {
+						if ( self::unchanged_track( $row, $existing[ $track_id ] ) ) {
+							unset( $existing[ $track_id ] );
+							continue;
+						}
+						// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keep stable entry IDs and prevent cross-playlist updates.
+						$ok = $wpdb->update(
+							$tables['tracks'],
+							$row,
+							array(
+								'id'          => $track_id,
+								'playlist_id' => $id,
+							)
+						);
+						unset( $existing[ $track_id ] );
+					} else {
+						$new_rows[] = $row;
+						continue;
+					}
+					if ( false === $ok ) {
+						return self::failure();
+					}
+				}
+
+				if ( ! self::insert_tracks( $tables['tracks'], $new_rows ) ) {
 					return self::failure();
 				}
-			}
 
-			if ( ! self::insert_tracks( $tables['tracks'], $new_rows ) ) {
-				return self::failure();
-			}
-
-			foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
-				// A fixed batch shape, repeating an already selected ID, avoids
-				// interpolated SQL while retaining the bounded, parent-scoped delete.
-				$parameters = array_merge( array( $tables['tracks'], $id ), array_pad( $removed_ids, Playlist_Repository::TRACK_BATCH_SIZE, $removed_ids[0] ) );
-				if ( 102 !== count( $parameters ) ) {
-					return self::failure();
+				foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
+					// A fixed batch shape, repeating an already selected ID, avoids
+					// interpolated SQL while retaining the bounded, parent-scoped delete.
+					$parameters = array_merge( array( $tables['tracks'], $id ), array_pad( $removed_ids, Playlist_Repository::TRACK_BATCH_SIZE, $removed_ids[0] ) );
+					if ( 102 !== count( $parameters ) ) {
+						return self::failure();
+					}
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Atomic parent-scoped deletion; 102 parameters verified above. PHPCS cannot count the prepared argument array.
+					if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE playlist_id = %d AND id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)', $parameters ) ) ) {
+						return self::failure();
+					}
 				}
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Atomic parent-scoped deletion; 102 parameters verified above. PHPCS cannot count the prepared argument array.
-				if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE playlist_id = %d AND id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)', $parameters ) ) ) {
-					return self::failure();
-				}
-			}
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Finish atomic playlist save.
-			$committed = false !== $wpdb->query( 'COMMIT' );
-			return $committed ? $id : self::failure();
-		} finally {
-			if ( ! $committed ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Roll back all partial writes.
-				$wpdb->query( 'ROLLBACK' );
-			}
-			// Also invalidate after an uncertain commit or rollback; never reuse an old collection in this request.
-			Engine_Source::invalidate_caches();
+				return $id;
+			},
+			static fn(): WP_Error => self::failure(),
+			true
+		);
+	}
+
+	/**
+	 * Detect an exact no-op against the locked snapshot before issuing writes.
+	 *
+	 * @param array    $old        Locked parent row.
+	 * @param string   $name       Validated title.
+	 * @param string   $description Validated description.
+	 * @param int|null $cover      Validated cover attachment.
+	 * @param array    $normalized Validated ordered entries including their stable IDs.
+	 * @param array    $existing   Original tracks indexed by ID.
+	 * @return bool
+	 */
+	private static function same_playlist( array $old, string $name, string $description, ?int $cover, array $normalized, array $existing ): bool {
+		$old_cover = $old['cover_attachment_id'];
+		if ( $old['name'] !== $name || $old['description'] !== $description ||
+			( null === $cover ? null !== $old_cover : (string) $cover !== (string) $old_cover ) ||
+			count( $existing ) !== count( $normalized ) ) {
+			return false;
 		}
+		foreach ( $normalized as list( $track_id, $row ) ) {
+			$row['playlist_id'] = (int) $old['id'];
+			if ( ! $track_id || ! isset( $existing[ $track_id ] ) || ! self::unchanged_track( $row, $existing[ $track_id ] ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -458,55 +479,45 @@ final class Playlist_Writer {
 		}
 
 		$tables = Schema::tables();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic copy of owned records.
-		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
-			return self::failure();
-		}
-		$committed = false;
-		try {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Serialize source edits with the parent lock.
-			$source = $wpdb->get_row( $wpdb->prepare( 'SELECT name, description, cover_attachment_id FROM %i WHERE id = %d FOR UPDATE', $tables['playlists'], $id ), ARRAY_A );
-			if ( ! is_array( $source ) ) {
-				return self::failure();
-			}
-			// Guard the same supported track limit used by saves and rendering.
-			// The parent lock serializes plugin writes; read at most one row
-			// beyond the existing limit instead of loading the whole playlist.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded check inside the copy transaction.
-			$overflow = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT 1 OFFSET %d', $tables['tracks'], $id, self::MAX_TRACKS ) );
-			if ( $wpdb->last_error ) {
-				return self::failure();
-			}
-			if ( null !== $overflow ) {
-				return new WP_Error( 'roxyplayer_playlist_limit', __( 'Playlist exceeds the supported size.', 'roxyplayer-lite' ) );
-			}
-			/* translators: %s: original playlist name. */
-			$source['name']       = mb_substr( sprintf( __( '%s (copy)', 'roxyplayer-lite' ), mb_substr( $source['name'], 0, 160 ) ), 0, 180 );
-			$source['created_at'] = current_time( 'mysql', true );
-			$source['updated_at'] = $source['created_at'];
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Duplicate parent reference.
-			if ( false === $wpdb->insert( $tables['playlists'], $source ) ) {
-				return self::failure();
-			}
-			$new_id = (int) $wpdb->insert_id;
-			if ( $new_id < 1 || $new_id > self::MAX_ID ) {
-				return self::failure();
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Copy references in one bounded-table operation; media untouched.
-			if ( false === $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist) SELECT %d, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order, id', $tables['tracks'], $new_id, $tables['tracks'], $id ) ) ) {
-				return self::failure();
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Finish atomic duplication.
-			$committed = false !== $wpdb->query( 'COMMIT' );
-			return $committed ? $new_id : self::failure();
-		} finally {
-			if ( ! $committed ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Roll back partial duplication.
-				$wpdb->query( 'ROLLBACK' );
-			}
-			// Also invalidate after an uncertain commit or rollback; never reuse an old collection in this request.
-			Engine_Source::invalidate_caches();
-		}
+		return Playlist_Transaction::execute(
+			static function () use ( $wpdb, $id, $tables ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Serialize source edits with the parent lock.
+				$source = $wpdb->get_row( $wpdb->prepare( 'SELECT name, description, cover_attachment_id FROM %i WHERE id = %d FOR UPDATE', $tables['playlists'], $id ), ARRAY_A );
+				if ( ! is_array( $source ) ) {
+					return self::failure();
+				}
+				// Guard the same supported track limit used by saves and rendering.
+				// The parent lock serializes plugin writes; read at most one row
+				// beyond the existing limit instead of loading the whole playlist.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded check inside the copy transaction.
+				$overflow = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT 1 OFFSET %d', $tables['tracks'], $id, self::MAX_TRACKS ) );
+				if ( $wpdb->last_error ) {
+					return self::failure();
+				}
+				if ( null !== $overflow ) {
+					return new WP_Error( 'roxyplayer_playlist_limit', __( 'Playlist exceeds the supported size.', 'roxyplayer-lite' ) );
+				}
+				/* translators: %s: original playlist name. */
+				$source['name']       = mb_substr( sprintf( __( '%s (copy)', 'roxyplayer-lite' ), mb_substr( $source['name'], 0, 160 ) ), 0, 180 );
+				$source['created_at'] = current_time( 'mysql', true );
+				$source['updated_at'] = $source['created_at'];
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Duplicate parent reference.
+				if ( false === $wpdb->insert( $tables['playlists'], $source ) ) {
+					return self::failure();
+				}
+				$new_id = (int) $wpdb->insert_id;
+				if ( $new_id < 1 || $new_id > self::MAX_ID ) {
+					return self::failure();
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Copy references in one bounded-table operation; media untouched.
+				if ( false === $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist) SELECT %d, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order, id', $tables['tracks'], $new_id, $tables['tracks'], $id ) ) ) {
+					return self::failure();
+				}
+				return $new_id;
+			},
+			static fn(): WP_Error => self::failure(),
+			true
+		);
 	}
 
 	/**
@@ -527,36 +538,26 @@ final class Playlist_Writer {
 		}
 
 		$tables = Schema::tables();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic deletion of owned data.
-		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
-			return self::failure();
-		}
-		$committed = false;
-		try {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock parent against concurrent saves.
-			$found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE id = %d FOR UPDATE', $tables['playlists'], $id ) );
-			if ( ! $found ) {
-				return self::failure();
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Only plugin-owned child rows.
-			if ( false === $wpdb->delete( $tables['tracks'], array( 'playlist_id' => $id ) ) ) {
-				return self::failure();
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Only plugin-owned parent row.
-			if ( 1 !== $wpdb->delete( $tables['playlists'], array( 'id' => $id ) ) ) {
-				return self::failure();
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Finish deletion.
-			$committed = false !== $wpdb->query( 'COMMIT' );
-			return $committed ? true : self::failure();
-		} finally {
-			if ( ! $committed ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Restore partial deletion.
-				$wpdb->query( 'ROLLBACK' );
-			}
-			// Also invalidate after an uncertain commit or rollback; never reuse an old collection in this request.
-			Engine_Source::invalidate_caches();
-		}
+		return Playlist_Transaction::execute(
+			static function () use ( $wpdb, $id, $tables ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock parent against concurrent saves.
+				$found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE id = %d FOR UPDATE', $tables['playlists'], $id ) );
+				if ( ! $found ) {
+					return self::failure();
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Only plugin-owned child rows.
+				if ( false === $wpdb->delete( $tables['tracks'], array( 'playlist_id' => $id ) ) ) {
+					return self::failure();
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Only plugin-owned parent row.
+				if ( 1 !== $wpdb->delete( $tables['playlists'], array( 'id' => $id ) ) ) {
+					return self::failure();
+				}
+				return true;
+			},
+			static fn(): WP_Error => self::failure(),
+			true
+		);
 	}
 
 	/**

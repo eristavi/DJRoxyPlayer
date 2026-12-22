@@ -265,10 +265,11 @@ final class Waveforms {
 			! is_int( $value['expires'] ?? null ) || $value['expires'] < 0 ) {
 			return null;
 		}
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Strictly decode the bounded saved peak bytes; the following check verifies length and canonical encoding.
-		$bytes = base64_decode( $value['data'], true );
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Re-encode peak bytes solely to reject noncanonical waveform records.
-		if ( false === $bytes || self::POINTS !== strlen( $bytes ) || base64_encode( $bytes ) !== $value['data'] ) {
+		// Version 1 stores 180 bytes, a whole number of 3-byte Base64 groups.
+		// Exact length plus the unpadded RFC 4648 alphabet is canonical.
+		// Avoid decoding and re-encoding each stored record just to validate it.
+		$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+		if ( 0 !== self::POINTS % 3 || strlen( $value['data'] ) !== strspn( $value['data'], $alphabet ) ) {
 			return null;
 		}
 		return array(
