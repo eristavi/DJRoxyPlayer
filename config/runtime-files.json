@@ -54,6 +54,7 @@
   "includes/class-messages.php",
   "includes/class-playlist-admin.php",
   "includes/class-playlist-repository.php",
+  "includes/class-playlist-transaction.php",
   "includes/class-playlist-writer.php",
   "includes/class-schema.php",
   "includes/class-settings-admin.php",
