@@ -12,6 +12,8 @@
 
 **RP-QI-01–03 — 22 December 2026:** Owner authorized v1.0.7 remediation, main merge and btcy.eu deployment in one batch, no CI tests or changes to Site Internals. Build on exact deployed v1.0.6; see [inspection remediation](docs/RP-QI-01-03.md) for scope and residual observations.
 
+**RP-QI-04–05 — 22 December 2026:** Owner authorized v1.0.8 request-boundary and performance corrections, main merge and btcy.eu deployment as one batch without CI tests or any Site Internals changes. See [remediation and unchanged rating assessment](docs/RP-QI-04-05.md).
+
 ## 1. Authority and scope
 
 **Mandatory WordPress-native standard:** Follow [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) in every batch. Prefer official public core APIs and supported native inheritance, verify minimum-version compatibility, and preserve the design lock. Any conflict with an approved decision requires explicit prior owner approval.

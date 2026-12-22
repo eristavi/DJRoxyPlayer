@@ -115,27 +115,17 @@ final class Playlist_Admin {
 			);
 		}
 
-		// JSON fields are validated individually by Playlist_Writer before persistence.
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Structured JSON must not be sanitized before decoding.
-		$raw = isset( $_POST['payload'] ) && is_string( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
-		if ( strlen( $raw ) > 4000000 ) {
+		$data = isset( $_POST['payload'] ) && is_string( $_POST['payload'] )
+			? filter_var( wp_unslash( $_POST['payload'] ), FILTER_CALLBACK, array( 'options' => array( self::class, 'decode_request' ) ) )
+			: self::decode_request( '' );
+		if ( is_wp_error( $data ) ) {
 			wp_send_json_error(
-				array(
-					'code'    => 'roxyplayer_request_size',
-					'message' => __( 'Playlist request is too large.', 'roxyplayer-lite' ),
-				),
-				413
+				array( 'code' => $data->get_error_code(), 'message' => $data->get_error_message() ),
+				'roxyplayer_request_size' === $data->get_error_code() ? 413 : 400
 			);
 		}
-		$data = json_decode( $raw, true, 16 );
 		if ( ! is_array( $data ) ) {
-			wp_send_json_error(
-				array(
-					'code'    => 'roxyplayer_invalid_request',
-					'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ),
-				),
-				400
-			);
+			wp_send_json_error( array( 'code' => 'roxyplayer_invalid_request', 'message' => __( 'Invalid playlist request.', 'roxyplayer-lite' ) ), 400 );
 		}
 
 		$id = Playlist_Writer::id( $data['id'] ?? 0 );
@@ -167,6 +157,27 @@ final class Playlist_Admin {
 			);
 		}
 		wp_send_json_success( array( 'id' => true === $result ? $id : $result ) );
+	}
+
+	/**
+	 * Decode the exact request once and validate its envelope before dispatch.
+	 * The writer still validates every persisted field, reference and revision.
+	 *
+	 * @param string $raw Unslashed request JSON.
+	 * @return array|\WP_Error
+	 */
+	private static function decode_request( string $raw ): array|\WP_Error {
+		if ( strlen( $raw ) > 4000000 ) {
+			return new \WP_Error( 'roxyplayer_request_size', __( 'Playlist request is too large.', 'roxyplayer-lite' ) );
+		}
+		$data = json_decode( $raw, true, 16 );
+		if ( ! is_array( $data ) || array_is_list( $data ) || ! in_array( $data['operation'] ?? null, array( 'save', 'duplicate', 'delete' ), true ) ) {
+			return new \WP_Error( 'roxyplayer_invalid_request', __( 'Invalid playlist request.', 'roxyplayer-lite' ) );
+		}
+		if ( 'save' === $data['operation'] && ( ! is_array( $data['tracks'] ?? null ) || ! array_is_list( $data['tracks'] ) || count( $data['tracks'] ) > Playlist_Writer::MAX_TRACKS ) ) {
+			return new \WP_Error( 'roxyplayer_invalid_playlist', __( 'Invalid playlist request.', 'roxyplayer-lite' ) );
+		}
+		return $data;
 	}
 
 	/**

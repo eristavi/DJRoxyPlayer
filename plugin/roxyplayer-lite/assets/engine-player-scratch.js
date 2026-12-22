@@ -1,18 +1,18 @@
 /** Vinyl gesture, native seek handoff and bounded scratch resource lifetime.
  * Existing player behavior; the mounted Player remains the state owner.
  */
-import { DISC_PERIOD, MAX_INPUT, MAX_SCRATCH_SECONDS, clamp, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile } from './engine-media.js?ver=1.0.7';
-import { awaitWithTimeout } from './media-io.js?ver=1.0.7';
-import { cls } from './engine-view.js?ver=1.0.7';
+import { DISC_PERIOD, MAX_INPUT, MAX_SCRATCH_SECONDS, clamp, ScratchVoice, canAnalyzeDuration, audioContext, hasScratch, acquireScratch, forgetFile } from './engine-media.js?ver=1.0.8';
+import { awaitWithTimeout } from './media-io.js?ver=1.0.8';
+import { cls } from './engine-view.js?ver=1.0.8';
 
-import { SCRATCH_PRELOAD_RADIUS_SECONDS } from './contract.js?ver=1.0.7';
+import { SCRATCH_PRELOAD_RADIUS_SECONDS } from './contract.js?ver=1.0.8';
 
 const REFILL_MARGIN = SCRATCH_PRELOAD_RADIUS_SECONDS / 2;
 const preloadFailures = new WeakSet();
 let preload = null;
 let rollingProviderPromise;
 function loadRollingProvider() {
-	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=1.0.7').catch(error=>{rollingProviderPromise=null;throw error;});
+	return rollingProviderPromise ||= import('./engine-scratch-rolling.js?ver=1.0.8').catch(error=>{rollingProviderPromise=null;throw error;});
 }
 
 function isPreloadEligible(player) {

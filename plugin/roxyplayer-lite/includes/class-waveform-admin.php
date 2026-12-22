@@ -69,8 +69,7 @@ final class Waveform_Admin {
 		$url = isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? (string) filter_var( wp_unslash( $_POST['audio_url'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '~^(?=.{1,' . Contract::MAX_URL_LENGTH . '}$)[ \t\r\n]*https?://[^\x00-\x20\x7f]+[ \t\r\n]*$~isD' ) ) ) : '';
 		if ( $save ) {
 			$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? (string) filter_var( wp_unslash( $_POST['ticket'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[0-9]{1,12}\.[a-f0-9]{64}$/D' ) ) ) : '';
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::parse_import validates size, JSON structure and every peak; do not corrupt JSON before decoding.
-			$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
+			$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? filter_var( wp_unslash( $_POST['waveform_json'] ), FILTER_CALLBACK, array( 'options' => array( Waveform_Import::class, 'from_json' ) ) ) : Waveform_Import::from_json( '' );
 			$result = Waveforms::save_generated( $kind, $id, $url, $ticket, $json );
 		} else {
 			$result = Waveforms::prepare_generation( $kind, $id, $url );
@@ -143,32 +142,22 @@ final class Waveform_Admin {
 	}
 
 	/**
-	 * Called with the exact JSON and upload metadata read after check_admin_referer.
+	 * Read only a verified native temporary upload, never a request-supplied path.
+	 * The file is not moved, written to the media library or read beyond 8 KiB.
 	 *
-	 * @param string $json Exact submitted waveform JSON.
-	 * @param mixed  $file Native temporary upload metadata, or null when no file was selected.
-	 * @return string|\WP_Error
+	 * @param string $path Verified PHP temporary upload path.
+	 * @return Waveform_Import|\WP_Error
 	 */
-	private static function import_json( string $json, mixed $file ): string|\WP_Error {
-		if ( strlen( $json ) > Waveforms::MAX_IMPORT_BYTES ) {
-			return new \WP_Error( 'roxyplayer_waveform_size', __( 'The waveform JSON exceeds 8 KiB.', 'roxyplayer-lite' ) );
-		}
-		if ( null !== $file && ( ! is_array( $file ) || ! isset( $file['error'] ) || ! is_int( $file['error'] ) ) ) {
+	private static function uploaded_import( string $path ): Waveform_Import|\WP_Error {
+		if ( ! is_uploaded_file( $path ) ) {
 			return new \WP_Error( 'roxyplayer_waveform_upload', __( 'Invalid waveform file.', 'roxyplayer-lite' ) );
 		}
-		if ( is_array( $file ) && UPLOAD_ERR_NO_FILE !== $file['error'] ) {
-			if ( '' !== trim( $json ) || UPLOAD_ERR_OK !== $file['error'] ||
-				! is_string( $file['tmp_name'] ?? null ) || ! is_int( $file['size'] ?? null ) ||
-				$file['size'] < 1 || $file['size'] > Waveforms::MAX_IMPORT_BYTES || ! is_uploaded_file( $file['tmp_name'] ) ) {
-				return new \WP_Error( 'roxyplayer_waveform_upload', __( 'Select one JSON file up to 8 KiB, or paste JSON instead.', 'roxyplayer-lite' ) );
-			}
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Verified PHP temporary upload, not a URL; bounded to the import limit plus one byte.
-			$json = file_get_contents( $file['tmp_name'], false, null, 0, Waveforms::MAX_IMPORT_BYTES + 1 );
-			if ( false === $json || strlen( $json ) > Waveforms::MAX_IMPORT_BYTES ) {
-				return new \WP_Error( 'roxyplayer_waveform_upload', __( 'The waveform file could not be read safely.', 'roxyplayer-lite' ) );
-			}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Verified PHP temporary upload; read is strictly bounded, not a URL.
+		$json = file_get_contents( $path, false, null, 0, Waveforms::MAX_IMPORT_BYTES + 1 );
+		if ( false === $json || strlen( $json ) > Waveforms::MAX_IMPORT_BYTES ) {
+			return new \WP_Error( 'roxyplayer_waveform_upload', __( 'The waveform file could not be read safely.', 'roxyplayer-lite' ) );
 		}
-		return $json;
+		return Waveform_Import::from_json( $json );
 	}
 
 	/**
@@ -208,13 +197,23 @@ final class Waveform_Admin {
 				( 'url' === $kind && '' === $url ) ) {
 				$result = new \WP_Error( 'roxyplayer_waveform_source', __( 'Select an editable audio attachment or enter a valid direct audio URL.', 'roxyplayer-lite' ) );
 			} elseif ( 'import' === $action ) {
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Import size and parsed JSON schema are verified without modifying the payload.
-				$json = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- import_json verifies upload error, size, actual PHP temporary upload and bounded reads; never text-sanitize the temporary path.
-				$file   = $_FILES['waveform_file'] ?? null;
-				$json   = self::import_json( $json, $file );
-				$data   = is_wp_error( $json ) ? $json : Waveforms::parse_import( $json );
-				$result = is_wp_error( $data ) ? $data : ( 'media' === $kind ? Waveforms::save_attachment( $id, $data ) : Waveforms::save_external( $url, $data ) );
+				$import = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? filter_var( wp_unslash( $_POST['waveform_json'] ), FILTER_CALLBACK, array( 'options' => array( Waveform_Import::class, 'optional_json' ) ) ) : null;
+				if ( ! is_wp_error( $import ) && isset( $_FILES['waveform_file'] ) ) {
+					$error = isset( $_FILES['waveform_file']['error'] ) && is_int( $_FILES['waveform_file']['error'] ) ? filter_var( $_FILES['waveform_file']['error'], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0, 'max_range' => UPLOAD_ERR_EXTENSION ) ) ) : false;
+					if ( false === $error ) {
+						$import = new \WP_Error( 'roxyplayer_waveform_upload', __( 'Invalid waveform file.', 'roxyplayer-lite' ) );
+					} elseif ( UPLOAD_ERR_NO_FILE !== $error ) {
+						$size = isset( $_FILES['waveform_file']['size'] ) && is_int( $_FILES['waveform_file']['size'] ) ? filter_var( $_FILES['waveform_file']['size'], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1, 'max_range' => Waveforms::MAX_IMPORT_BYTES ) ) ) : false;
+						$path = isset( $_FILES['waveform_file']['tmp_name'] ) && is_string( $_FILES['waveform_file']['tmp_name'] ) ? filter_var( $_FILES['waveform_file']['tmp_name'], FILTER_CALLBACK, array( 'options' => static fn( string $value ): string|false => '' !== $value && ! str_contains( $value, "\0" ) && is_uploaded_file( $value ) ? $value : false ) ) : false;
+						$import = null === $import && UPLOAD_ERR_OK === $error && false !== $size && is_string( $path )
+							? self::uploaded_import( $path )
+							: new \WP_Error( 'roxyplayer_waveform_upload', __( 'Select one JSON file up to 8 KiB, or paste JSON instead.', 'roxyplayer-lite' ) );
+					}
+				}
+				if ( ! $import instanceof Waveform_Import && ! is_wp_error( $import ) ) {
+					$import = Waveform_Import::from_json( '' );
+				}
+				$result = is_wp_error( $import ) ? $import : ( 'media' === $kind ? Waveforms::save_attachment( $id, $import->data() ) : Waveforms::save_external( $url, $import->data() ) );
 				if ( true === $result ) {
 					$result = __( 'Waveform saved. It will be reused by players referencing this source.', 'roxyplayer-lite' );
 				}

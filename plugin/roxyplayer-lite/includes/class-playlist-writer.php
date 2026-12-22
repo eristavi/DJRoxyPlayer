@@ -266,6 +266,31 @@ final class Playlist_Writer {
 				$existing = array_column( $old['tracks'], null, 'id' );
 			}
 
+			// Prime only references that will actually need validation. Native
+			// readability and MIME checks below still decide authorization.
+			$references = array();
+			$cover_id = self::id( $input['cover_attachment_id'] ?? 0 );
+			if ( $cover_id && (int) ( $old['cover_attachment_id'] ?? 0 ) !== $cover_id ) {
+				$references[] = $cover_id;
+			}
+			foreach ( $tracks as $track ) {
+				if ( ! is_array( $track ) ) {
+					return self::invalid();
+				}
+				$prior_id = self::id( $track['id'] ?? 0 );
+				$prior = $existing[ $prior_id ] ?? array();
+				foreach ( array( 'attachment_id', 'artwork_attachment_id' ) as $field ) {
+					if ( 'attachment_id' === $field && 'media' !== ( $track['source_type'] ?? '' ) ) {
+						continue;
+					}
+					$reference = self::id( $track[ $field ] ?? 0 );
+					if ( $reference && (int) ( $prior[ $field ] ?? 0 ) !== $reference ) {
+						$references[] = $reference;
+					}
+				}
+			}
+			Engine_Source::prime_attachments( $references, false );
+
 			$cover = self::image( $input['cover_attachment_id'] ?? 0, (int) ( $old['cover_attachment_id'] ?? 0 ) );
 			if ( is_wp_error( $cover ) ) {
 				return $cover;
@@ -314,6 +339,7 @@ final class Playlist_Writer {
 				}
 			}
 
+			$new_rows = array();
 			foreach ( $normalized as list( $track_id, $row ) ) {
 				$row['playlist_id'] = $id;
 				if ( $track_id ) {
@@ -332,12 +358,16 @@ final class Playlist_Writer {
 					);
 					unset( $existing[ $track_id ] );
 				} else {
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Owned child table.
-					$ok = $wpdb->insert( $tables['tracks'], $row );
+					$new_rows[] = $row;
+					continue;
 				}
 				if ( false === $ok ) {
 					return self::failure();
 				}
+			}
+
+			if ( ! self::insert_tracks( $tables['tracks'], $new_rows ) ) {
+				return self::failure();
 			}
 
 			foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
@@ -364,6 +394,50 @@ final class Playlist_Writer {
 			// Also invalidate after an uncertain commit or rollback; never reuse an old collection in this request.
 			Engine_Source::invalidate_caches();
 		}
+	}
+
+	/**
+	 * Insert validated new tracks in bounded groups inside the existing transaction.
+	 * Small or large-payload groups use the native single-row API. Fixed prepared
+	 * placeholders preserve SQL NULL separately from an empty string.
+	 *
+	 * @param string $table Owned tracks table.
+	 * @param array  $rows  Validated normalized rows in playlist order.
+	 * @return bool Whether all rows were inserted.
+	 */
+	private static function insert_tracks( string $table, array $rows ): bool {
+		global $wpdb;
+		$nullable = array( 'attachment_id', 'external_url', 'title_override', 'artist_override', 'artwork_attachment_id', 'duration_seconds', 'auto_title', 'auto_artist' );
+		foreach ( array_chunk( $rows, 8 ) as $group ) {
+			$parameters = array( $table );
+			$bytes = 0;
+			foreach ( $group as $row ) {
+				array_push( $parameters, $row['playlist_id'], $row['sort_order'], $row['source_type'] );
+				foreach ( $nullable as $field ) {
+					$value = $row[ $field ];
+					$text = null === $value ? '' : ( 'duration_seconds' === $field ? number_format( (float) $value, 3, '.', '' ) : (string) $value );
+					array_push( $parameters, null === $value ? 1 : 0, $text );
+					$bytes += strlen( $text );
+				}
+			}
+			if ( 8 !== count( $group ) || $bytes > 24 * 1024 ) {
+				foreach ( $group as $row ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded fallback for owned child rows within the transaction.
+					if ( false === $wpdb->insert( $table, $row ) ) {
+						return false;
+					}
+				}
+				continue;
+			}
+			if ( 153 !== count( $parameters ) ) {
+				return false;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Fixed 8-row atomic insert; 153 prepared arguments verified above.
+			if ( 8 !== $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (playlist_id,sort_order,source_type,attachment_id,external_url,title_override,artist_override,artwork_attachment_id,duration_seconds,auto_title,auto_artist) VALUES (%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s))', $parameters ) ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

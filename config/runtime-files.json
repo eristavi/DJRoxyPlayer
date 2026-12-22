@@ -59,6 +59,7 @@
   "includes/class-settings-admin.php",
   "includes/class-settings.php",
   "includes/class-waveform-admin.php",
+  "includes/class-waveform-import.php",
   "includes/class-waveform-queue.php",
   "includes/class-waveforms.php",
   "readme.txt",

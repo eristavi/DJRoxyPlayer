@@ -80,9 +80,10 @@ final class Engine_Source {
 	 * Warm native post and metadata caches in bounded groups; never grant access.
 	 *
 	 * @param array $ids Attachment IDs to prime in bounded groups.
+	 * @param bool  $prime_meta Whether to prime attachment metadata.
 	 * @return void
 	 */
-	public static function prime_attachments( array $ids ): void {
+	public static function prime_attachments( array $ids, bool $prime_meta = true ): void {
 		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
 		foreach ( array_chunk( $ids, Playlist_Repository::TRACK_BATCH_SIZE ) as $group ) {
 			// Skip already cached post objects; prime metadata only for the known
@@ -117,7 +118,7 @@ final class Engine_Source {
 					}
 				}
 			}
-			if ( $present ) {
+			if ( $prime_meta && $present ) {
 				update_meta_cache( 'post', $present );
 			}
 		}
