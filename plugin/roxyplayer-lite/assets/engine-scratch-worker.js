@@ -2,20 +2,21 @@
  * Experimental RP-08.7 browser worker. Exact frame-chain indexing on demand,
  * one small PCM window, no byte/time guess, no full-file decode or save.
  */
-import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=1.0.4';
-import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS } from './contract.js?ver=1.0.4';
-import { strongETag, delay } from './media-utils.js?ver=1.0.4';
-import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=1.0.4';
+import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=1.0.7';
+import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS, SCRATCH_PRELOAD_RADIUS_SECONDS } from './contract.js?ver=1.0.7';
+import { strongETag, delay } from './media-utils.js?ver=1.0.7';
+import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=1.0.7';
 
 const L=Object.freeze({
 	bytes:ROLLING_MAX_BYTES,seconds:ROLLING_MAX_SECONDS,window:ROLLING_WINDOW_SECONDS,preroll:2,range:512*1024,
 	transfer:16*1024*1024,requests:96,rangeTimeout:5000,windowTimeout:18000,
+	preloadRange:128*1024,preloadTransfer:512*1024,preloadRequests:12,
 	sessionTimeout:ROLLING_SESSION_MS,windows:ROLLING_MAX_WINDOWS,queue:32,inFlight:96*1152,outputFrames:16384,checkpoint:15,
 });
 const fail=code=>{throw new Error(code);};
 const started=performance.now();
-let deadline=started+L.sessionTimeout;
-const check=()=>{if(performance.now()>deadline||performance.now()-started>L.sessionTimeout)fail('timeout');};
+let deadline=started+L.sessionTimeout,preload=false;
+const check=()=>{if(performance.now()>deadline)fail('timeout');};
 
 class RangeSource {
 	constructor(value) {
@@ -23,20 +24,28 @@ class RangeSource {
 		if(url.origin!==location.origin||!['https:','http:'].includes(url.protocol)||url.username||url.password||url.hash)fail('network');
 		this.url=url.href;this.total=null;this.validator=null;this.requests=0;this.bytes=0;
 		this.cache=null;this.cacheStart=0;
+		this.range=preload?L.preloadRange:L.range;
+		this.limit=preload?L.preloadTransfer:L.transfer;
+		this.requestLimit=preload?L.preloadRequests:L.requests;
+	}
+	beginWindow() {
+		// A speculative seek cannot scan large regions of an unindexed file.
+		// Sequential playback can continue to reuse its verified frame index.
+		if(preload){this.requests=0;this.bytes=0;}
 	}
 	async read(start,end) {
 		check();
 		if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<start||
-			end-start+1>L.range||++this.requests>L.requests||
-			this.bytes+end-start+1>L.transfer)fail('limit');
+			end-start+1>this.range||++this.requests>this.requestLimit||
+			this.bytes+end-start+1>this.limit)fail('limit');
 		return withTimeout(null,L.rangeTimeout,async signal=>{
 			let response;
 			try {
 				const headers={Range:'bytes='+start+'-'+end};
 				if(this.validator)headers['If-Range']=this.validator;
 				response=await fetch(this.url,{signal,credentials:'same-origin',mode:'same-origin',
-					redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers});
-				const {total,size,etag}=validateRange(response,start,end,L.range,L.bytes);
+					redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',priority:preload?'low':'auto',headers});
+				const {total,size,etag}=validateRange(response,start,end,this.range,L.bytes);
 				if(!strongETag(etag)||(this.total!==null&&(this.total!==total||this.validator!==etag)))fail('network');
 				this.total=total;this.validator=etag;this.bytes+=size;
 				return await readBoundedBytes(response,size,{exact:true,check});
@@ -52,7 +61,11 @@ class RangeSource {
 		if(need<4)fail('format');
 		if(!this.cache||pos<this.cacheStart||pos+need>this.cacheStart+this.cache.length) {
 			this.cache=null;
-			this.cache=await this.read(pos,Math.min(bounds.end-1,pos+L.range-1));
+			// Size the speculative cache read for about two seconds of this
+			// stream, capped by the hard range limit. VBR can need more reads.
+			const {length,rate,samples}=bounds.format;
+			const chunk=preload?Math.min(this.range,MAX_FRAME_BYTES+Math.ceil(2*rate/samples)*length):this.range;
+			this.cache=await this.read(pos,Math.min(bounds.end-1,pos+chunk-1));
 			this.cacheStart=pos;
 		}
 		const at=pos-this.cacheStart;
@@ -66,6 +79,7 @@ class RangeSource {
 class Recording {
 	constructor(source,bounds,duration) {
 		this.source=source;this.bounds=bounds;this.duration=duration;
+		this.seconds=preload?2*SCRATCH_PRELOAD_RADIUS_SECONDS:L.window;
 		this.index=new Map([[0,{pos:bounds.start,sample:0}]]);
 		this.furthest={pos:bounds.start,sample:0};
 	}
@@ -90,8 +104,8 @@ class Recording {
 	}
 	async window(position) {
 		const {rate,channels}=this.bounds.format;
-		const start=Math.floor(Math.max(0,Math.min(position-L.window/2,this.duration-L.window))*rate);
-		const end=Math.min(Math.floor(this.duration*rate),start+rate*L.window);
+		const start=Math.floor(Math.max(0,Math.min(position-this.seconds/2,this.duration-this.seconds))*rate);
+		const end=Math.min(Math.floor(this.duration*rate),start+rate*this.seconds);
 		if(end<=start)fail('duration');
 		const target=Math.max(0,start-rate*L.preroll);
 		const anchor=await this.anchor(target);
@@ -163,8 +177,11 @@ self.onmessage=async({data})=>{
 	if(busy)return;
 	busy=true;
 	try {
-		deadline=Math.min(started+L.sessionTimeout,performance.now()+L.windowTimeout);
-		if(!Number.isSafeInteger(data?.id)||data.id!==lastId+1||data.id>L.windows)fail('format');
+		if(!recording)preload=data?.preload===true;
+		deadline=performance.now()+L.windowTimeout;
+		if(!preload)deadline=Math.min(started+L.sessionTimeout,deadline);
+		const windows=preload&&recording?Math.ceil(recording.duration)+L.windows:L.windows;
+		if(!Number.isSafeInteger(data?.id)||data.id!==lastId+1||data.id>windows)fail('format');
 		lastId=data.id;
 		if(!recording) {
 			if(data.type!=='start'||!self.isSecureContext||typeof AudioDecoder!=='function'||typeof EncodedAudioChunk!=='function'||
@@ -177,6 +194,7 @@ self.onmessage=async({data})=>{
 			recording=new Recording(source,bounds,data.duration);
 		} else if(data.type!=='window')fail('format');
 		if(!Number.isFinite(data.position)||data.position<0||data.position>recording.duration)fail('duration');
+		recording.source.beginWindow();
 		const window=await recording.window(data.position);
 		check();
 		self.postMessage({type:'window',id:lastId,...window},window.planes.map(plane=>plane.buffer));

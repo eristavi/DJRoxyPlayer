@@ -8,6 +8,10 @@
 **Demo site:** https://btcy.eu  
 **Companion:** [Development plan](DEVELOPMENT-PLAN.md)
 
+**RP-WP-02 update — 20 December 2026:** RoxyPlayer Lite 1.0.6 directory review candidate uses the saved 1.0.5 source (including three-second scratch preload). Automatic waveform generation continues on its existing eligible screens without status UI on Dashboard or post editors; media and RoxyPlayer screens receive inline status and existing controls. Database migration notices are limited to owned screens. Contributor is `risi`; name, slug, permissions, nonces, REST routes and audio/data behavior remain unchanged. No demo deployment or CI is authorized for this batch. The official Plugin Check and live WordPress regression must still be completed before resubmission; local static and isolated queue verification are not substitutes.
+
+**RP-QI-01–03 — 22 December 2026:** Owner authorized v1.0.7 remediation, main merge and btcy.eu deployment in one batch, no CI tests or changes to Site Internals. Build on exact deployed v1.0.6; see [inspection remediation](docs/RP-QI-01-03.md) for scope and residual observations.
+
 ## 1. Authority and scope
 
 **Mandatory WordPress-native standard:** Follow [WORDPRESS-NATIVE-STANDARD.md](WORDPRESS-NATIVE-STANDARD.md) in every batch. Prefer official public core APIs and supported native inheritance, verify minimum-version compatibility, and preserve the design lock. Any conflict with an approved decision requires explicit prior owner approval.

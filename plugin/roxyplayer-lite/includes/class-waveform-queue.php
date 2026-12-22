@@ -636,8 +636,7 @@ final class Waveform_Queue {
 	 * @return void
 	 */
 	public static function ajax(): void {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Require the exact POST method below; do not normalize an invalid method.
-		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : '';
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? (string) filter_var( wp_unslash( $_SERVER['REQUEST_METHOD'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:GET|POST)$/D' ) ) ) : '';
 		if ( 'POST' !== $method || ! current_user_can( 'manage_options' ) ||
 			! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
 			wp_send_json_error( array( 'code' => 'authorization' ), 403 );
@@ -645,13 +644,11 @@ final class Waveform_Queue {
 		if ( ! Schema::available() ) {
 			wp_send_json_error( array( 'code' => 'authorization' ), 403 );
 		}
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact operation allowlist and dispatch below.
-		$operation = isset( $_POST['operation'] ) && is_string( $_POST['operation'] ) ? wp_unslash( $_POST['operation'] ) : '';
+		$operation = isset( $_POST['operation'] ) && is_string( $_POST['operation'] ) ? (string) filter_var( wp_unslash( $_POST['operation'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:claim|release|renew|failed|save)$/D' ) ) ) : '';
 		if ( 'claim' === $operation ) {
 			wp_send_json_success( self::claim() );
 		}
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- owned/release validates token format, owner and exact hash; preserve opaque value.
-		$token = isset( $_POST['lease'] ) && is_string( $_POST['lease'] ) ? wp_unslash( $_POST['lease'] ) : '';
+		$token = isset( $_POST['lease'] ) && is_string( $_POST['lease'] ) ? (string) filter_var( wp_unslash( $_POST['lease'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[a-f0-9-]{36}$/D' ) ) ) : '';
 		if ( 'release' === $operation ) {
 			self::release( $token );
 			wp_send_json_success( array( 'state' => 'pending' ) );
@@ -677,8 +674,7 @@ final class Waveform_Queue {
 			wp_send_json_success( array( 'state' => 'running' ) );
 		}
 		if ( 'failed' === $operation ) {
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact unsupported status or allowed failure codes below.
-			$code = isset( $_POST['code'] ) && is_string( $_POST['code'] ) ? wp_unslash( $_POST['code'] ) : '';
+			$code = isset( $_POST['code'] ) && is_string( $_POST['code'] ) ? (string) filter_var( wp_unslash( $_POST['code'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:unsupported|network|changed|format|limit|decoder|duration|timeout|error)$/D' ) ) ) : '';
 			// Browser/decoder availability is not a permanent source failure.
 			if ( 'unsupported' === $code ) {
 				self::release( $token );
@@ -702,8 +698,7 @@ final class Waveform_Queue {
 			}
 			wp_send_json_success( array( 'state' => 'saved' ) );
 		}
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Source-bound ticket format, expiry and HMAC validated inside save_generated.
-		$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? wp_unslash( $_POST['ticket'] ) : '';
+		$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? (string) filter_var( wp_unslash( $_POST['ticket'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[0-9]{1,12}\.[a-f0-9]{64}$/D' ) ) ) : '';
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::parse_import checks exact JSON, size and peak ranges; preserve bytes.
 		$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
 		$result = Waveforms::save_generated( 'media', $id, '', $ticket, $json, $marker, $token );
@@ -757,12 +752,23 @@ final class Waveform_Queue {
 			) ) {
 			return;
 		}
-		wp_enqueue_style( 'roxyplayer-waveform-queue', plugins_url( 'assets/waveform-queue.css', $plugin_file ), array(), Engine::VERSION );
+		// Keep the durable runner active on eligible screens, but expose UI only
+		// in the Media Library, media upload and RoxyPlayer's own screens.
+		$show_status = in_array(
+			$hook,
+			array( 'upload.php', 'media-new.php', 'toplevel_page_roxyplayer', 'roxyplayer_page_roxyplayer-settings', 'roxyplayer_page_roxyplayer-waveforms' ),
+			true
+		);
+		if ( $show_status ) {
+			wp_enqueue_style( 'roxyplayer-waveform-queue', plugins_url( 'assets/waveform-queue.css', $plugin_file ), array(), Engine::VERSION );
+		}
 		wp_enqueue_script( 'roxyplayer-waveform-queue', plugins_url( 'assets/waveform-queue.js', $plugin_file ), array(), Engine::VERSION, true );
 		wp_localize_script(
 			'roxyplayer-waveform-queue',
 			'roxyplayerWaveformQueue',
 			array(
+				'showStatus' => $show_status,
+				'viewerId'   => get_current_user_id(),
 				'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
 				'workerUrl'  => add_query_arg( 'ver', Engine::VERSION, plugins_url( 'assets/waveform-mp3-worker.js', $plugin_file ) ),
 				'nonce'      => wp_create_nonce( self::NONCE ),

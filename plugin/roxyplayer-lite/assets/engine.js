@@ -2,19 +2,19 @@
  * Shared RoxyPlayer Lite player. Baseline 01 control geometry, transport,
  * waveform and vinyl behavior are preserved. No global mutable API.
  */
-import { t } from './engine-messages.js?ver=1.0.4';
-import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis, DEFAULT_PLAYBACK_VOLUME, setMediaVolume, usesDeviceMediaVolume } from './engine-media.js?ver=1.0.4';
-import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=1.0.4';
-import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=1.0.4';
-import { Launcher } from './engine-launcher-controller.js?ver=1.0.4';
-import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=1.0.4';
-import * as events from './engine-player-events.js?ver=1.0.4';
-import * as render from './engine-player-render.js?ver=1.0.4';
-import * as transport from './engine-player-transport.js?ver=1.0.4';
-import * as analysis from './engine-player-analysis.js?ver=1.0.4';
-import * as scratch from './engine-player-scratch.js?ver=1.0.4';
-export { localTrack } from './engine-tracks.js?ver=1.0.4';
-export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=1.0.4';
+import { t } from './engine-messages.js?ver=1.0.7';
+import { MAX_TRACKS, clamp, safeUrl, releaseAnalysis, DEFAULT_PLAYBACK_VOLUME, setMediaVolume, usesDeviceMediaVolume } from './engine-media.js?ver=1.0.7';
+import { $, markup, appearance, paintAppearance, cls, sel } from './engine-view.js?ver=1.0.7';
+import { Sender, Receiver, sourceKey } from './engine-popup.js?ver=1.0.7';
+import { Launcher } from './engine-launcher-controller.js?ver=1.0.7';
+import { clean, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=1.0.7';
+import * as events from './engine-player-events.js?ver=1.0.7';
+import * as render from './engine-player-render.js?ver=1.0.7';
+import * as transport from './engine-player-transport.js?ver=1.0.7';
+import * as analysis from './engine-player-analysis.js?ver=1.0.7';
+import * as scratch from './engine-player-scratch.js?ver=1.0.7';
+export { localTrack } from './engine-tracks.js?ver=1.0.7';
+export { probeLauncherMetadata } from './engine-launcher-controller.js?ver=1.0.7';
 
 const players = new Set();
 const pauseOthers = current => players.forEach(player => { if (player !== current) player.pause(); });
@@ -122,8 +122,10 @@ class Player {
 							this.audio.preload='metadata';
 							if(this.audio.readyState===0&&this.audio.paused&&this.audio.networkState!==this.audio.NETWORK_LOADING&&this.track?.url)this.audio.load();
 							this.prepare();
-						} else if (!this.playing && !this.scratch && this.analysisTask) {
-							this.cancelAnalysis();
+							this.preloadScratch();
+						} else if (!this.scratch) {
+							this.cancelScratchPreload();
+							if (!this.playing && this.analysisTask)this.cancelAnalysis();
 						}
 					} else if (entry.isIntersecting) {
 						const index = Number(entry.target.dataset.roxyplayerIndex);
@@ -194,6 +196,9 @@ class Player {
 	prepare(forceScratch=false) { return analysis.prepare(this, forceScratch); }
 
 	// Vinyl gestures and their borrowed resources.
+	preloadScratch(recenter = false) { return scratch.preloadScratch(this,recenter); }
+	cancelScratchPreload() { return scratch.cancelScratchPreload(this); }
+	unlockScratchAudio() { return scratch.unlockScratchAudio(this); }
 	attachScratch(gesture) { return scratch.attachScratch(this, gesture); }
 	vinylAngle(event) { return scratch.vinylAngle(this, event); }
 	beginRollingScratch(gesture) { return scratch.beginRollingScratch(this, gesture); }
@@ -218,6 +223,7 @@ class Player {
 		this.disposed=true;
 		this.lifetime.abort();
 		this.observer?.disconnect();
+		this.cancelScratchPreload();
 		this.cancelAnalysis();
 		// Detach native playback before revoking its owned object URL.
 		if(this.audio) {this.audio.removeAttribute('src');this.audio.load();}
@@ -269,7 +275,7 @@ export function mountPlayer(root,config,options={}) {
 
 export function unmountPlayer(root) { mounted.get(root)?.dispose(); }
 
-export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=1.0.4';
+export { appearanceOverrides, resolveAppearance } from './engine-view.js?ver=1.0.7';
 
 /** Update only the Settings Studio previews and their acknowledged window. */
 export function updateStudioAppearance(value) {
@@ -316,7 +322,7 @@ window.addEventListener('pagehide',event=>{
 	// A navigation never sends a pause command to the independent window.
 	if(event.persisted) {
 		sender?.cancel(false);
-		players.forEach(player=>{player.pause();player.cancelAnalysis();});
+		players.forEach(player=>{player.pause();player.cancelScratchPreload();player.cancelAnalysis();});
 		return;
 	}
 	sender?.dispose();

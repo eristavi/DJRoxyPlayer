@@ -13,7 +13,22 @@
 
 	let active=null,polling=false,paused=false,suspended=false,stopped=false,pollTimer=null;
 	let panel=null,ui=null,view=null,claimController=null;
+	const showStatus=config.showStatus===true;
+	// Dismissals follow this admin browser tab across eligible screens, not other users.
+	const dismissalKey='roxyplayer-waveform-dismissed:'+endpoint.href+':'+config.viewerId;
 	const dismissed=new Set();
+	if(showStatus) {
+		try {
+			const saved=JSON.parse(sessionStorage.getItem(dismissalKey)||'[]');
+			if(Array.isArray(saved))saved.slice(-100).filter(Number.isSafeInteger).forEach(id=>dismissed.add(id));
+		} catch {}
+	}
+	function dismiss(id) {
+		if(!Number.isSafeInteger(id)||id<1)return;
+		dismissed.add(id);
+		while(dismissed.size>100)dismissed.delete(dismissed.values().next().value);
+		try {sessionStorage.setItem(dismissalKey,JSON.stringify([...dismissed]));} catch {}
+	}
 	window.roxyplayerAutoWaveformBusy=false;
 	const node=(tag,cls,text)=>{
 		const el=document.createElement(tag);
@@ -22,7 +37,10 @@
 		return el;
 	};
 	function initPanel() {
-		if(panel)return;
+		if(panel)return true;
+		// Never append a floating panel to the document body or unrelated screens.
+		const mount=document.querySelector('#wpbody-content .wrap');
+		if(!showStatus||!mount)return false;
 		panel=node('section');
 		panel.id='roxyplayer-waveform-queue';
 		panel.setAttribute('aria-label',tr('title'));
@@ -46,7 +64,9 @@
 		hide.type='button';
 		actions.append(toggle,link,hide);
 		panel.append(title,file,status,bar,actions);
-		document.body.append(panel);
+		const heading=mount.querySelector('h1');
+		if(heading?.parentElement===mount)heading.after(panel);
+		else mount.prepend(panel);
 		ui={file,status,bar,meter,percent,toggle,link,hide};
 		toggle.addEventListener('click',()=>{
 			if(paused) {
@@ -61,13 +81,13 @@
 			}
 		});
 		hide.addEventListener('click',()=>{
-			if(view?.id)dismissed.add(view.id);
+			dismiss(view?.id);
 			panel.hidden=true;
 		});
+		return true;
 	}
 	function render(code,item=null,value=null) {
-		if(suspended)return;
-		initPanel();
+		if(suspended||!showStatus||!initPanel())return;
 		view=item;
 		panel.hidden=false;
 		ui.file.textContent=item?.title||'';
@@ -252,7 +272,7 @@
 				else hidePanel();
 				delay=20000;
 			} else if(result?.state==='busy') {
-				render('busy',null,null);delay=15000;
+				hidePanel();delay=15000;
 			} else if(result?.state==='scanning') {
 				hidePanel();delay=3000;
 			} else hidePanel();

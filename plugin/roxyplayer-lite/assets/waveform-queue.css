@@ -7,7 +7,6 @@
 	--roxyplayer-token-admin-surface:#fff;
 	--roxyplayer-token-admin-text:#1d2327;
 	--roxyplayer-token-font-size-13:13px;
-	--roxyplayer-token-queue-panel-shadow:0 3px 16px #0002;
 	--roxyplayer-token-radius-6:6px;
 	--roxyplayer-token-space-10:10px;
 	--roxyplayer-token-space-14:14px;
@@ -21,10 +20,10 @@
 #roxyplayer-waveform-queue[hidden],
 #roxyplayer-waveform-queue [hidden] {display:none!important}
 #roxyplayer-waveform-queue {
-	position:fixed;inset:auto 16px 16px auto;z-index:10000;
-	width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;
+	position:static;
+	width:100%;max-width:100%;box-sizing:border-box;margin:var(--roxyplayer-token-space-10) 0;
 	padding:var(--roxyplayer-token-space-14) var(--roxyplayer-token-space-16);background:var(--roxyplayer-token-admin-surface);color:var(--roxyplayer-token-admin-text);
-	border:1px solid var(--roxyplayer-token-admin-border);border-radius:var(--roxyplayer-token-radius-6);box-shadow:var(--roxyplayer-token-queue-panel-shadow);
+	border:1px solid var(--roxyplayer-token-admin-border);border-radius:var(--roxyplayer-token-radius-6);
 	font-size:var(--roxyplayer-token-font-size-13);line-height:1.45;
 }
 #roxyplayer-waveform-queue .rpwq-title {font-weight:600;display:block;margin:0 0 var(--roxyplayer-token-space-6)}
@@ -35,13 +34,3 @@
 #roxyplayer-waveform-queue .rpwq-percent {min-width:3em;text-align:end;font-variant-numeric:tabular-nums}
 #roxyplayer-waveform-queue .rpwq-actions {display:flex;align-items:center;gap:var(--roxyplayer-token-space-10);flex-wrap:wrap}
 #roxyplayer-waveform-queue a {overflow-wrap:anywhere}
-@media (max-width:782px) {
-	#roxyplayer-waveform-queue {inset:auto 10px 10px auto;max-width:calc(100vw - 20px)}
-}
-
-/* Keep the existing status panel's controls reachable on landscape phones,
- * small browser windows and enlarged text without overlaying other UI. */
-#roxyplayer-waveform-queue { max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto; }
-@media (max-width:782px) {
-  #roxyplayer-waveform-queue { max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px); }
-}

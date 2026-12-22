@@ -1,12 +1,12 @@
 /** Independent launcher controller. No hidden audio element or player mount.
  * The composition root supplies the existing shared Sender and owns registration.
  */
-import { messageText } from './engine-messages.js?ver=1.0.4';
-import { MAX_TRACKS, safeUrl, readLocalMetadata, readRemoteMetadata, DEFAULT_PLAYBACK_VOLUME } from './engine-media.js?ver=1.0.4';
-import { appearance } from './engine-view.js?ver=1.0.4';
-import { sourceKey } from './engine-popup.js?ver=1.0.4';
-import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=1.0.4';
-import { clean, displayMetadata, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=1.0.4';
+import { messageText } from './engine-messages.js?ver=1.0.7';
+import { MAX_TRACKS, safeUrl, readLocalMetadata, readRemoteMetadata, DEFAULT_PLAYBACK_VOLUME } from './engine-media.js?ver=1.0.7';
+import { appearance } from './engine-view.js?ver=1.0.7';
+import { sourceKey } from './engine-popup.js?ver=1.0.7';
+import { launcherSettings, createLauncherView } from './engine-launcher.js?ver=1.0.7';
+import { clean, displayMetadata, normalizeTrack, releaseTrack, transferTrack } from './engine-tracks.js?ver=1.0.7';
 
 /** Reuse the bounded metadata queue without creating an audio element. */
 export async function probeLauncherMetadata(track, signal) {
