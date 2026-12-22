@@ -4,7 +4,7 @@ Tags: audio player, music, playlist, gutenberg, waveform
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -145,6 +145,11 @@ Earlier releases were verified with automated WordPress, PHP, database and brows
 RoxyPlayer stores playlists, appearance preferences, compact waveform records and queue state in the WordPress database. Audio and decoded PCM are not copied into waveform records. The browser requests configured recordings and artwork directly from their selected locations; external hosts may receive normal HTTP request information. Optional metadata, waveform and scratch processing may make additional media byte-range requests. Same-site REST/AJAX supports authorized management, preview and signed waveform reads. The plugin does not require an external account, telemetry service or remote decoder, and does not download remote audio in PHP. WordPress and the hosting server remain responsible for media-file access policies. Publish only media you have permission to use.
 
 == Changelog ==
+
+= 1.0.7 =
+
+* Harden exact request boundaries, native escaped output and fixed prepared SQL batches.
+* Reduce redundant database schema checks; retain transactional safeguards, playback and stored waveform compatibility.
 
 = 1.0.6 =
 

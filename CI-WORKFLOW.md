@@ -27,3 +27,7 @@ The owner authorized merging PR #50 and installing v1.0.3 on btcy.eu for iPhone 
 ## v1.0.4 demo update (RP-13.5)
 
 The owner authorized merging PR #51 and installing v1.0.4 on btcy.eu to test the Gutenberg Pop-out Player checkbox before publication. The merge title is `RP-13.5: deploy v1.0.4 to btcy.eu for Gutenberg testing`. Deployment uses the ZIP verified by promotion and checks the installed version and activation through WordPress.
+
+## RP-QI-01–03 development update (v1.0.7)
+
+Owner explicitly authorized main merge and btcy.eu demo deployment without CI. Software and documentation merge commit carries [skip ci]; deployment-only workflow uses a separate narrowly scoped branch and exact pinned reviewed main commit/ZIP. Existing foundation CI definitions remain unchanged; no public GitHub release or other site authorized.

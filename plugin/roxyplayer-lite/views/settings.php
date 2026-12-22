@@ -23,8 +23,18 @@ $roxyplayer_icons = array(
 	'sliders' => '<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="7" r="2" fill="white" stroke="currentColor"/><circle cx="16" cy="12" r="2" fill="white" stroke="currentColor"/><circle cx="10" cy="17" r="2" fill="white" stroke="currentColor"/>',
 );
 $roxyplayer_icon  = static function ( string $name ) use ( $roxyplayer_icons ): void {
-	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- All SVG fragments are fixed authored strings above.
-	echo '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . ( $roxyplayer_icons[ $name ] ?? '' ) . '</svg>';
+	// The fragment is authored locally; restrict its elements and attributes as defense in depth.
+	$paint = array( 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true );
+	echo '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">';
+	echo wp_kses(
+		$roxyplayer_icons[ $name ] ?? '',
+		array(
+			'path'   => $paint + array( 'd' => true ),
+			'circle' => $paint + array( 'cx' => true, 'cy' => true, 'r' => true ),
+			'rect'   => $paint + array( 'x' => true, 'y' => true, 'width' => true, 'height' => true, 'rx' => true ),
+		)
+	);
+	echo '</svg>';
 };
 
 $roxyplayer_segments = static function ( string $roxyplayer_key, string $roxyplayer_label, array $choices ) use ( $appearance, $roxyplayer_field_name, $roxyplayer_icon ): void {
@@ -208,10 +218,5 @@ $roxyplayer_swatches = array(
 		</div>
 	</form>
 	<footer class="roxyplayer-studio-foot"><span>RoxyPlayer Lite · <?php echo esc_html( Engine::VERSION ); ?></span><span><?php esc_html_e( 'Native audio · No external assets · No uploads', 'roxyplayer-lite' ); ?></span></footer>
-	<script type="application/json" data-roxyplayer-studio-config>
-	<?php
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Safely encoded with JSON_HEX_* in the controller.
-		echo false === $config ? '{}' : $config;
-	?>
-	</script>
+	<?php wp_print_inline_script_tag( false === $config ? '{}' : $config, array( 'type' => 'application/json', 'data-roxyplayer-studio-config' => '' ) ); ?>
 </div>

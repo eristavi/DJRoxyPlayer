@@ -171,8 +171,7 @@ final class Messages {
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 		);
 		if ( false !== $json ) {
-			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Inert, hex-escaped JSON, not executable JavaScript.
-			echo '<script type="application/json" data-roxyplayer-messages>' . $json . '</script>';
+			wp_print_inline_script_tag( $json, array( 'type' => 'application/json', 'data-roxyplayer-messages' => '' ) );
 		}
 	}
 }

@@ -1,5 +1,12 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.7 — RP-QI-01–03 inspection remediation
+
+* Validate request method, identifiers, enums, URLs and opaque tokens at their point of acquisition without normalizing malformed values; retain exact structured JSON and upload validation.
+* Use native script-tag printing and a narrow SVG allowlist; replace interpolated placeholder lists with fixed prepared SQL and checked argument counts.
+* Combine live InnoDB engine verification and avoid duplicate complete-schema checks on installation; preserve transaction, lease, cache-invalidation and persistent data semantics.
+* Preserve v1.0.6 directory compliance, all three players and original design. No CI tests, no public release. See [inspection remediation](RP-QI-01-03.md).
+
 ## 1.0.6 — RP-WP-02 directory review candidate
 
 * Synchronize the submitted 1.0.5 source and retain its scratch preload implementation.

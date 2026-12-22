@@ -25,8 +25,7 @@ final class Waveform_Admin {
 
 	/** Only exact HTTP method tokens are accepted; never normalize an invalid one. */
 	private static function request_method(): string {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact GET/POST allowlist below; cleaning an invalid method could make it valid.
-		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : '';
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? (string) filter_var( wp_unslash( $_SERVER['REQUEST_METHOD'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:GET|POST)$/D' ) ) ) : '';
 		return in_array( $method, array( 'GET', 'POST' ), true ) ? $method : '';
 	}
 
@@ -64,16 +63,12 @@ final class Waveform_Admin {
 				403
 			);
 		}
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::generation_source requires an exact media/url value.
-		$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? wp_unslash( $_POST['waveform_source'] ) : '';
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::id below rejects malformed and overflowing IDs without coercion.
-		$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? wp_unslash( $_POST['attachment_id'] ) : '';
+		$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_source'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:media|url)$/D' ) ) ) : '';
+		$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? (string) filter_var( wp_unslash( $_POST['attachment_id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '';
 		$id     = Playlist_Writer::id( $raw_id ) ?? 0;
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::url validates exact URLs in generation_source; text cleanup could alter signed URLs.
-		$url = isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? wp_unslash( $_POST['audio_url'] ) : '';
+		$url = isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? (string) filter_var( wp_unslash( $_POST['audio_url'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '~^(?=.{1,' . Contract::MAX_URL_LENGTH . '}$)[ \t\r\n]*https?://[^\x00-\x20\x7f]+[ \t\r\n]*$~isD' ) ) ) : '';
 		if ( $save ) {
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The source-bound ticket is verified exactly by authorized_generation_source, including expiry and HMAC.
-			$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? wp_unslash( $_POST['ticket'] ) : '';
+			$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? (string) filter_var( wp_unslash( $_POST['ticket'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[0-9]{1,12}\.[a-f0-9]{64}$/D' ) ) ) : '';
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Waveforms::parse_import validates size, JSON structure and every peak; do not corrupt JSON before decoding.
 			$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? wp_unslash( $_POST['waveform_json'] ) : '';
 			$result = Waveforms::save_generated( $kind, $id, $url, $ticket, $json );
@@ -192,8 +187,8 @@ final class Waveform_Admin {
 		$record = null;
 		$method = self::request_method();
 		if ( 'GET' === $method && isset( $_GET['attachment_id'] ) && is_string( $_GET['attachment_id'] ) ) {
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- Read-only attachment selection; strict ID validation and capability check follow.
-			$selected = Playlist_Writer::id( wp_unslash( $_GET['attachment_id'] ) ) ?? 0;
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only attachment selection; exact ID validation and capability check follow.
+			$selected = Playlist_Writer::id( (string) filter_var( wp_unslash( $_GET['attachment_id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) ) ?? 0;
 			if ( Waveforms::can_edit_attachment( $selected ) ) {
 				$id     = $selected;
 				$record = Waveforms::attachment_record( $id, true );
@@ -201,15 +196,11 @@ final class Waveform_Admin {
 		}
 		if ( 'POST' === $method ) {
 			check_admin_referer( self::NONCE );
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact media/url allowlist below.
-			$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? wp_unslash( $_POST['waveform_source'] ) : '';
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact inspect/import/remove allowlist below.
-			$action = isset( $_POST['waveform_action'] ) && is_string( $_POST['waveform_action'] ) ? wp_unslash( $_POST['waveform_action'] ) : '';
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict Playlist_Writer::id validation below; no coercion.
-			$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? wp_unslash( $_POST['attachment_id'] ) : '';
+			$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_source'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:media|url)$/D' ) ) ) : '';
+			$action = isset( $_POST['waveform_action'] ) && is_string( $_POST['waveform_action'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_action'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:inspect|import|remove)$/D' ) ) ) : '';
+			$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? (string) filter_var( wp_unslash( $_POST['attachment_id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '';
 			$id     = Playlist_Writer::id( $raw_id ) ?? 0;
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::url validates protocol, host, length and forbidden characters before normalizing the URL.
-			$raw_url = Playlist_Writer::url( isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? wp_unslash( $_POST['audio_url'] ) : '' );
+			$raw_url = Playlist_Writer::url( isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? (string) filter_var( wp_unslash( $_POST['audio_url'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '~^(?=.{1,' . Contract::MAX_URL_LENGTH . '}$)[ \t\r\n]*https?://[^\x00-\x20\x7f]+[ \t\r\n]*$~isD' ) ) ) : '' );
 			$url     = is_wp_error( $raw_url ) ? '' : $raw_url;
 			if ( ! in_array( $kind, array( 'media', 'url' ), true ) ||
 				! in_array( $action, array( 'inspect', 'import', 'remove' ), true ) ||

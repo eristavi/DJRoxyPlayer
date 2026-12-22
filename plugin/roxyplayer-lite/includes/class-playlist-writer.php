@@ -341,14 +341,14 @@ final class Playlist_Writer {
 			}
 
 			foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
-				$slots      = implode( ',', array_fill( 0, count( $removed_ids ), '%d' ) );
-				$parameters = array_merge( array( $tables['tracks'], $id ), $removed_ids );
-				// Match the two fixed placeholders plus one generated %d per removed ID.
-				if ( count( $parameters ) !== 2 + substr_count( $slots, '%d' ) ) {
+				// A fixed batch shape, repeating an already selected ID, avoids
+				// interpolated SQL while retaining the bounded, parent-scoped delete.
+				$parameters = array_merge( array( $tables['tracks'], $id ), array_pad( $removed_ids, Playlist_Repository::TRACK_BATCH_SIZE, $removed_ids[0] ) );
+				if ( 102 !== count( $parameters ) ) {
 					return self::failure();
 				}
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic integer placeholders and matching argument array are generated together and counted above; the static sniff cannot count them.
-				if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE playlist_id = %d AND id IN ($slots)", $parameters ) ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Atomic parent-scoped deletion; 102 parameters verified above. PHPCS cannot count the prepared argument array.
+				if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE playlist_id = %d AND id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)', $parameters ) ) ) {
 					return self::failure();
 				}
 			}

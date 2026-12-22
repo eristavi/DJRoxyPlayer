@@ -85,8 +85,7 @@ final class Playlist_Admin {
 				403
 			);
 		}
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact POST comparison below; do not normalize an invalid method.
-		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : '';
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? (string) filter_var( wp_unslash( $_SERVER['REQUEST_METHOD'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:GET|POST)$/D' ) ) ) : '';
 		if ( 'POST' !== $method ) {
 			wp_send_json_error(
 				array(
@@ -217,9 +216,17 @@ final class Playlist_Admin {
 
 		$tables = Schema::tables();
 		$ids    = array_map( 'intval', array_column( $rows, 'id' ) );
-		$slots  = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Only generated %d placeholders, never user SQL.
-		$counts = $wpdb->get_results( $wpdb->prepare( "SELECT playlist_id, COUNT(*) AS track_count, COALESCE(SUM(duration_seconds), 0) AS known_seconds, COUNT(*) - COUNT(duration_seconds) AS unknown_count FROM %i WHERE playlist_id IN ($slots) GROUP BY playlist_id", $tables['tracks'], ...$ids ), ARRAY_A );
+		// A page never exceeds PAGE_SIZE. Repeat an already selected ID for the
+		// unused slots: the SQL shape stays literal and the result set unchanged.
+		if ( count( $ids ) > Playlist_Repository::PAGE_SIZE ) {
+			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
+		}
+		$parameters = array_merge( array( $tables['tracks'] ), array_pad( $ids, Playlist_Repository::PAGE_SIZE, $ids[0] ) );
+		if ( 26 !== count( $parameters ) ) {
+			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Fresh totals; exactly 26 parameters verified above. PHPCS cannot count the prepared argument array.
+		$counts = $wpdb->get_results( $wpdb->prepare( 'SELECT playlist_id, COUNT(*) AS track_count, COALESCE(SUM(duration_seconds), 0) AS known_seconds, COUNT(*) - COUNT(duration_seconds) AS unknown_count FROM %i WHERE playlist_id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d) GROUP BY playlist_id', $parameters ), ARRAY_A );
 		if ( $wpdb->last_error ) {
 			return new \WP_Error( 'roxyplayer_list_failed', __( 'Could not load playlist totals.', 'roxyplayer-lite' ) );
 		}
@@ -298,19 +305,16 @@ final class Playlist_Admin {
 		// Read-only navigation parameters. Mutations use a separate nonce-protected handler.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
 		$mode = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Playlist_Writer::id rejects malformed, negative and overflowing IDs; preserve exact digits.
-		$raw_id = isset( $_GET['id'] ) && is_string( $_GET['id'] ) ? wp_unslash( $_GET['id'] ) : '0';
+		$raw_id = isset( $_GET['id'] ) && is_string( $_GET['id'] ) ? (string) filter_var( wp_unslash( $_GET['id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '0';
 		$id     = Playlist_Writer::id( $raw_id ) ?? 0;
 		if ( 'edit' === $mode && ! $id ) {
 			wp_admin_notice( esc_html__( 'Invalid playlist ID.', 'roxyplayer-lite' ), array( 'type' => 'error' ) );
 			return;
 		}
 		$search = isset( $_GET['s'] ) && is_string( $_GET['s'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_GET['s'] ) ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) : '';
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict ID validation and bounded pagination below.
-		$raw_page = isset( $_GET['paged'] ) && is_string( $_GET['paged'] ) ? wp_unslash( $_GET['paged'] ) : '1';
+		$raw_page = isset( $_GET['paged'] ) && is_string( $_GET['paged'] ) ? (string) filter_var( wp_unslash( $_GET['paged'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '1';
 		$page     = min( Playlist_Repository::MAX_PAGE_NUMBER, max( 1, Playlist_Writer::id( $raw_page ) ?? 1 ) );
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict ID validation; only exact integer 1 enables the read-only success notice.
-		$raw_saved = isset( $_GET['saved'] ) && is_string( $_GET['saved'] ) ? wp_unslash( $_GET['saved'] ) : '0';
+		$raw_saved = isset( $_GET['saved'] ) && is_string( $_GET['saved'] ) ? (string) filter_var( wp_unslash( $_GET['saved'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '0';
 		$saved     = 'edit' === $mode && $id && 1 === Playlist_Writer::id( $raw_saved );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 

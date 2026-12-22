@@ -46,7 +46,8 @@ final class Schema {
 			return new WP_Error( 'roxyplayer_newer_schema', __( 'RoxyPlayer data uses a newer schema. Install a compatible version.', 'roxyplayer-lite' ) );
 		}
 
-		if ( ! self::is_complete() ) {
+		$complete = self::is_complete();
+		if ( ! $complete ) {
 			$tables    = self::tables();
 			$playlists = $tables['playlists'];
 			$tracks    = $tables['tracks'];
@@ -87,9 +88,10 @@ KEY attachment_id (attachment_id)
 ) ENGINE=InnoDB $collate;",
 				)
 			);
+			$complete = self::is_complete();
 		}
 
-		if ( ! self::is_complete() || ! self::transactional_tables() || ! Settings::initialize() ) {
+		if ( ! $complete || ! self::transactional_tables() || ! Settings::initialize() ) {
 			return new WP_Error( 'roxyplayer_schema_incomplete', __( 'RoxyPlayer could not initialize its database. Check database permissions and retry activation.', 'roxyplayer-lite' ) );
 		}
 
@@ -124,10 +126,15 @@ KEY attachment_id (attachment_id)
 	 */
 	private static function transactional_tables(): bool {
 		global $wpdb;
-		foreach ( self::tables() as $table ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify actual InnoDB storage immediately before a transaction; stale schema data could permit non-atomic writes.
-			$row = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $table ) ), ARRAY_A );
-			if ( $wpdb->last_error || ! is_array( $row ) || 0 !== strcasecmp( (string) ( $row['Engine'] ?? '' ), 'InnoDB' ) ) {
+		$tables = self::tables();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live engine check before the transaction; caching could permit non-atomic writes.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SHOW TABLE STATUS WHERE Name IN (%s, %s)', $tables['playlists'], $tables['tracks'] ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $rows ) || count( $rows ) !== count( $tables ) ) {
+			return false;
+		}
+		$engines = array_column( $rows, 'Engine', 'Name' );
+		foreach ( $tables as $table ) {
+			if ( 0 !== strcasecmp( (string) ( $engines[ $table ] ?? '' ), 'InnoDB' ) ) {
 				return false;
 			}
 		}
