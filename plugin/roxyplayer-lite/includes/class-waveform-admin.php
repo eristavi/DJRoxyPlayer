@@ -143,7 +143,7 @@ final class Waveform_Admin {
 
 	/**
 	 * Read only a verified native temporary upload, never a request-supplied path.
-	 * The file is not moved, written to the media library or read beyond 8 KiB.
+	 * The file is not moved, written to the media library or read beyond the 8 KiB limit plus one overflow byte.
 	 *
 	 * @param string $path Verified PHP temporary upload path.
 	 * @return Waveform_Import|\WP_Error
@@ -152,9 +152,21 @@ final class Waveform_Admin {
 		if ( ! is_uploaded_file( $path ) ) {
 			return new \WP_Error( 'roxyplayer_waveform_upload', __( 'Invalid waveform file.', 'roxyplayer-lite' ) );
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Verified PHP temporary upload; read is strictly bounded, not a URL.
-		$json = file_get_contents( $path, false, null, 0, Waveforms::MAX_IMPORT_BYTES + 1 );
-		if ( false === $json || strlen( $json ) > Waveforms::MAX_IMPORT_BYTES ) {
+		$json = false;
+		try {
+			$file = new \SplFileObject( $path, 'rb' );
+			$stat = $file->fstat();
+			if ( is_array( $stat ) && $stat['size'] > 0 && $stat['size'] <= Waveforms::MAX_IMPORT_BYTES ) {
+				$read = $file->fread( Waveforms::MAX_IMPORT_BYTES + 1 );
+				if ( is_string( $read ) && strlen( $read ) === $stat['size'] ) {
+					$json = $read;
+				}
+			}
+		} catch ( \RuntimeException ) {
+			// The upload may no longer be readable. Do not expose its temporary path.
+			$json = false;
+		}
+		if ( false === $json ) {
 			return new \WP_Error( 'roxyplayer_waveform_upload', __( 'The waveform file could not be read safely.', 'roxyplayer-lite' ) );
 		}
 		return Waveform_Import::from_json( $json );

@@ -370,17 +370,8 @@ final class Playlist_Writer {
 					return self::failure();
 				}
 
-				foreach ( array_chunk( array_keys( $existing ), Playlist_Repository::TRACK_BATCH_SIZE ) as $removed_ids ) {
-					// A fixed batch shape, repeating an already selected ID, avoids
-					// interpolated SQL while retaining the bounded, parent-scoped delete.
-					$parameters = array_merge( array( $tables['tracks'], $id ), array_pad( $removed_ids, Playlist_Repository::TRACK_BATCH_SIZE, $removed_ids[0] ) );
-					if ( 102 !== count( $parameters ) ) {
-						return self::failure();
-					}
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Atomic parent-scoped deletion; 102 parameters verified above. PHPCS cannot count the prepared argument array.
-					if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE playlist_id = %d AND id IN (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)', $parameters ) ) ) {
-						return self::failure();
-					}
+				if ( ! self::delete_tracks( $tables['tracks'], $id, array_keys( $existing ) ) ) {
+					return self::failure();
 				}
 
 				return $id;
@@ -388,6 +379,32 @@ final class Playlist_Writer {
 			static fn(): WP_Error => self::failure(),
 			true
 		);
+	}
+
+	/**
+	 * Delete precisely the omitted IDs in bounded, parent-scoped batches.
+	 *
+	 * @param string $table       Owned track table.
+	 * @param int    $playlist_id Locked parent playlist.
+	 * @param array  $removed_ids Omitted IDs from the locked snapshot.
+	 * @return bool Whether every deletion succeeded.
+	 */
+	private static function delete_tracks( string $table, int $playlist_id, array $removed_ids ): bool {
+		global $wpdb;
+		foreach ( array_chunk( $removed_ids, Playlist_Repository::TRACK_BATCH_SIZE ) as $ids ) {
+			// A bounded, prepared ID list eliminates padding while preserving the ordered index lookup.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic parent-scoped deletion of locked child rows.
+			$removed = $wpdb->query(
+				$wpdb->prepare(
+					sprintf( 'DELETE FROM %%i WHERE playlist_id = %%d AND id IN (%s)', implode( ',', array_fill( 0, count( $ids ), '%d' ) ) ),
+					array_merge( array( $table, $playlist_id ), $ids )
+				)
+			);
+			if ( count( $ids ) !== $removed ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -418,47 +435,65 @@ final class Playlist_Writer {
 	}
 
 	/**
-	 * Insert validated new tracks in bounded groups inside the existing transaction.
-	 * Small or large-payload groups use the native single-row API. Fixed prepared
-	 * placeholders preserve SQL NULL separately from an empty string.
+	 * Pack validated new tracks into small statements inside the transaction.
 	 *
 	 * @param string $table Owned tracks table.
 	 * @param array  $rows  Validated normalized rows in playlist order.
 	 * @return bool Whether all rows were inserted.
 	 */
 	private static function insert_tracks( string $table, array $rows ): bool {
-		global $wpdb;
 		$nullable = array( 'attachment_id', 'external_url', 'title_override', 'artist_override', 'artwork_attachment_id', 'duration_seconds', 'auto_title', 'auto_artist' );
-		foreach ( array_chunk( $rows, 8 ) as $group ) {
-			$parameters = array( $table );
-			$bytes = 0;
-			foreach ( $group as $row ) {
-				array_push( $parameters, $row['playlist_id'], $row['sort_order'], $row['source_type'] );
-				foreach ( $nullable as $field ) {
-					$value = $row[ $field ];
-					$text = null === $value ? '' : ( 'duration_seconds' === $field ? number_format( (float) $value, 3, '.', '' ) : (string) $value );
-					array_push( $parameters, null === $value ? 1 : 0, $text );
-					$bytes += strlen( $text );
+		$group = array();
+		$bytes = 0;
+		foreach ( $rows as $row ) {
+			$values = array( $row['playlist_id'], $row['sort_order'], $row['source_type'] );
+			$row_bytes = 0;
+			foreach ( $nullable as $field ) {
+				$value = $row[ $field ];
+				$text = null === $value ? '' : ( 'duration_seconds' === $field ? number_format( (float) $value, 3, '.', '' ) : (string) $value );
+				array_push( $values, null === $value ? 1 : 0, $text );
+				$row_bytes += strlen( $text );
+			}
+			if ( $group && ( 8 === count( $group ) || $bytes + $row_bytes > 24 * 1024 ) ) {
+				if ( ! self::insert_track_batch( $table, $group ) ) {
+					return false;
 				}
+				$group = array();
+				$bytes = 0;
 			}
-			if ( 8 !== count( $group ) || $bytes > 24 * 1024 ) {
-				foreach ( $group as $row ) {
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded fallback for owned child rows within the transaction.
-					if ( false === $wpdb->insert( $table, $row ) ) {
-						return false;
-					}
-				}
-				continue;
-			}
-			if ( 153 !== count( $parameters ) ) {
-				return false;
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Fixed 8-row atomic insert; 153 prepared arguments verified above.
-			if ( 8 !== $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (playlist_id,sort_order,source_type,attachment_id,external_url,title_override,artist_override,artwork_attachment_id,duration_seconds,auto_title,auto_artist) VALUES (%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s)),(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s))', $parameters ) ) ) {
-				return false;
-			}
+			$group[] = $values;
+			$bytes += $row_bytes;
 		}
-		return true;
+		return ! $group || self::insert_track_batch( $table, $group );
+	}
+
+	/**
+	 * Execute one bounded insert, keeping SQL NULL distinct from empty text.
+	 *
+	 * @param string $table Owned tracks table.
+	 * @param array  $group Validated tuples of 19 scalar bindings each.
+	 * @return bool Whether all rows in the batch were inserted.
+	 */
+	private static function insert_track_batch( string $table, array $group ): bool {
+		global $wpdb;
+		$count = count( $group );
+		$parameters = array_merge( array( $table ), ...$group );
+		$expected = 1 + 19 * $count;
+		if ( $count < 1 || $count > 8 || count( $parameters ) !== $expected ) {
+			return false;
+		}
+		// The only interpolated SQL is a repeated literal placeholder tuple.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Bound array length checked above against the repeated template.
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				sprintf(
+					'INSERT INTO %%i (playlist_id,sort_order,source_type,attachment_id,external_url,title_override,artist_override,artwork_attachment_id,duration_seconds,auto_title,auto_artist) VALUES %s',
+					implode( ',', array_fill( 0, count( $group ), '(%d,%d,%s,IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s),IF(%d,NULL,%s))' ) )
+				),
+				$parameters
+			)
+		);
+		return $count === $inserted;
 	}
 
 	/**
