@@ -6,9 +6,9 @@ DJRoxy Player Lite is a vinyl-inspired audio player for WordPress, created by Re
 
 <img src="plugin/djroxyplayer-lite/assets/brand.svg" alt="DJRoxy Player yellow vinyl mark" width="72" height="72">
 
-**Main branch: version 1.1.0 (development)** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/RoxyPlayer/releases/latest)
+**Main branch: version 1.1.0 (development)** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/DJRoxyPlayer/releases/latest)
 
-[Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
+[Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/DJRoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
 > First public GitHub release. Full automated CI and exact-package promotion are release gates. Additional manual and real-host edge-case checks remain open; see [release readiness](docs/RELEASE-CHECKLIST.md). This is not a WordPress.org listing.
 
@@ -54,7 +54,7 @@ Read the [migration guide](docs/REBRAND-MIGRATION.md) before installing the rena
 
 ### Install DJRoxy Player Lite
 
-1. Download the [installable plugin ZIP and SHA-256 checksum](https://github.com/eristavi/RoxyPlayer/releases/latest) from GitHub Releases. Alternatively, build from the exact version tag as described below.
+1. Download the [installable plugin ZIP and SHA-256 checksum](https://github.com/eristavi/DJRoxyPlayer/releases/latest) from GitHub Releases. Alternatively, build from the exact version tag as described below.
 2. On a disposable or staging WordPress site, open **Plugins → Add New Plugin → Upload Plugin**. Upload the versioned `djroxyplayer-lite` ZIP, then install and activate it. Do not upload GitHub's full repository source ZIP.
 3. Go to **DJRoxy Player → Settings** to choose global appearance. The studio uses silent illustrative demo audio, not uploaded music.
 4. Upload recordings through the native Media Library, or use a direct playable HTTP(S) URL. Use **DJRoxy Player → Playlists** to create and organize reusable collections.
@@ -79,7 +79,7 @@ The pop-out is an ordinary browser window, not a PWA, sticky page player or pict
 The installable plugin lives in [plugin/djroxyplayer-lite](plugin/djroxyplayer-lite). The build uses Python 3's standard library; the WordPress site itself does not need Python, Node.js or a development dependency installation.
 
 ```sh
-git clone https://github.com/eristavi/RoxyPlayer.git DJRoxyPlayer
+git clone https://github.com/eristavi/DJRoxyPlayer.git DJRoxyPlayer
 cd DJRoxyPlayer
 # Check out the exact reviewed commit when reproducing a package.
 python3 tools/build-package.py
@@ -104,7 +104,7 @@ The design references are immutable without explicit owner approval. Development
 
 ## Support and licensing
 
-For non-security bugs, open a [GitHub issue](https://github.com/eristavi/RoxyPlayer/issues) with the plugin/WordPress/PHP versions, browser, reproduction steps and sanitized logs. For sensitive reports see [SECURITY.md](SECURITY.md).
+For non-security bugs, open a [GitHub issue](https://github.com/eristavi/DJRoxyPlayer/issues) with the plugin/WordPress/PHP versions, browser, reproduction steps and sanitized logs. For sensitive reports see [SECURITY.md](SECURITY.md).
 
 The original repository [MIT license](LICENSE) is preserved. The WordPress package is declared [GPL-2.0-or-later](plugin/djroxyplayer-lite/LICENSE.txt) and retains the [original MIT notice](plugin/djroxyplayer-lite/LICENSE-MIT.txt). See [package license notices](plugin/djroxyplayer-lite/LICENSE-NOTICES.txt). The existing author and license notices are retained; an independent provenance review has not been recorded.
 

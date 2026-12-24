@@ -8,7 +8,7 @@ Do not post exploitable vulnerabilities, private source URLs, credentials, cooki
 
 Include the exact affected commit/plugin version, WordPress/PHP version, environment, minimal reproduction, impact, and sanitized evidence. Use an authorized disposable test site and do not probe unrelated websites or users.
 
-For ordinary non-security bugs, use the [issue tracker](https://github.com/eristavi/RoxyPlayer/issues).
+For ordinary non-security bugs, use the [issue tracker](https://github.com/eristavi/DJRoxyPlayer/issues).
 
 ## Deployment and configuration
 

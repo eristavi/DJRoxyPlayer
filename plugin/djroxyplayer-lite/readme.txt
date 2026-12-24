@@ -94,9 +94,9 @@ Enjoy the music.
 
 = Open source and support =
 
-DJRoxy Player Lite is distributed under GPL-2.0-or-later. Explore the [source code](https://github.com/eristavi/RoxyPlayer), read the [user guide](https://github.com/eristavi/RoxyPlayer/blob/main/docs/USER-GUIDE.md), or [report an issue](https://github.com/eristavi/RoxyPlayer/issues). Feedback and contributions are welcome.
+DJRoxy Player Lite is distributed under GPL-2.0-or-later. Explore the [source code](https://github.com/eristavi/DJRoxyPlayer), read the [user guide](https://github.com/eristavi/DJRoxyPlayer/blob/main/docs/USER-GUIDE.md), or [report an issue](https://github.com/eristavi/DJRoxyPlayer/issues). Feedback and contributions are welcome.
 
-Available on GitHub Releases. [Download the plugin and checksum](https://github.com/eristavi/RoxyPlayer/releases/latest). Not a WordPress.org directory listing.
+Available on GitHub Releases. [Download the plugin and checksum](https://github.com/eristavi/DJRoxyPlayer/releases/latest). Not a WordPress.org directory listing.
 
 == Installation ==
 
@@ -138,7 +138,7 @@ Deactivation and default uninstall preserve plugin data. An explicit Settings pr
 
 = What has been tested? =
 
-Earlier releases were verified with automated WordPress, PHP, database and browser checks. Additional hosting, accessibility and edge-case checks remain open. See the [release notes](https://github.com/eristavi/RoxyPlayer/releases/latest). Test in staging before upgrading.
+Earlier releases were verified with automated WordPress, PHP, database and browser checks. Additional hosting, accessibility and edge-case checks remain open. See the [release notes](https://github.com/eristavi/DJRoxyPlayer/releases/latest). Test in staging before upgrading.
 
 == Privacy ==
 
@@ -217,4 +217,4 @@ DJRoxy Player stores playlists, appearance preferences, compact waveform records
 * Full CI compatibility and coding-standard remediation, verified plugin ZIP and checksum.
 * No database schema, audio algorithm or design changes from the final development candidate.
 
-[Complete changelog](https://github.com/eristavi/RoxyPlayer/blob/main/docs/CHANGELOG.md).
+[Complete changelog](https://github.com/eristavi/DJRoxyPlayer/blob/main/docs/CHANGELOG.md).

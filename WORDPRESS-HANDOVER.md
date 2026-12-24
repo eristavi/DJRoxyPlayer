@@ -4,7 +4,7 @@
 
 **Approved design:** 12 December 2026  
 **Status:** All six architectural decisions approved; implementation not started  
-**Repository:** [eristavi/RoxyPlayer](https://github.com/eristavi/RoxyPlayer)  
+**Repository:** [eristavi/DJRoxyPlayer](https://github.com/eristavi/DJRoxyPlayer)  
 **Demo site:** https://btcy.eu  
 **Companion:** [Development plan](DEVELOPMENT-PLAN.md)
 
