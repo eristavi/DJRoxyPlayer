@@ -6,11 +6,11 @@ DJRoxy Player Lite is a vinyl-inspired audio player for WordPress, created by Re
 
 <img src="plugin/djroxyplayer-lite/assets/brand.svg" alt="DJRoxy Player yellow vinyl mark" width="72" height="72">
 
-**Main branch: version 1.1.2 (development)** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/DJRoxyPlayer/releases/latest)
+**Main branch: version 1.1.3** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/DJRoxyPlayer/releases/latest)
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/DJRoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 
-> First public GitHub release. Full automated CI and exact-package promotion are release gates. Additional manual and real-host edge-case checks remain open; see [release readiness](docs/RELEASE-CHECKLIST.md). This is not a WordPress.org listing.
+> Public GitHub releases require full automated CI and exact-package promotion. Additional manual and real-host edge-case checks remain open; see [release readiness](docs/RELEASE-CHECKLIST.md). This is not a WordPress.org listing.
 
 ## Why DJRoxy Player?
 

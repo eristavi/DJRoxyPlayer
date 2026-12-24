@@ -63,10 +63,10 @@ final class Waveform_Admin {
 				403
 			);
 		}
-		$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_source'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:media|url)$/D' ) ) ) : '';
+		$kind   = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_source'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:media|url)$/D' ) ) ) : '';
 		$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? (string) filter_var( wp_unslash( $_POST['attachment_id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '';
 		$id     = Playlist_Writer::id( $raw_id ) ?? 0;
-		$url = isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? (string) filter_var( wp_unslash( $_POST['audio_url'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '~^(?=.{1,' . Contract::MAX_URL_LENGTH . '}$)[ \t\r\n]*https?://[^\x00-\x20\x7f]+[ \t\r\n]*$~isD' ) ) ) : '';
+		$url    = isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? (string) filter_var( wp_unslash( $_POST['audio_url'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '~^(?=.{1,' . Contract::MAX_URL_LENGTH . '}$)[ \t\r\n]*https?://[^\x00-\x20\x7f]+[ \t\r\n]*$~isD' ) ) ) : '';
 		if ( $save ) {
 			$ticket = isset( $_POST['ticket'] ) && is_string( $_POST['ticket'] ) ? (string) filter_var( wp_unslash( $_POST['ticket'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[0-9]{1,12}\.[a-f0-9]{64}$/D' ) ) ) : '';
 			$json   = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? filter_var( wp_unslash( $_POST['waveform_json'] ), FILTER_CALLBACK, array( 'options' => array( Waveform_Import::class, 'from_json' ) ) ) : Waveform_Import::from_json( '' );
@@ -197,10 +197,10 @@ final class Waveform_Admin {
 		}
 		if ( 'POST' === $method ) {
 			check_admin_referer( self::NONCE );
-			$kind = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_source'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:media|url)$/D' ) ) ) : '';
-			$action = isset( $_POST['waveform_action'] ) && is_string( $_POST['waveform_action'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_action'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:inspect|import|remove)$/D' ) ) ) : '';
-			$raw_id = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? (string) filter_var( wp_unslash( $_POST['attachment_id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '';
-			$id     = Playlist_Writer::id( $raw_id ) ?? 0;
+			$kind    = isset( $_POST['waveform_source'] ) && is_string( $_POST['waveform_source'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_source'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:media|url)$/D' ) ) ) : '';
+			$action  = isset( $_POST['waveform_action'] ) && is_string( $_POST['waveform_action'] ) ? (string) filter_var( wp_unslash( $_POST['waveform_action'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:inspect|import|remove)$/D' ) ) ) : '';
+			$raw_id  = isset( $_POST['attachment_id'] ) && is_string( $_POST['attachment_id'] ) ? (string) filter_var( wp_unslash( $_POST['attachment_id'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) ) ) : '';
+			$id      = Playlist_Writer::id( $raw_id ) ?? 0;
 			$raw_url = Playlist_Writer::url( isset( $_POST['audio_url'] ) && is_string( $_POST['audio_url'] ) ? (string) filter_var( wp_unslash( $_POST['audio_url'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '~^(?=.{1,' . Contract::MAX_URL_LENGTH . '}$)[ \t\r\n]*https?://[^\x00-\x20\x7f]+[ \t\r\n]*$~isD' ) ) ) : '' );
 			$url     = is_wp_error( $raw_url ) ? '' : $raw_url;
 			if ( ! in_array( $kind, array( 'media', 'url' ), true ) ||
@@ -211,12 +211,30 @@ final class Waveform_Admin {
 			} elseif ( 'import' === $action ) {
 				$import = isset( $_POST['waveform_json'] ) && is_string( $_POST['waveform_json'] ) ? filter_var( wp_unslash( $_POST['waveform_json'] ), FILTER_CALLBACK, array( 'options' => array( Waveform_Import::class, 'optional_json' ) ) ) : null;
 				if ( ! is_wp_error( $import ) && isset( $_FILES['waveform_file'] ) ) {
-					$error = isset( $_FILES['waveform_file']['error'] ) && is_int( $_FILES['waveform_file']['error'] ) ? filter_var( $_FILES['waveform_file']['error'], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0, 'max_range' => UPLOAD_ERR_EXTENSION ) ) ) : false;
+					$error = isset( $_FILES['waveform_file']['error'] ) && is_int( $_FILES['waveform_file']['error'] ) ? filter_var(
+						$_FILES['waveform_file']['error'],
+						FILTER_VALIDATE_INT,
+						array(
+							'options' => array(
+								'min_range' => 0,
+								'max_range' => UPLOAD_ERR_EXTENSION,
+							),
+						)
+					) : false;
 					if ( false === $error ) {
 						$import = new \WP_Error( 'djroxyplayer_waveform_upload', __( 'Invalid waveform file.', 'djroxyplayer-lite' ) );
 					} elseif ( UPLOAD_ERR_NO_FILE !== $error ) {
-						$size = isset( $_FILES['waveform_file']['size'] ) && is_int( $_FILES['waveform_file']['size'] ) ? filter_var( $_FILES['waveform_file']['size'], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1, 'max_range' => Waveforms::MAX_IMPORT_BYTES ) ) ) : false;
-						$path = isset( $_FILES['waveform_file']['tmp_name'] ) && is_string( $_FILES['waveform_file']['tmp_name'] ) ? filter_var( $_FILES['waveform_file']['tmp_name'], FILTER_CALLBACK, array( 'options' => static fn( string $value ): string|false => '' !== $value && ! str_contains( $value, "\0" ) && is_uploaded_file( $value ) ? $value : false ) ) : false;
+						$size   = isset( $_FILES['waveform_file']['size'] ) && is_int( $_FILES['waveform_file']['size'] ) ? filter_var(
+							$_FILES['waveform_file']['size'],
+							FILTER_VALIDATE_INT,
+							array(
+								'options' => array(
+									'min_range' => 1,
+									'max_range' => Waveforms::MAX_IMPORT_BYTES,
+								),
+							)
+						) : false;
+						$path   = isset( $_FILES['waveform_file']['tmp_name'] ) && is_string( $_FILES['waveform_file']['tmp_name'] ) ? filter_var( $_FILES['waveform_file']['tmp_name'], FILTER_CALLBACK, array( 'options' => static fn( string $value ): string|false => '' !== $value && ! str_contains( $value, "\0" ) && is_uploaded_file( $value ) ? $value : false ) ) : false;
 						$import = null === $import && UPLOAD_ERR_OK === $error && false !== $size && is_string( $path )
 							? self::uploaded_import( $path )
 							: new \WP_Error( 'djroxyplayer_waveform_upload', __( 'Select one JSON file up to 8 KiB, or paste JSON instead.', 'djroxyplayer-lite' ) );

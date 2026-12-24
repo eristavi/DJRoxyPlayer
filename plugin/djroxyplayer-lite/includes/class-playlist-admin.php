@@ -120,12 +120,21 @@ final class Playlist_Admin {
 			: self::decode_request( '' );
 		if ( is_wp_error( $data ) ) {
 			wp_send_json_error(
-				array( 'code' => $data->get_error_code(), 'message' => $data->get_error_message() ),
+				array(
+					'code'    => $data->get_error_code(),
+					'message' => $data->get_error_message(),
+				),
 				'djroxyplayer_request_size' === $data->get_error_code() ? 413 : 400
 			);
 		}
 		if ( ! is_array( $data ) ) {
-			wp_send_json_error( array( 'code' => 'djroxyplayer_invalid_request', 'message' => __( 'Invalid playlist request.', 'djroxyplayer-lite' ) ), 400 );
+			wp_send_json_error(
+				array(
+					'code'    => 'djroxyplayer_invalid_request',
+					'message' => __( 'Invalid playlist request.', 'djroxyplayer-lite' ),
+				),
+				400
+			);
 		}
 
 		$id = Playlist_Writer::id( $data['id'] ?? 0 );
@@ -227,8 +236,8 @@ final class Playlist_Admin {
 				'unknown_count' => (int) $row['unknown_count'],
 			);
 			unset( $row['track_count'], $row['known_seconds'], $row['unknown_count'] );
-			$cover          = self::media( (int) $row['cover_attachment_id'] );
-			$row['cover']   = $cover['cover'] ?? '';
+			$cover        = self::media( (int) $row['cover_attachment_id'] );
+			$row['cover'] = $cover['cover'] ?? '';
 		}
 		unset( $row );
 
@@ -294,13 +303,23 @@ final class Playlist_Admin {
 		// Read-only, capability-gated routing. Read the original PHP request once
 		// with a scalar validation schema, not mutable, WordPress-slashed globals.
 		// These values never authorize or execute writes; bookmarkable links remain valid.
-		$numeric = array( 'filter' => FILTER_VALIDATE_REGEXP, 'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ) );
+		$numeric = array(
+			'filter'  => FILTER_VALIDATE_REGEXP,
+			'options' => array( 'regexp' => '/^(?:0|[1-9][0-9]{0,15})$/D' ),
+		);
 		$request = filter_input_array(
 			INPUT_GET,
 			array(
-				'view'  => array( 'filter' => FILTER_VALIDATE_REGEXP, 'options' => array( 'regexp' => '/^(?:create|edit)$/D' ) ),
+				'view'  => array(
+					'filter'  => FILTER_VALIDATE_REGEXP,
+					'options' => array( 'regexp' => '/^(?:create|edit)$/D' ),
+				),
 				'id'    => $numeric,
-				's'     => array( 'filter' => FILTER_CALLBACK, 'flags' => FILTER_REQUIRE_SCALAR, 'options' => static fn( string $value ): string => mb_substr( sanitize_text_field( $value ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ) ),
+				's'     => array(
+					'filter'  => FILTER_CALLBACK,
+					'flags'   => FILTER_REQUIRE_SCALAR,
+					'options' => static fn( string $value ): string => mb_substr( sanitize_text_field( $value ), 0, Playlist_Repository::MAX_SEARCH_LENGTH ),
+				),
 				'paged' => $numeric,
 				'saved' => $numeric,
 			)

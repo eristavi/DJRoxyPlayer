@@ -24,14 +24,30 @@ $djroxyplayer_icons = array(
 );
 $djroxyplayer_icon  = static function ( string $name ) use ( $djroxyplayer_icons ): void {
 	// The fragment is authored locally; restrict its elements and attributes as defense in depth.
-	$paint = array( 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true );
+	$paint = array(
+		'fill'            => true,
+		'stroke'          => true,
+		'stroke-width'    => true,
+		'stroke-linecap'  => true,
+		'stroke-linejoin' => true,
+	);
 	echo '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">';
 	echo wp_kses(
 		$djroxyplayer_icons[ $name ] ?? '',
 		array(
 			'path'   => $paint + array( 'd' => true ),
-			'circle' => $paint + array( 'cx' => true, 'cy' => true, 'r' => true ),
-			'rect'   => $paint + array( 'x' => true, 'y' => true, 'width' => true, 'height' => true, 'rx' => true ),
+			'circle' => $paint + array(
+				'cx' => true,
+				'cy' => true,
+				'r'  => true,
+			),
+			'rect'   => $paint + array(
+				'x'      => true,
+				'y'      => true,
+				'width'  => true,
+				'height' => true,
+				'rx'     => true,
+			),
 		)
 	);
 	echo '</svg>';
@@ -218,5 +234,13 @@ $djroxyplayer_swatches = array(
 		</div>
 	</form>
 	<footer class="djroxyplayer-studio-foot"><span>DJRoxy Player Lite · <?php echo esc_html( Engine::VERSION ); ?></span><span><?php esc_html_e( 'Native audio · No external assets · No uploads', 'djroxyplayer-lite' ); ?></span></footer>
-	<?php wp_print_inline_script_tag( false === $config ? '{}' : $config, array( 'type' => 'application/json', 'data-djroxyplayer-studio-config' => '' ) ); ?>
+	<?php
+	wp_print_inline_script_tag(
+		false === $config ? '{}' : $config,
+		array(
+			'type'                            => 'application/json',
+			'data-djroxyplayer-studio-config' => '',
+		)
+	);
+	?>
 </div>

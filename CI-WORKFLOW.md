@@ -31,3 +31,7 @@ The owner authorized merging PR #51 and installing v1.0.4 on btcy.eu to test the
 ## RP-QI-01–03 development update (v1.0.7)
 
 Owner explicitly authorized main merge and btcy.eu demo deployment without CI. Software and documentation merge commit carries [skip ci]; deployment-only workflow uses a separate narrowly scoped branch and exact pinned reviewed main commit/ZIP. Existing foundation CI definitions remain unchanged; no public GitHub release or other site authorized.
+
+## DJRoxy Player Lite v1.1.3 public release
+
+The owner authorized correcting release blockers and public GitHub distribution after successful full release acceptance on 24 December 2026. Preserve all nine required jobs and exact merged-tree/ZIP promotion. The version-specific authorization title is `Publish approved DJRoxy Player Lite v1.1.3`. Publication verifies the pinned merged tree, existing tag identity and draft asset downloads before going public. Prior published tags and assets are immutable; no live deployment, website credential use, or public WordPress.org listing is authorized by this release.
