@@ -1,8 +1,8 @@
 /** Optional bounded ID3 parser, adapted from immutable Baseline 01 (MIT).
  * Loaded only for metadata reads; native audio never awaits this module.
  */
-import { MAX_METADATA_LENGTH, MP3_MAX_TAG_BYTES } from './contract.js?ver=1.1.2';
-import { readSyncsafe } from './media-utils.js?ver=1.1.2';
+import { MAX_METADATA_LENGTH, MP3_MAX_TAG_BYTES } from './contract.js?ver=1.1.3';
+import { readSyncsafe } from './media-utils.js?ver=1.1.3';
 
 // Read only the ID3 tag, independently of waveform analysis and file length.
 // Supports the usual embedded picture frames in ID3v2.2, v2.3 and v2.4.

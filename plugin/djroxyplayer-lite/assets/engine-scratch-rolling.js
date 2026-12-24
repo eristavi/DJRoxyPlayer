@@ -2,10 +2,10 @@
  * Bounded range-only scratch provider shared by the preload and explicit
  * vinyl gestures. Neither path requires a server-side decoder.
  */
-import { safeUrl } from './media-utils.js?ver=1.1.2';
-import { MP3_SAMPLE_RATES } from './mp3-layout.js?ver=1.1.2';
+import { safeUrl } from './media-utils.js?ver=1.1.3';
+import { MP3_SAMPLE_RATES } from './mp3-layout.js?ver=1.1.3';
 
-import { ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_SECONDS, ROLLING_MAX_WINDOWS, SCRATCH_PRELOAD_RADIUS_SECONDS } from './contract.js?ver=1.1.2';
+import { ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_SECONDS, ROLLING_MAX_WINDOWS, SCRATCH_PRELOAD_RADIUS_SECONDS } from './contract.js?ver=1.1.3';
 
 const WINDOW_SECONDS=ROLLING_WINDOW_SECONDS;
 const WINDOW_TIMEOUT=20000;
@@ -30,7 +30,7 @@ export function startRollingScratch(track,duration,position,onWindow,onError,{pr
 	const seconds=preload?2*SCRATCH_PRELOAD_RADIUS_SECONDS:WINDOW_SECONDS;
 	const windows=preload?Math.ceil(duration)+MAX_WINDOWS:MAX_WINDOWS;
 	let worker;
-	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=1.1.2',import.meta.url),{type:'module'});}
+	try {worker=new Worker(new URL('./engine-scratch-worker.js?ver=1.1.3',import.meta.url),{type:'module'});}
 	catch {return null;}
 	let live=true,busy=false,sequence=0,lastPosition=null,requestTimer,sessionTimer;
 	const release=()=>{

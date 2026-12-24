@@ -171,7 +171,13 @@ final class Messages {
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 		);
 		if ( false !== $json ) {
-			wp_print_inline_script_tag( $json, array( 'type' => 'application/json', 'data-djroxyplayer-messages' => '' ) );
+			wp_print_inline_script_tag(
+				$json,
+				array(
+					'type'                       => 'application/json',
+					'data-djroxyplayer-messages' => '',
+				)
+			);
 		}
 	}
 }

@@ -283,11 +283,11 @@ jobs:
           python3 tools/demo-deploy.py --target "verified-dist/djroxyplayer-lite-$version.zip"
 
   public-release:
-    name: Publish explicitly authorized v1.0.2 (historic)
+    name: Publish explicitly authorized v1.1.3
     if: >-
-      false && github.repository == 'eristavi/DJRoxyPlayer' && github.event_name == 'push' &&
+      github.repository == 'eristavi/DJRoxyPlayer' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'RP-13.3: publish v1.0.2 and deploy to btcy.eu')
+      startsWith(github.event.head_commit.message, 'Publish approved DJRoxy Player Lite v1.1.3')
     needs: promotion
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -310,7 +310,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
           version="$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')"
-          test "$version" = 1.0.2
+          test "$version" = 1.1.3
           tag="v$version"
           zip="djroxyplayer-lite-$version.zip"
           test -f "release-dist/$zip"

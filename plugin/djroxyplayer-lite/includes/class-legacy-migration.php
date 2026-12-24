@@ -80,7 +80,7 @@ final class Legacy_Migration {
 			return self::failure();
 		}
 
-		$options = array(
+		$options  = array(
 			'roxyplayer_settings'              => Settings::OPTION,
 			'roxyplayer_delete_on_uninstall'   => Settings::DELETE_OPTION,
 			'roxyplayer_external_waveforms_v1' => Waveforms::EXTERNAL_OPTION,

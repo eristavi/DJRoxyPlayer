@@ -266,7 +266,7 @@ final class Playlist_Writer {
 				// Prime only references that will actually need validation. Native
 				// readability and MIME checks below still decide authorization.
 				$references = array();
-				$cover_id = self::id( $input['cover_attachment_id'] ?? 0 );
+				$cover_id   = self::id( $input['cover_attachment_id'] ?? 0 );
 				if ( $cover_id && (int) ( $old['cover_attachment_id'] ?? 0 ) !== $cover_id ) {
 					$references[] = $cover_id;
 				}
@@ -275,7 +275,7 @@ final class Playlist_Writer {
 						return self::invalid();
 					}
 					$prior_id = self::id( $track['id'] ?? 0 );
-					$prior = $existing[ $prior_id ] ?? array();
+					$prior    = $existing[ $prior_id ] ?? array();
 					foreach ( array( 'attachment_id', 'artwork_attachment_id' ) as $field ) {
 						if ( 'attachment_id' === $field && 'media' !== ( $track['source_type'] ?? '' ) ) {
 							continue;

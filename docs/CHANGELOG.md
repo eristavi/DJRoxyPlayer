@@ -1,5 +1,11 @@
 # DJRoxy Player Lite — Changelog
 
+## 1.1.3 — Release readiness maintenance
+
+* Correct strict WordPress coding standards formatting in production PHP without changing application behavior.
+* Isolate synthetic current-namespace metadata in the native legacy-migration fixture; explicitly prove conflicting legacy/current metadata is refused without replacing either record.
+* Preserve legacy migration, playlist data, both waveform formats, existing blocks and uninstall safeguards.
+
 ## 1.1.2 — Legacy waveform validation
 
 * Make strict Base64 decoding directly feed unsigned-byte unpacking and retain exact peak-count validation. Invalid input cannot produce a waveform. Existing hexadecimal and Base64 data remain readable; no schema or data changes.

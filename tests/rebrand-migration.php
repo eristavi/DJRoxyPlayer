@@ -58,7 +58,23 @@ update_post_meta( $attachment, '_roxyplayer_waveform_failed_v1', array( 'reason'
 $external = array( 'fixture' => $waveform );
 add_option( 'roxyplayer_external_waveforms_v1', $external, '', false );
 
-rpci_rebrand_assert( true === Schema::install(), 'Legacy migration failed.' );
+// The seed attachment was created under DJRoxy, so its native upload hook
+// may have queued current-namespace metadata. A real legacy-only installation
+// has none of those destination keys. Exercise the conflict first, then clear
+// only synthetic destination metadata on this explicitly disposable CI media.
+$current_marker = 'current-pending-conflict-fixture';
+update_post_meta( $attachment, Waveform_Queue::PENDING, $current_marker );
+$conflict = Schema::install();
+rpci_rebrand_assert( is_wp_error( $conflict ) && 'djroxyplayer_migration_failed' === $conflict->get_error_code(), 'Conflicting waveform metadata was accepted.' );
+rpci_rebrand_assert( $legacy[0] === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $legacy[0] ) ) ) && $legacy[1] === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $legacy[1] ) ) ), 'Metadata conflict unexpectedly moved legacy tables.' );
+rpci_rebrand_assert( $current_marker === get_post_meta( $attachment, Waveform_Queue::PENDING, true ) && 'legacy-pending-fixture' === get_post_meta( $attachment, '_roxyplayer_waveform_pending_v1', true ), 'Metadata conflict overwrote either pending record.' );
+foreach ( array( Waveforms::META, Waveforms::EPOCH_META, Waveform_Queue::PENDING, Waveform_Queue::FAILED ) as $destination_key ) {
+	delete_post_meta( $attachment, $destination_key );
+	rpci_rebrand_assert( ! metadata_exists( 'post', $attachment, $destination_key ), 'Could not isolate legacy fixture metadata.' );
+}
+
+$migrated = Schema::install();
+rpci_rebrand_assert( true === $migrated, 'Legacy migration failed: ' . ( is_wp_error( $migrated ) ? $migrated->get_error_code() : 'unexpected result' ) . '.' );
 rpci_rebrand_assert( Schema::available() && Schema::is_complete(), 'New schema missing.' );
 rpci_rebrand_assert( $playlist === $repo->find( $id ) && $tracks === $repo->tracks( $id ), 'Playlist IDs, data or track order changed.' );
 rpci_rebrand_assert( $settings === get_option( Settings::OPTION ), 'Legacy appearance lost.' );
