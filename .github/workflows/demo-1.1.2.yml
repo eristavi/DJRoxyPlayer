@@ -1,0 +1,61 @@
+name: DJRoxy Player Lite 1.1.2 demo deployment
+
+on:
+  push:
+    branches: [djroxy-demo-1.1.2]
+    paths:
+      - '.github/workflows/demo-1.1.2.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roxyplayer-btcy-eu-deployment
+  cancel-in-progress: false
+
+jobs:
+  demo-deploy:
+    name: Install exact approved 1.1.2 ZIP on btcy.eu
+    if: >-
+      github.repository == 'eristavi/DJRoxyPlayer' &&
+      github.ref == 'refs/heads/djroxy-demo-1.1.2' &&
+      github.event.head_commit.message == 'Deploy approved DJRoxy Player Lite v1.1.2 to btcy.eu without CI'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 461416328a60a81535c5e11e6a112b915089a890
+          persist-credentials: false
+      - name: Build exact approved package without CI
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 461416328a60a81535c5e11e6a112b915089a890
+          python3 tools/build-package.py
+          echo '2e4a2095577e3fb33401e7173d698458df0195ddae2c51cd596aa5109d21ad70  dist/djroxyplayer-lite-1.1.2.zip' | sha256sum -c -
+      - name: Scope native installer to known previous version and approved client identity
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("tools/demo-deploy.py")
+          source = path.read_text(encoding="utf-8")
+          replacements = {
+              'PREVIOUS = "1.0.3"': 'PREVIOUS = "1.1.1"',
+              '"User-Agent": "DJRoxy Player-demo-deployer/1"': '"User-Agent": "RoxyPlayer-demo-deployer/1"',
+          }
+          for old, new in replacements.items():
+              assert source.count(old) == 1
+              source = source.replace(old, new)
+          path.write_text(source, encoding="utf-8")
+          PY
+      - name: Native installation and activation verification
+        env:
+          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
+        run: |
+          set -euo pipefail
+          test "$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')" = 1.1.2
+          python3 tools/demo-deploy.py --target dist/djroxyplayer-lite-1.1.2.zip
