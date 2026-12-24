@@ -6,7 +6,7 @@ RoxyPlayer Lite is a vinyl-inspired audio player for WordPress, created by Revaz
 
 <img src="Vynil%20Yellow.svg" alt="RoxyPlayer yellow vinyl mark" width="72" height="72">
 
-**Version 1.0.2** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/RoxyPlayer/releases/latest)
+**Main branch: version 1.0.11 (development)** · GPL-2.0-or-later · [Latest public release](https://github.com/eristavi/RoxyPlayer/releases/latest)
 
 [Getting started](#getting-started) · [User guide](docs/USER-GUIDE.md) · [Build from source](#build-from-source) · [Report an issue](https://github.com/eristavi/RoxyPlayer/issues) · [Release readiness](docs/RELEASE-CHECKLIST.md)
 

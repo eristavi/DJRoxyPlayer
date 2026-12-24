@@ -16,8 +16,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 1;
-	public const OPTION  = 'roxyplayer_schema_version';
+	public const VERSION           = 1;
+	public const OPTION            = 'roxyplayer_schema_version';
+	public const CACHE_GROUP       = 'roxyplayer_playlists';
+	public const CACHE_VERSION_KEY = 'version';
 
 	/**
 	 * Resolve identifiers from the current site, never from request data.
@@ -225,12 +227,15 @@ KEY attachment_id (attachment_id)
 		}
 		$tables = self::tables();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Explicit opt-in uninstall of the owned child table.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Explicit opt-in uninstall of the owned child table; object cache invalidated below.
 		if ( false === $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $tables['tracks'] ) ) ) {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Explicit opt-in uninstall of the owned parent table.
-		return false !== $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $tables['playlists'] ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Explicit opt-in uninstall of the owned parent table; object cache invalidated below.
+		$dropped = false !== $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $tables['playlists'] ) );
+		wp_cache_delete( self::CACHE_VERSION_KEY, self::CACHE_GROUP );
+
+		return $dropped;
 	}
 }

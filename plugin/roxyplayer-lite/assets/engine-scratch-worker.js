@@ -2,10 +2,10 @@
  * Experimental RP-08.7 browser worker. Exact frame-chain indexing on demand,
  * one small PCM window, no byte/time guess, no full-file decode or save.
  */
-import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=1.0.10';
-import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS, SCRATCH_PRELOAD_RADIUS_SECONDS } from './contract.js?ver=1.0.10';
-import { strongETag, delay } from './media-utils.js?ver=1.0.10';
-import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=1.0.10';
+import { frameHeader, layout, sameFrameFormat, MAX_FRAME_BYTES } from './mp3-layout.js?ver=1.0.11';
+import { ROLLING_MAX_BYTES, ROLLING_MAX_SECONDS, ROLLING_WINDOW_SECONDS, ROLLING_SESSION_MS, ROLLING_MAX_WINDOWS, SCRATCH_PRELOAD_RADIUS_SECONDS } from './contract.js?ver=1.0.11';
+import { strongETag, delay } from './media-utils.js?ver=1.0.11';
+import { cancelBody, withTimeout, validateRange, readBoundedBytes, awaitWithTimeout } from './media-io.js?ver=1.0.11';
 
 const L=Object.freeze({
 	bytes:ROLLING_MAX_BYTES,seconds:ROLLING_MAX_SECONDS,window:ROLLING_WINDOW_SECONDS,preroll:2,range:512*1024,

@@ -20,7 +20,34 @@ final class Playlist_Repository {
 	public const MAX_PAGE_NUMBER   = 1000000;
 	public const MAX_SEARCH_LENGTH = 180;
 	public const TRACK_BATCH_SIZE  = 100;
+	public const CACHE_GROUP       = Schema::CACHE_GROUP;
+	public const CACHE_VERSION_KEY = Schema::CACHE_VERSION_KEY;
 	private const MAX_PAGE_SIZE    = 100;
+	private const CACHE_TTL        = HOUR_IN_SECONDS;
+
+	/**
+	 * Read the current site-local cache generation for playlist queries.
+	 *
+	 * @return string
+	 */
+	private static function cache_version(): string {
+		$version = wp_cache_get( self::CACHE_VERSION_KEY, self::CACHE_GROUP );
+		if ( is_string( $version ) && '' !== $version ) {
+			return $version;
+		}
+		$version = wp_generate_uuid4();
+		wp_cache_set( self::CACHE_VERSION_KEY, $version, self::CACHE_GROUP, self::CACHE_TTL );
+		return $version;
+	}
+
+	/**
+	 * Invalidate cached playlist reads after cooperating mutations or table removal.
+	 *
+	 * @return void
+	 */
+	public static function invalidate_cache(): void {
+		wp_cache_delete( self::CACHE_VERSION_KEY, self::CACHE_GROUP );
+	}
 
 	/**
 	 * Retrieve one playlist by stable ID.
@@ -39,12 +66,23 @@ final class Playlist_Repository {
 			return null;
 		}
 
+		$cache_key = 'find_' . self::cache_version() . '_' . $playlist_id;
+		$found     = false;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP, false, $found );
+		if ( $found && ( is_array( $cached ) || null === $cached ) ) {
+			return $cached;
+		}
+
 		$tables = Schema::tables();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned tables; fresh reads until measured caching is justified.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned table read cached via WordPress object cache and invalidated on mutations.
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE id = %d', $tables['playlists'], $playlist_id ), ARRAY_A );
+		if ( $wpdb->last_error ) {
+			return $this->error();
+		}
 
-		return $wpdb->last_error ? $this->error() : $row;
+		wp_cache_set( $cache_key, $row, self::CACHE_GROUP, self::CACHE_TTL );
+		return $row;
 	}
 
 	/**
@@ -76,8 +114,7 @@ final class Playlist_Repository {
 		}
 		// Exact persisted fields and order, not derived media data or a
 		// second-resolution timestamp alone. The hash is a revision, not auth.
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the typed database snapshot revision hash; no deserialization of the output.
-		$parent['revision'] = hash( 'sha256', serialize( array( $parent, $tracks ) ) );
+		$parent['revision'] = hash( 'sha256', (string) wp_json_encode( array( $parent, $tracks ) ) );
 		$parent['tracks']   = $tracks;
 		return $parent;
 	}
@@ -115,10 +152,22 @@ final class Playlist_Repository {
 		$offset   = ( min( self::MAX_PAGE_NUMBER, max( 1, $page ) ) - 1 ) * $per_page;
 		$search   = mb_substr( sanitize_text_field( $search ), 0, self::MAX_SEARCH_LENGTH );
 
+		$cache_key = 'list_' . self::cache_version() . '_' . hash( 'sha256', $per_page . ':' . $offset . ':' . $search );
+		$found     = false;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP, false, $found );
+		if ( $found && is_array( $cached ) ) {
+			return $cached;
+		}
+
 		$like = '%' . $wpdb->esc_like( $search ) . '%';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded plugin-owned data read; a constant empty-search condition avoids duplicated query paths.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bounded plugin-owned data read cached via WordPress object cache and invalidated on mutations.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, name, description, cover_attachment_id, created_at, updated_at FROM %i WHERE (%s = '' OR name LIKE %s OR description LIKE %s) ORDER BY id DESC LIMIT %d OFFSET %d", $tables['playlists'], $search, $like, $like, $per_page, $offset ), ARRAY_A );
-		return $wpdb->last_error ? $this->error() : $rows;
+		if ( $wpdb->last_error || ! is_array( $rows ) ) {
+			return $this->error();
+		}
+
+		wp_cache_set( $cache_key, $rows, self::CACHE_GROUP, self::CACHE_TTL );
+		return $rows;
 	}
 
 	/**
@@ -137,8 +186,16 @@ final class Playlist_Repository {
 		$tables = Schema::tables();
 		$offset = ( min( self::MAX_PAGE_NUMBER, max( 1, $page ) ) - 1 ) * self::PAGE_SIZE;
 		$search = mb_substr( sanitize_text_field( $search ), 0, self::MAX_SEARCH_LENGTH );
+
+		$cache_key = 'overview_' . self::cache_version() . '_' . hash( 'sha256', $offset . ':' . $search );
+		$found     = false;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP, false, $found );
+		if ( $found && is_array( $cached ) ) {
+			return $cached;
+		}
+
 		$like = '%' . $wpdb->esc_like( $search ) . '%';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One fresh bounded page and its indexed child aggregates; no stale summary or separate ID-list statement.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bounded page and indexed child aggregates cached via WordPress object cache and invalidated on mutations.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT p.id, p.name, p.description, p.cover_attachment_id, p.created_at, p.updated_at,
@@ -163,7 +220,12 @@ final class Playlist_Repository {
 			),
 			ARRAY_A
 		);
-		return $wpdb->last_error || ! is_array( $rows ) ? $this->error() : $rows;
+		if ( $wpdb->last_error || ! is_array( $rows ) ) {
+			return $this->error();
+		}
+
+		wp_cache_set( $cache_key, $rows, self::CACHE_GROUP, self::CACHE_TTL );
+		return $rows;
 	}
 
 	/**
@@ -189,10 +251,21 @@ final class Playlist_Repository {
 		$limit  = min( self::TRACK_BATCH_SIZE, max( 1, $limit ) );
 		$offset = max( 0, $offset );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded read uses the playlist_order index.
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d OFFSET %d', $tables['tracks'], $playlist_id, $limit, $offset ), ARRAY_A );
+		$cache_key = 'tracks_' . self::cache_version() . '_' . $playlist_id . '_' . $limit . '_' . $offset;
+		$found     = false;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP, false, $found );
+		if ( $found && is_array( $cached ) ) {
+			return $cached;
+		}
 
-		return $wpdb->last_error ? $this->error() : $rows;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bounded read uses the playlist_order index and is cached via WordPress object cache.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d OFFSET %d', $tables['tracks'], $playlist_id, $limit, $offset ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $rows ) ) {
+			return $this->error();
+		}
+
+		wp_cache_set( $cache_key, $rows, self::CACHE_GROUP, self::CACHE_TTL );
+		return $rows;
 	}
 
 	/**
@@ -208,8 +281,16 @@ final class Playlist_Repository {
 		if ( ! Schema::available() || $playlist_id < 1 ) {
 			return $this->error();
 		}
+
+		$cache_key = 'playback_' . self::cache_version() . '_' . $playlist_id;
+		$found     = false;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP, false, $found );
+		if ( $found && is_array( $cached ) ) {
+			return $cached;
+		}
+
 		$tables = Schema::tables();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded owned-table read; Engine_Source already caches resolved collections within the request and invalidates on mutations. No persistent stale playlist cache.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bounded owned-table read cached via WordPress object cache and invalidated on mutations.
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, playlist_id, sort_order, source_type, attachment_id, external_url, title_override, artist_override, artwork_attachment_id, duration_seconds, auto_title, auto_artist FROM %i WHERE playlist_id = %d ORDER BY sort_order ASC, id ASC LIMIT %d', $tables['tracks'], $playlist_id, Playlist_Writer::MAX_TRACKS + 1 ), ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $rows ) ) {
 			return $this->error();
@@ -226,7 +307,7 @@ final class Playlist_Repository {
 				$milliseconds += round( (float) $row['duration_seconds'] * 1000 );
 			}
 		}
-		return array(
+		$result = array(
 			'tracks'  => $rows,
 			'summary' => array(
 				'track_count'   => count( $rows ),
@@ -234,6 +315,8 @@ final class Playlist_Repository {
 				'unknown_count' => $unknown,
 			),
 		);
+		wp_cache_set( $cache_key, $result, self::CACHE_GROUP, self::CACHE_TTL );
+		return $result;
 	}
 
 	/**
@@ -249,19 +332,28 @@ final class Playlist_Repository {
 			return $this->error();
 		}
 
+		$cache_key = 'summary_' . self::cache_version() . '_' . $playlist_id;
+		$found     = false;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP, false, $found );
+		if ( $found && is_array( $cached ) ) {
+			return $cached;
+		}
+
 		$tables = Schema::tables();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Aggregate derived from current playlist entries.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Aggregate derived from current playlist entries and cached via WordPress object cache.
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT COUNT(*) AS track_count, COALESCE(SUM(duration_seconds), 0) AS known_seconds, COUNT(*) - COUNT(duration_seconds) AS unknown_count FROM %i WHERE playlist_id = %d', $tables['tracks'], $playlist_id ), ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $row ) ) {
 			return $this->error();
 		}
 
-		return array(
+		$summary = array(
 			'track_count'   => (int) $row['track_count'],
 			'known_seconds' => (float) $row['known_seconds'],
 			'unknown_count' => (int) $row['unknown_count'],
 		);
+		wp_cache_set( $cache_key, $summary, self::CACHE_GROUP, self::CACHE_TTL );
+		return $summary;
 	}
 
 	/**

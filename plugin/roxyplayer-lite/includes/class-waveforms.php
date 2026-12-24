@@ -91,20 +91,6 @@ final class Waveforms {
 	}
 
 	/**
-	 * Invalidate the native option cache entries affected by the waveform write guard.
-	 *
-	 * @return void
-	 */
-	private static function clear_lock_cache(): void {
-		wp_cache_delete( self::WRITE_LOCK, 'options' );
-		wp_cache_delete( 'notoptions', 'options' );
-		$alloptions = wp_cache_get( 'alloptions', 'options' );
-		if ( is_array( $alloptions ) && array_key_exists( self::WRITE_LOCK, $alloptions ) ) {
-			wp_cache_delete( 'alloptions', 'options' );
-		}
-	}
-
-	/**
 	 * Short site-local CAS guard for cooperating plugin metadata writers.
 	 * Never held while decoding, fetching media, or waiting for the browser.
 	 * Native upload hooks independently fence stale writes. Fail closed if
@@ -139,14 +125,19 @@ final class Waveforms {
 			return $busy();
 		}
 		$count = null === $old ?
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic first-owner acquisition; clear_lock_cache invalidates native option caches.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomic first-owner acquisition; native option caches invalidated immediately below.
 			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $wpdb->options, self::WRITE_LOCK, $value ) ) :
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Exact byte CAS cannot use update_option; native option caches are invalidated after acquisition.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Exact byte CAS cannot use update_option; native option caches invalidated immediately below.
 			$wpdb->query( $wpdb->prepare( "UPDATE %i SET option_value = %s, autoload = 'off' WHERE option_name = %s AND BINARY option_value = %s", $wpdb->options, $value, self::WRITE_LOCK, $old ) );
 		if ( 1 !== $count ) {
 			return $busy();
 		}
-		self::clear_lock_cache();
+		wp_cache_delete( self::WRITE_LOCK, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$alloptions = wp_cache_get( 'alloptions', 'options' );
+		if ( is_array( $alloptions ) && array_key_exists( self::WRITE_LOCK, $alloptions ) ) {
+			wp_cache_delete( 'alloptions', 'options' );
+		}
 		$owns = static function () use ( $wpdb, $value, $expires ): bool {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Ownership and expiry must be checked against the current database value, not any cache.
 			$current = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::WRITE_LOCK ) );
@@ -156,9 +147,14 @@ final class Waveforms {
 			return $owns() ? $operation( $owns ) : $busy();
 		} finally {
 			// Never release a later owner's guard.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release only this exact guard owner; clear_lock_cache follows.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Release only this exact guard owner; native option caches invalidated immediately below.
 			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s AND BINARY option_value = %s', $wpdb->options, self::WRITE_LOCK, $value ) );
-			self::clear_lock_cache();
+			wp_cache_delete( self::WRITE_LOCK, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+			$alloptions = wp_cache_get( 'alloptions', 'options' );
+			if ( is_array( $alloptions ) && array_key_exists( self::WRITE_LOCK, $alloptions ) ) {
+				wp_cache_delete( 'alloptions', 'options' );
+			}
 		}
 	}
 
@@ -170,8 +166,7 @@ final class Waveforms {
 	 */
 	private static function attachment_state( int $id ): string {
 		$epoch = self::epoch( $id );
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the exact typed metadata snapshot hash; this output is only hashed, never deserialized.
-		return hash( 'sha256', serialize( array( $epoch, get_post_meta( $id, self::META, false ), Waveform_Queue::pending( $id ) ) ) );
+		return hash( 'sha256', (string) wp_json_encode( array( $epoch, get_post_meta( $id, self::META, false ), Waveform_Queue::pending( $id ) ) ) );
 	}
 
 	/**
@@ -181,8 +176,7 @@ final class Waveforms {
 	 * @return string
 	 */
 	private static function external_state( ?array $record ): string {
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Preserve the existing typed external record state digest; no deserialization of this output.
-		return hash( 'sha256', serialize( $record ) );
+		return hash( 'sha256', (string) wp_json_encode( $record ) );
 	}
 
 	/**
@@ -244,8 +238,7 @@ final class Waveforms {
 		}
 		return array(
 			'duration' => (float) $data['duration'],
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encode exactly the validated binary waveform peaks, not PHP or executable content.
-			'data'     => base64_encode( $bytes ),
+			'data'     => bin2hex( $bytes ),
 		);
 	}
 
@@ -259,17 +252,14 @@ final class Waveforms {
 		if ( ! is_array( $value ) || self::VERSION !== ( $value['version'] ?? null ) ||
 			self::ALGORITHM !== ( $value['algorithm'] ?? null ) ||
 			! self::positive_duration( $value['duration'] ?? null ) ||
-			! is_string( $value['data'] ?? null ) || strlen( $value['data'] ) !== 4 * (int) ceil( self::POINTS / 3 ) ||
+			! is_string( $value['data'] ?? null ) || strlen( $value['data'] ) !== 2 * self::POINTS ||
 			! is_string( $value['revision'] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $value['revision'] ) ||
 			! is_int( $value['created'] ?? null ) || $value['created'] < 1 ||
 			! is_int( $value['expires'] ?? null ) || $value['expires'] < 0 ) {
 			return null;
 		}
-		// Version 1 stores 180 bytes, a whole number of 3-byte Base64 groups.
-		// Exact length plus the unpadded RFC 4648 alphabet is canonical.
-		// Avoid decoding and re-encoding each stored record just to validate it.
-		$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-		if ( 0 !== self::POINTS % 3 || strlen( $value['data'] ) !== strspn( $value['data'], $alphabet ) ) {
+		// Version 1 stores 180 peak bytes as 360 canonical lowercase hexadecimal characters.
+		if ( strlen( $value['data'] ) !== strspn( $value['data'], '0123456789abcdef' ) ) {
 			return null;
 		}
 		return array(
@@ -305,8 +295,17 @@ final class Waveforms {
 			return null;
 		}
 		clearstatcache( true, $path );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The previously verified path can disappear during a concurrent media change; reject failure without exposing the filesystem path.
-		$stat = @lstat( $path );
+		if ( is_link( $path ) ) {
+			return null;
+		}
+		try {
+			$file = new \SplFileObject( $path, 'rb' );
+			$stat = $file->fstat();
+			$file = null;
+		} catch ( \RuntimeException ) {
+			// The previously verified path can disappear during a concurrent media change; reject failure without exposing the filesystem path.
+			return null;
+		}
 		if ( ! is_array( $stat ) || 0100000 !== ( $stat['mode'] & 0170000 ) || $stat['size'] < 1 ) {
 			return null;
 		}
@@ -1082,12 +1081,21 @@ final class Waveforms {
 				$record = null;
 			}
 		}
-		$response = $record ? new \WP_REST_Response(
+		$peaks = null;
+		if ( $record ) {
+			$binary = hex2bin( $record['data'] );
+			if ( is_string( $binary ) && strlen( $binary ) === self::POINTS ) {
+				$unpacked = unpack( 'C*', $binary );
+				if ( is_array( $unpacked ) ) {
+					$peaks = array_values( $unpacked );
+				}
+			}
+		}
+		$response = $record && null !== $peaks ? new \WP_REST_Response(
 			array(
 				'version'  => self::VERSION,
 				'duration' => $record['duration'],
-				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Expose only validated fixed-length waveform peak bytes from record().
-				'peaks'    => array_values( unpack( 'C*', base64_decode( $record['data'], true ) ) ),
+				'peaks'    => $peaks,
 			),
 			200
 		) : new \WP_REST_Response( array( 'code' => 'roxyplayer_waveform_unavailable' ), 404 );

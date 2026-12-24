@@ -1,5 +1,20 @@
 # RoxyPlayer Lite — Changelog
 
+## 1.0.11 — Manual inspection follow-up
+
+* Add native WordPress object caching for playlist reads with generation-based invalidation on writes and schema removal.
+* Replace batched track inserts with native per-row inserts while preserving SQL NULL handling.
+* Generate playlist and waveform state hashes using JSON instead of PHP serialization.
+* Encode stored waveform peaks as lowercase hexadecimal and use file-handle stat checks for local recordings.
+* Compatibility note: existing Base64 waveform records are not accepted by the new hexadecimal reader; saved waveforms may need regeneration. Existing open editor revisions may require reloading after an update.
+* Imported manual changes from the owner's ZIP; no CI tests or public release performed.
+
+## 1.0.10 — Inspection follow-up
+
+* Bind exact playlist deletion batches and verify affected-row counts before commit.
+* Batch new tracks by row count and payload size, including partial batches.
+* Verify the byte count of native temporary waveform uploads and reject non-regular recording paths.
+
 ## 1.0.9 — RP-QI-06 residual inspection remediation
 
 * Read original scalar navigation inputs via an explicit validation schema while retaining capability enforcement and nonce-protected mutations.
