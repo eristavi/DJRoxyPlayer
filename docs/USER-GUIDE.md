@@ -1,16 +1,16 @@
-# RoxyPlayer Lite — User guide
+# DJRoxy Player Lite — User guide
 
-This guide describes RoxyPlayer Lite 1.0.1. See the [release checklist](RELEASE-CHECKLIST.md) for automated evidence and outstanding manual verification.
+This guide describes DJRoxy Player Lite 1.0.1. See the [release checklist](RELEASE-CHECKLIST.md) for automated evidence and outstanding manual verification.
 
 ## 1. Install and configure
 
 Use WordPress 6.9+ and PHP 8.3+ with a normal WordPress database user and InnoDB for the two owned playlist tables. Start on a staging installation with a backup. Obtain the installable plugin ZIP and verify its SHA-256 if available. The full GitHub repository ZIP is not an installable plugin.
 
-In WordPress administration: Plugins → Add New Plugin → Upload Plugin → choose the versioned RoxyPlayer Lite ZIP → Install Now → Activate. Administrators can use RoxyPlayer → Settings, Playlists and Waveforms. The blocks appear in the Media category in Gutenberg.
+In WordPress administration: Plugins → Add New Plugin → Upload Plugin → choose the versioned DJRoxy Player Lite ZIP → Install Now → Activate. Administrators can use DJRoxy Player → Settings, Playlists and Waveforms. The blocks appear in the Media category in Gutenberg.
 
 ### Global appearance
 
-Open RoxyPlayer → Settings. Preview the Single, Playlist and Pop-out designs and save your preferred settings. The seven global appearance properties are theme, accent color, waveform style, waveform height, corner radius, show artwork and show branding. Defaults are dark theme, yellow #F6CB49, bars, 72 px waveform, 18 px corners, artwork on, branding off.
+Open DJRoxy Player → Settings. Preview the Single, Playlist and Pop-out designs and save your preferred settings. The seven global appearance properties are theme, accent color, waveform style, waveform height, corner radius, show artwork and show branding. Defaults are dark theme, yellow #F6CB49, bars, 72 px waveform, 18 px corners, artwork on, branding off.
 
 The previews use silent browser-generated demonstration recordings. They are not written to the Media Library. Block-level customization overrides individual properties; leaving a property inherited follows the saved global setting.
 
@@ -18,15 +18,15 @@ The previews use silent browser-generated demonstration recordings. They are not
 
 Use Media → Add New to upload audio subject to WordPress's native upload limits and the hosting provider's restrictions. Alternatively, use a direct HTTP(S) recording URL that the visitor's browser can play. A webpage or streaming service's player URL is not necessarily a direct audio URL.
 
-In RoxyPlayer → Playlists, create a playlist, add one or more audio attachments or direct URLs, arrange their order and optionally set title, artist and artwork overrides. Save the playlist. The same saved playlist can be selected in multiple blocks. Its entries remain centrally managed; the block does not copy them. The current implementation supports up to 2,000 entries per playlist. Deleting a playlist removes its references, not the original media.
+In DJRoxy Player → Playlists, create a playlist, add one or more audio attachments or direct URLs, arrange their order and optionally set title, artist and artwork overrides. Save the playlist. The same saved playlist can be selected in multiple blocks. Its entries remain centrally managed; the block does not copy them. The current implementation supports up to 2,000 entries per playlist. Deleting a playlist removes its references, not the original media.
 
 ## 3. Choose a Gutenberg block
 
 | Block | Setup |
 | --- | --- |
-| RoxyPlayer — Single Player | Select one audio attachment or direct URL. Optionally override title, artist, artwork or appearance. |
-| RoxyPlayer — Playlist Player | Select a saved playlist. Choose name/cover visibility, initial shuffle and optional appearance overrides. Manage tracks in Playlists. |
-| RoxyPlayer — Pop-out Player | Select a single recording or saved playlist. Choose a button or artwork launcher, its alignment/size/style, and optional player appearance overrides. This launcher does not mount a hidden audio player. |
+| DJRoxy Player — Single Player | Select one audio attachment or direct URL. Optionally override title, artist, artwork or appearance. |
+| DJRoxy Player — Playlist Player | Select a saved playlist. Choose name/cover visibility, initial shuffle and optional appearance overrides. Manage tracks in Playlists. |
+| DJRoxy Player — Pop-out Player | Select a single recording or saved playlist. Choose a button or artwork launcher, its alignment/size/style, and optional player appearance overrides. This launcher does not mount a hidden audio player. |
 
 Publish and check the frontend. Embeds adapt to their actual container width, not just the screen width. In very narrow columns, decorative elements and selected secondary controls are hidden or rearranged; the pop-out provides the full deck. Native media format, autoplay, keyboard, touch and device volume behavior depend on the browser.
 
@@ -36,7 +36,7 @@ Playback does not wait for waveform generation. Saved peaks are small and reused
 
 **New local MP3 uploads:** normal WordPress upload/metadata handling finishes first. An eligible MP3 is queued, and a compatible secure administrator browser on a supported admin screen can begin generation and show progress. Only one automatic job owns the site lease at a time. Pause/resume, closing the page or switching browsers may restart work from the beginning. No server job runs when all suitable browsers are closed; pending work waits for a suitable administrator session.
 
-**Existing recordings:** open RoxyPlayer → Waveforms, choose the attachment or direct URL, and use Generate and save waveform or manual JSON import as applicable. Existing local media is not scanned in bulk. Automatic upload generation applies to eligible local MP3s, not arbitrary URLs or codecs.
+**Existing recordings:** open DJRoxy Player → Waveforms, choose the attachment or direct URL, and use Generate and save waveform or manual JSON import as applicable. Existing local media is not scanned in bulk. Automatic upload generation applies to eligible local MP3s, not arbitrary URLs or codecs.
 
 **Manual import:** the JSON format uses version 1, duration in seconds and exactly 180 numeric peaks between 0 and 1; optional algorithm is normalized-peak-180-v1. Max import size 8 KiB. See [persistent waveform contract](RP-08-4-CONFORMANCE.md). Import only genuine peaks corresponding to the recording. Removing a saved waveform does not delete the recording. Local replacement invalidates source-bound peaks; external URL records expire after seven days and should be removed or reimported when the recording changes.
 
@@ -60,11 +60,11 @@ Open the independent player from the embedded deck or a launcher. Allow the popu
 
 ## 6. Privacy and storage
 
-RoxyPlayer uses the native WordPress Media Library and database. It stores playlist names, descriptions, ordered source references and optional metadata/artwork overrides in two site-prefixed tables; appearance and uninstall preference in native options; compact waveform records and automatic-job state in owned post metadata/options. Audio and decoded PCM are not copied into these waveform records.
+DJRoxy Player uses the native WordPress Media Library and database. It stores playlist names, descriptions, ordered source references and optional metadata/artwork overrides in two site-prefixed tables; appearance and uninstall preference in native options; compact waveform records and automatic-job state in owned post metadata/options. Audio and decoded PCM are not copied into these waveform records.
 
 The plugin does not require a separate online account, telemetry service, remote decoder, or third-party audio API. The listener's browser requests the selected media and artwork from their configured locations. Optional metadata, waveform and scratch processing may make additional media byte-range requests. External media hosts can receive request information such as IP address and normal HTTP metadata; review their policies and only configure sources you are authorized to use. The plugin also uses same-site WordPress REST/AJAX requests and signed waveform references. No remote audio is downloaded by PHP.
 
-Access to native files remains governed by WordPress and the hosting server. RoxyPlayer's attachment checks are not a substitute for private file storage or access-control configuration. Do not publish confidential recordings using a publicly reachable URL.
+Access to native files remains governed by WordPress and the hosting server. DJRoxy Player's attachment checks are not a substitute for private file storage or access-control configuration. Do not publish confidential recordings using a publicly reachable URL.
 
 ## 7. Troubleshooting
 
@@ -82,11 +82,11 @@ For a reproducible issue, include exact plugin version, WordPress/PHP versions, 
 
 ## 8. Update, deactivate or uninstall
 
-Back up files and database before updating; replace only RoxyPlayer Lite through the native WordPress installer. Verify the installed version and active state, and check existing playlists and playback. Do not assume that a successful installation proves full compatibility.
+Back up files and database before updating; replace only DJRoxy Player Lite through the native WordPress installer. Verify the installed version and active state, and check existing playlists and playback. Do not assume that a successful installation proves full compatibility.
 
 Deactivation preserves plugin-owned data. Default uninstall also retains that data for reinstall. The explicit uninstall deletion preference in Settings is off by default. If enabled and the schema is compatible, removal targets only owned playlist tables, options, waveform records and queue state. Original audio and artwork are not deleted by the plugin cleanup. Multisite respects site-local opt-ins; newer schemas and a detected companion edition are protected. Destructive cleanup should be tested on a disposable copy before use.
 
-See [security guidance](../SECURITY.md), [license notices](../plugin/roxyplayer-lite/LICENSE-NOTICES.txt) and the [release readiness checklist](RELEASE-CHECKLIST.md).
+See [security guidance](../SECURITY.md), [license notices](../plugin/djroxyplayer-lite/LICENSE-NOTICES.txt) and the [release readiness checklist](RELEASE-CHECKLIST.md).
 
 ### Concurrent edits and generation
 
@@ -96,7 +96,7 @@ A generation ticket can become invalid if the source, saved waveform or pending 
 
 ### Language and error messages
 
-RoxyPlayer follows the current WordPress page or administration locale. Translated interface strings require the corresponding installed WordPress language pack; if a translation is missing, the English interface remains available. Recording titles, artist information, playlist names and user-entered launcher captions are not machine-translated. Optional waveform and scratch failures do not disable native playback. If a playlist or waveform save result cannot be confirmed, check the stored state before retrying. Browser autoplay or connection failures now have distinct user-facing guidance. Translation packages and multilingual/RTL visual acceptance remain separate work.
+DJRoxy Player follows the current WordPress page or administration locale. Translated interface strings require the corresponding installed WordPress language pack; if a translation is missing, the English interface remains available. Recording titles, artist information, playlist names and user-entered launcher captions are not machine-translated. Optional waveform and scratch failures do not disable native playback. If a playlist or waveform save result cannot be confirmed, check the stored state before retrying. Browser autoplay or connection failures now have distinct user-facing guidance. Translation packages and multilingual/RTL visual acceptance remain separate work.
 
 ### Default playlist titles
 

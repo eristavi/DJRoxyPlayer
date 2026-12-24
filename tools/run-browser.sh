@@ -16,12 +16,12 @@ trap cleanup EXIT
 wp_cmd() { wp --path="$wp_root" "$@"; }
 
 wp_cmd core download --version=6.9 --quiet
-wp_cmd config create --dbname=roxyplayer_test --dbuser=roxyplayer_test \
+wp_cmd config create --dbname=djroxyplayer_test --dbuser=djroxyplayer_test \
   --dbpass=ci_fixture_password --dbhost="$WP_DB_HOST" --dbprefix=rpci_ --skip-check
-wp_cmd core install --url=http://127.0.0.1:8080 --title="RoxyPlayer CI" \
+wp_cmd core install --url=http://127.0.0.1:8080 --title="DJRoxy Player CI" \
   --admin_user=ci_admin --admin_password=ci_fixture_password --admin_email=ci@example.test --skip-email
-cp -R "$root/plugin/roxyplayer-lite" "$wp_root/wp-content/plugins/"
-wp_cmd plugin activate roxyplayer-lite
+cp -R "$root/plugin/djroxyplayer-lite" "$wp_root/wp-content/plugins/"
+wp_cmd plugin activate djroxyplayer-lite
 python3 - "$fixtures" <<'PY'
 import sys
 import struct
@@ -53,11 +53,11 @@ export RP_CI_UNTAGGED_MP3_ID="$(wp_cmd media import "$fixtures/ci-untagged.mp3" 
 wp_cmd eval 'if ( ( wp_get_attachment_metadata( (int) getenv("RP_CI_ENGINE_MP3_ID") )["title"] ?? null ) !== "Embedded fixture title" || ! empty( wp_get_attachment_metadata( (int) getenv("RP_CI_UNTAGGED_MP3_ID") )["title"] ) ) { WP_CLI::error("Incorrect native title fixtures."); }'
 export RP_CI_ENGINE_LONG_ID="$(wp_cmd media import "$fixtures/ci-engine-long.wav" --title='CI long recording' --porcelain)"
 export RP_CI_ENGINE_PAGE="$(wp_cmd post create --post_type=page --post_status=publish --post_name=rp-engine-ci --post_title='Engine CI' --post_content='Native engine fixture' --porcelain)"
-launcher_block="<!-- wp:roxyplayer/popout-player {\"sourceMode\":\"single\",\"sourceType\":\"media\",\"audioId\":$RP_CI_ENGINE_AUDIO_ID} /-->"
+launcher_block="<!-- wp:djroxyplayer/popout-player {\"sourceMode\":\"single\",\"sourceType\":\"media\",\"audioId\":$RP_CI_ENGINE_AUDIO_ID} /-->"
 export RP_CI_LAUNCHER_PAGE="$(wp_cmd post create --post_type=page --post_status=publish --post_name=rp-launcher-ci --post_title='Launcher CI' --post_content="$launcher_block"$'\n\n'"$launcher_block" --porcelain)"
 export RP_CI_FIXTURE_DIR="$fixtures"
 mkdir -p "$wp_root/wp-content/mu-plugins"
-cp "$root/tests/engine-fixture.php" "$wp_root/wp-content/mu-plugins/roxyplayer-ci-fixture.php"
+cp "$root/tests/engine-fixture.php" "$wp_root/wp-content/mu-plugins/djroxyplayer-ci-fixture.php"
 python3 -m http.server 8081 --bind 127.0.0.1 --directory "$fixtures" > "$fixtures/remote.log" 2>&1 &
 remote_pid="$!"
 php -S 127.0.0.1:8080 -t "$wp_root" "$root/tests/media-router.php" > "$fixtures/server.log" 2>&1 &

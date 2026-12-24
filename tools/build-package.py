@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from runtime_inventory import runtime_files
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN = ROOT / "plugin" / "roxyplayer-lite"
+PLUGIN = ROOT / "plugin" / "djroxyplayer-lite"
 
 REQUIRED = runtime_files()
 DIRECTORIES = {str(parent.as_posix()) for name in REQUIRED
@@ -42,7 +42,7 @@ def main():
     # cache-versioned modules. This is not a lint/runtime acceptance gate.
     runpy.run_path(str(ROOT / "tools" / "sync-contract.py"))["synchronize"](check=True)
     files = inventory()
-    header = (PLUGIN / "roxyplayer-lite.php").read_text(encoding="utf-8")
+    header = (PLUGIN / "djroxyplayer-lite.php").read_text(encoding="utf-8")
     match = re.search(r"^\s*\*\s+Version:\s+([0-9]+\.[0-9]+\.[0-9]+)\s*$", header, re.M)
     if not match:
         raise SystemExit("Missing plugin version.")
@@ -51,7 +51,7 @@ def main():
     tags = re.findall(r"^Stable tag:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$", readme, re.M)
     if tags != [version]:
         raise SystemExit("Version mismatch.")
-    output = ROOT / "dist" / f"roxyplayer-lite-{version}.zip"
+    output = ROOT / "dist" / f"djroxyplayer-lite-{version}.zip"
     output.parent.mkdir(exist_ok=True)
     checksum = output.with_name(output.name + ".sha256")
     expected = [path.relative_to(PLUGIN.parent).as_posix() for path in files]
@@ -59,7 +59,7 @@ def main():
 
     # A failed build never replaces the previous complete ZIP. The staging
     # directory is outside the runtime tree and removed even after failure.
-    with TemporaryDirectory(prefix=".roxyplayer-build-", dir=output.parent) as stage:
+    with TemporaryDirectory(prefix=".djroxyplayer-build-", dir=output.parent) as stage:
         temporary = Path(stage) / output.name
         with ZipFile(temporary, "w") as archive:
             for path, name in zip(files, expected):

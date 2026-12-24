@@ -29,7 +29,7 @@ class AcceptanceTests(unittest.TestCase):
         self.assertFalse(ci.full_success(incomplete))
 
     def test_exact_merge_association(self):
-        repo = "eristavi/RoxyPlayer"
+        repo = "eristavi/DJRoxyPlayer"
         pr = {"merged_at": "2026-12-12", "merge_commit_sha": "merge",
               "head": {"sha": "head", "repo": {"full_name": repo}},
               "base": {"ref": "main", "repo": {"full_name": repo}}}
@@ -40,7 +40,7 @@ class AcceptanceTests(unittest.TestCase):
         self.assertFalse(ci.matching_pr(pr, repo, "merge", "head"))
 
     def test_run_must_be_successful_pr(self):
-        repo = "eristavi/RoxyPlayer"
+        repo = "eristavi/DJRoxyPlayer"
         run = {"event": "pull_request", "status": "completed", "conclusion": "success",
                "head_sha": "head", "path": ci.WORKFLOW,
                "head_repository": {"full_name": repo}}
@@ -52,7 +52,7 @@ class AcceptanceTests(unittest.TestCase):
     def test_exact_tree_and_artifact(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            local = root / "roxyplayer-lite-0.0.2.zip"
+            local = root / "djroxyplayer-lite-0.0.2.zip"
             local.write_bytes(b"fixture package")
             accepted = root / "accepted"
             accepted.mkdir()

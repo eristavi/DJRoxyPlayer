@@ -5,8 +5,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'../plugin/roxyplayer-lite/assets/waveform-queue.js'),'utf8');
-const origin='https://roxyplayer.test';
+const source=fs.readFileSync(path.join(__dirname,'../plugin/djroxyplayer-lite/assets/waveform-queue.js'),'utf8');
+const origin='https://djroxyplayer.test';
 const ready={state:'ready',title:'Test audio',lease:'lease',source:{kind:'media',id:10,url:origin+'/test.mp3',ticket:'ticket'}};
 const failed={state:'failed',id:10,title:'Test audio',code:'format'};
 class Element {
@@ -26,7 +26,7 @@ async function setup(showStatus,responses,hasMount=true){
   mount.append(new Element('h1'));body.append(mount);
   const timers=new Map(),ops=[];let serial=0,worker;
   const config={showStatus,viewerId:1,ajaxUrl:origin+'/admin-ajax.php',workerUrl:origin+'/worker.js',manageUrl:origin+'/manage',nonce:'test-nonce',timeout:30000,generation:{version:1,algorithm:'normalized-peak-180-v1',points:180,maxSeconds:1000},strings:{title:'Waveforms',prepare:'Preparing',decode:'Decoding',save:'Saving',saved:'Saved',pause:'Pause',resume:'Resume',paused:'Paused',dismiss:'Dismiss',manage:'Manage',format:'Format error',progress:'Progress',error:'Error'}};
-  const window={roxyplayerWaveformQueue:config,isSecureContext:true,addEventListener(){}};
+  const window={djroxyplayerWaveformQueue:config,isSecureContext:true,addEventListener(){}};
   const context={window,document:{body,hidden:false,querySelector:()=>hasMount?mount:null,createElement:t=>new Element(t),addEventListener(){}},location:new URL(origin+'/wp-admin/example.php'),URL,URLSearchParams,AbortController,Uint8Array,TextDecoder,console,
     sessionStorage:{getItem:k=>session.get(k)||null,setItem:(k,v)=>session.set(k,v)},
     setTimeout:(fn,delay)=>{const id=++serial;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),
@@ -41,7 +41,7 @@ async function setup(showStatus,responses,hasMount=true){
   async function flush(){for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));}
   async function tick(delay){const [id,t]=[...timers].find(([,t])=>t.delay===delay)||[];assert.ok(t,'timer '+delay);timers.delete(id);t.fn();await flush();}
   await tick(1200);
-  return {ops,tick,flush,mount,body,panel:()=>body.find(el=>el.id==='roxyplayer-waveform-queue'),worker:()=>worker};
+  return {ops,tick,flush,mount,body,panel:()=>body.find(el=>el.id==='djroxyplayer-waveform-queue'),worker:()=>worker};
 }
 (async()=>{
   let t=await setup(false,[ready]);

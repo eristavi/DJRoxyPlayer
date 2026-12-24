@@ -11,15 +11,15 @@ BASE = "http://127.0.0.1:8080"
 BROWSER = os.environ.get("RP_CI_BROWSER", "chromium")
 FIXTURES = Path(os.environ["RP_CI_FIXTURE_DIR"])
 ENGINE = BASE + "/?page_id=" + os.environ["RP_CI_ENGINE_PAGE"]
-PREFIX = ".roxyplayer-"
-ASSETS = BASE + "/wp-content/plugins/roxyplayer-lite/assets/"
+PREFIX = ".djroxyplayer-"
+ASSETS = BASE + "/wp-content/plugins/djroxyplayer-lite/assets/"
 VERSION = json.loads((ROOT / "config/contract.json").read_text())["RELEASE_VERSION"]
 # Every dynamic import must resolve the already mounted module instance.
 ASSET_ARGS = {"asset": ASSETS, "version": VERSION}
 
 
 def button(scope, action):
-    return scope.locator(f'[data-roxyplayer-action="{action}"]').first
+    return scope.locator(f'[data-djroxyplayer-action="{action}"]').first
 
 
 def audio(scope):
@@ -37,7 +37,7 @@ def wait_audio(scope, expression, timeout=15000):
                 expression === 'paused' ? el.paused : false);
         }""",
         arg=[scope.locator("audio").first.evaluate("""el => {
-            const root = el.closest('[data-roxyplayer-engine],[data-roxyplayer-window]');
+            const root = el.closest('[data-djroxyplayer-engine],[data-djroxyplayer-window]');
             if (!root.id) root.id = 'rpci-scope-' + Math.random().toString(36).slice(2);
             return '#' + root.id + ' audio';
         }"""), expression], timeout=timeout)
@@ -57,7 +57,7 @@ def wait_position(scope, seconds, tolerance=.35):
 def seek(scope, seconds):
     slider = scope.locator(PREFIX + "seek")
     slider.evaluate("""(input,seconds) => {
-        const a = input.closest('.roxyplayer-player').querySelector('audio');
+        const a = input.closest('.djroxyplayer-player').querySelector('audio');
         input.value = Math.round(seconds / a.duration * 1000);
         input.dispatchEvent(new Event('input',{bubbles:true}));
     }""", seconds)
@@ -88,7 +88,7 @@ def vinyl_down(scope, angle=0):
     scope.page.mouse.move(point["x"],point["y"])
     scope.page.mouse.down()
     try:
-        expect(scope.locator(PREFIX+"player")).to_have_class(re.compile("roxyplayer-is-scratching"),timeout=5000)
+        expect(scope.locator(PREFIX+"player")).to_have_class(re.compile("djroxyplayer-is-scratching"),timeout=5000)
     except Exception:
         scope.page.mouse.up()
         raise
@@ -107,7 +107,7 @@ def drag_vinyl_arc(scope, first, last):
             scope.page.wait_for_timeout(12)
     finally:
         scope.page.mouse.up()
-    expect(scope.locator(PREFIX+"player")).not_to_have_class(re.compile("roxyplayer-is-scratching"))
+    expect(scope.locator(PREFIX+"player")).not_to_have_class(re.compile("djroxyplayer-is-scratching"))
 
 
 def click_play(scope):
@@ -116,8 +116,8 @@ def click_play(scope):
 
 
 def wait_wave(scope):
-    expect(scope.locator(".roxyplayer-wave-idle rect")).to_have_count(180, timeout=30000)
-    heights = scope.locator(".roxyplayer-wave-idle rect").evaluate_all("els => els.map(el=>Number(el.getAttribute('height')))")
+    expect(scope.locator(".djroxyplayer-wave-idle rect")).to_have_count(180, timeout=30000)
+    heights = scope.locator(".djroxyplayer-wave-idle rect").evaluate_all("els => els.map(el=>Number(el.getAttribute('height')))")
     assert max(heights) - min(heights) > 5, "Generated recording did not yield a real varied waveform"
 
 
@@ -129,7 +129,7 @@ INIT = """
 window.__rpciGrains = [];
 window.__rpciMessages = [];
 window.addEventListener('message', event => {
-    if (event.data?.channel === 'roxyplayer-lite/v1') {
+    if (event.data?.channel === 'djroxyplayer-lite/v1') {
         window.__rpciMessages.push({type:event.data.type,id:event.data.id,state:event.data.state});
     }
 });
@@ -194,17 +194,17 @@ with sync_playwright() as playwright:
     errors = []
     page.on("pageerror", lambda error: (errors.append(str(error)), print("Engine browser error:", error, flush=True)))
     page.goto(ENGINE)
-    roots = page.locator("[data-roxyplayer-engine]")
+    roots = page.locator("[data-djroxyplayer-engine]")
     expect(roots).to_have_count(2)
     single, playlist = roots.nth(0), roots.nth(1)
     expect(single.locator(PREFIX+"track-title")).to_have_text("Approved test tone",timeout=20000)
     expect(playlist.locator(PREFIX+"track-row")).to_have_count(4)
     wait_audio(single,"ready")
-    expect(single.locator(".roxyplayer-art-cover img")).to_be_visible(timeout=10000)
+    expect(single.locator(".djroxyplayer-art-cover img")).to_be_visible(timeout=10000)
     single.scroll_into_view_if_needed()
     wait_wave(single)
     assert page.locator('script[type="module"][src*="/assets/engine.js"]').count()==1
-    assert page.locator("#roxyplayer-engine-css").count()==1
+    assert page.locator("#djroxyplayer-engine-css").count()==1
 
     # Compare computed geometry against the exact locked HTML, not recreated styles.
     reference=browser.new_page(viewport={"width":1440,"height":1080})
@@ -252,7 +252,7 @@ with sync_playwright() as playwright:
     # Real ID3 cover/title/artist from the generated MP3, plus parser version regressions.
     tags=page.evaluate("""async ({asset,version})=>{
         const m=await import(asset+'engine-media.js?ver='+version);
-        const config=JSON.parse(document.querySelectorAll('[data-roxyplayer-config]')[1].textContent);
+        const config=JSON.parse(document.querySelectorAll('[data-djroxyplayer-config]')[1].textContent);
         const file=new File([await (await fetch(config.tracks[0].src)).blob()],'fixture.mp3',{type:'audio/mpeg'});
         const meta=await m.readMP3Metadata(file);
         const enc=new TextEncoder(), text=Array.from(enc.encode('ID3 test'));
@@ -307,7 +307,7 @@ with sync_playwright() as playwright:
     expect(playlist.locator(PREFIX+"track-title")).to_have_text("CORS restricted tone")
     wait_audio(playlist,"ready")
     click_play(playlist)
-    expect(playlist.locator(".roxyplayer-wave-idle rect")).to_have_count(0)
+    expect(playlist.locator(".djroxyplayer-wave-idle rect")).to_have_count(0)
     expect(playlist.locator(PREFIX+"status")).to_have_text("Progress only",timeout=20000)
     button(playlist,"play").click()
     button(playlist,"next").click()
@@ -337,8 +337,8 @@ with sync_playwright() as playwright:
     # Appearance stays local; baseline light palette and geometry are preserved.
     page.evaluate("""async ({asset,version})=>{
         const m=await import(asset+'engine.js?ver='+version);
-        const root=document.querySelector('[data-roxyplayer-engine]');
-        const cfg=JSON.parse(root.querySelector('[data-roxyplayer-config]').textContent);
+        const root=document.querySelector('[data-djroxyplayer-engine]');
+        const cfg=JSON.parse(root.querySelector('[data-djroxyplayer-config]').textContent);
         m.mountPlayer(root,{...cfg,appearance:{theme:'light',accent:'#ff865e',waveStyle:'rounded',waveHeight:84,cornerRadius:28,showArtwork:false,showBranding:true}});
     }""",ASSET_ARGS)
     expect(single.locator(PREFIX+"art")).not_to_be_visible()
@@ -350,8 +350,8 @@ with sync_playwright() as playwright:
     single.screenshot(path=str(OUT/f"{BROWSER}-engine-light.png"))
     page.evaluate("""async ({asset,version})=>{
         const m=await import(asset+'engine.js?ver='+version);
-        const root=document.querySelector('[data-roxyplayer-engine]');
-        m.mountPlayer(root,JSON.parse(root.querySelector('[data-roxyplayer-config]').textContent));
+        const root=document.querySelector('[data-djroxyplayer-engine]');
+        m.mountPlayer(root,JSON.parse(root.querySelector('[data-djroxyplayer-config]').textContent));
     }""",ASSET_ARGS)
     page.set_viewport_size({"width":390,"height":844})
     reference.set_viewport_size({"width":390,"height":844})
@@ -386,10 +386,10 @@ with sync_playwright() as playwright:
     # No scoped stylesheet rule affects an element outside the owned wrapper.
     other=page.locator("#rpci-unrelated")
     before=other.evaluate("el=>[getComputedStyle(el).width,getComputedStyle(el).backgroundColor,getComputedStyle(el).borderRadius]")
-    page.evaluate("document.querySelector('#roxyplayer-engine-css').disabled=true")
+    page.evaluate("document.querySelector('#djroxyplayer-engine-css').disabled=true")
     after=other.evaluate("el=>[getComputedStyle(el).width,getComputedStyle(el).backgroundColor,getComputedStyle(el).borderRadius]")
     assert before==after,"Engine CSS escaped its root"
-    page.evaluate("document.querySelector('#roxyplayer-engine-css').disabled=false")
+    page.evaluate("document.querySelector('#djroxyplayer-engine-css').disabled=false")
 
     # Actual independent window, handover/blocked fallback, same-source focus,
     # different source replacement and opener closure.
@@ -403,24 +403,24 @@ with sync_playwright() as playwright:
     popup.on("pageerror",lambda error:(errors.append(str(error)),print("Popout error:",error,flush=True)))
     popup.wait_for_load_state("domcontentloaded")
     popup.set_viewport_size({"width":460,"height":670})
-    deck=popup.locator("[data-roxyplayer-window]")
+    deck=popup.locator("[data-djroxyplayer-window]")
     expect(deck.locator(PREFIX+"track-title")).to_have_text("Approved test tone",timeout=20000)
     wait_audio(deck,"ready")
     # Verify the actual current independent receiver and its native assets.
     assert popup.locator('script[type="module"][src*="/assets/engine.js"]').count()==1
-    assert popup.locator("#roxyplayer-engine-css").count()==1
-    assert popup.locator('[data-roxyplayer-load],[data-roxyplayer-files],input[type="file"]').count()==0
+    assert popup.locator("#djroxyplayer-engine-css").count()==1
+    assert popup.locator('[data-djroxyplayer-load],[data-djroxyplayer-files],input[type="file"]').count()==0
     assert popup.locator('script[type="module"][src*="/assets/engine.js"]').get_attribute("src").endswith("engine.js?ver="+VERSION)
     # Autoplay may be blocked. Never stop the source before real receiver play.
     popup.wait_for_function("""()=>{
-        const a=document.querySelector('audio'),m=document.querySelector('.roxyplayer-live-message');
+        const a=document.querySelector('audio'),m=document.querySelector('.djroxyplayer-live-message');
         return a&&!a.paused&&a.currentTime>0||m?.textContent.includes('Press Play');
     }""",timeout=20000)
     if audio(deck).evaluate("el=>el.paused"):
         assert not audio(single).evaluate("el=>el.paused"),"Source stopped before receiving playback"
         click_play(deck)
     wait_audio(single,"paused")
-    expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
+    expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in DJRoxy Player",timeout=15000)
     assert not audio(deck).evaluate("el=>el.paused")
     assert audio(deck).evaluate("el=>el.currentTime")>=2.8
     assert popup.evaluate("""()=>{const transfers=window.__rpciMessages.filter(m=>m.type==='transfer');return transfers.length>0&&transfers.every(m=>m.state.tracks.length>0&&m.state.tracks.every(t=>!('url' in t)&&!('embeddedUrl' in t)&&!String(t.src||'').startsWith('blob:')));}""")
@@ -455,7 +455,7 @@ with sync_playwright() as playwright:
     popup.set_viewport_size({"width":460,"height":670})
     before=audio(deck).evaluate("el=>el.currentTime")
     button(single,"popout").click()
-    expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
+    expect(single.locator(PREFIX+"live-message")).to_contain_text("Opened in DJRoxy Player",timeout=15000)
     assert audio(deck).evaluate("el=>el.currentTime")>=before
     assert not audio(deck).evaluate("el=>el.paused")
 
@@ -466,7 +466,7 @@ with sync_playwright() as playwright:
     button(playlist,"popout").click()
     expect(deck.locator(PREFIX+"collection-name")).to_have_text("Engine collection",timeout=20000)
     wait_audio(deck,"ready")
-    expect(playlist.locator(PREFIX+"live-message")).to_contain_text("Opened in Roxy Player",timeout=15000)
+    expect(playlist.locator(PREFIX+"live-message")).to_contain_text("Opened in DJRoxy Player",timeout=15000)
     assert audio(deck).evaluate("el=>el.paused")
     popup.set_viewport_size({"width":460,"height":390})
     tracklist=deck.locator(PREFIX+"track-list")
@@ -480,10 +480,10 @@ with sync_playwright() as playwright:
     popup.evaluate("""()=>{
         const last=window.__rpciMessages.filter(m=>m.type==='transfer').at(-1);
         for(const [origin,source] of [['https://unrelated.example',window.opener],[location.origin,window]]) {
-            window.dispatchEvent(new MessageEvent('message',{origin,source,data:{channel:'roxyplayer-lite/v1',type:'appearance',id:last.id,appearance:{theme:'light'}}}));
+            window.dispatchEvent(new MessageEvent('message',{origin,source,data:{channel:'djroxyplayer-lite/v1',type:'appearance',id:last.id,appearance:{theme:'light'}}}));
         }
     }""")
-    assert deck.evaluate("el=>el.style.getPropertyValue('--roxyplayer-player-bg')")=="#17191d"
+    assert deck.evaluate("el=>el.style.getPropertyValue('--djroxyplayer-player-bg')")=="#17191d"
     expect(deck.locator(PREFIX+"player")).to_have_css("background-color","rgb(23, 25, 29)")
     click_play(deck)
     before=audio(deck).evaluate("el=>el.currentTime")
@@ -495,7 +495,7 @@ with sync_playwright() as playwright:
     # The receiver has no public data; unrelated public pages do not load the engine.
     other_page=context.new_page()
     other_page.goto(BASE)
-    assert other_page.locator("#roxyplayer-engine-css,script[src*='/assets/engine.js']").count()==0
+    assert other_page.locator("#djroxyplayer-engine-css,script[src*='/assets/engine.js']").count()==0
     # Simulate the native volume setter being ignored, including a handover
     # already at the browser's default volume. Native playback and mute stay real.
     mobile = browser.new_context(viewport={"width":320,"height":740},has_touch=True)
@@ -505,12 +505,12 @@ with sync_playwright() as playwright:
     });""")
     phone_page = mobile.new_page()
     phone_page.goto(ENGINE)
-    phone_source = phone_page.locator("[data-roxyplayer-engine]").first
+    phone_source = phone_page.locator("[data-djroxyplayer-engine]").first
     with phone_page.expect_popup(timeout=15000) as opened:
         button(phone_source,"popout").click()
     phone_window = opened.value
     phone_window.set_viewport_size({"width":320,"height":740})
-    phone = phone_window.locator("[data-roxyplayer-window]")
+    phone = phone_window.locator("[data-djroxyplayer-window]")
     expect(phone.locator(PREFIX+"track-title")).to_have_text("Approved test tone",timeout=20000)
     expect(phone.locator(PREFIX+"volume")).to_have_attribute("hidden","")
     expect(phone.locator(PREFIX+"volume")).not_to_be_visible()
@@ -534,7 +534,7 @@ with sync_playwright() as playwright:
                                  user_agent=playwright.devices["iPhone 13"]["user_agent"])
     iphone_page = iphone.new_page()
     iphone_page.goto(ENGINE)
-    inline_playlist = iphone_page.locator("[data-roxyplayer-engine]").nth(1)
+    inline_playlist = iphone_page.locator("[data-djroxyplayer-engine]").nth(1)
     inline_playlist.evaluate("(el)=>{el.style.width='340px';}")
     expect(inline_playlist.locator(PREFIX+"volume")).to_be_visible()
     inline_playlist.locator(PREFIX+"volume").evaluate("""el=>{
@@ -546,7 +546,7 @@ with sync_playwright() as playwright:
         button(inline_playlist,"popout").click()
     iphone_window = opened.value
     iphone_window.set_viewport_size({"width":390,"height":680})
-    iphone_deck = iphone_window.locator("[data-roxyplayer-window]")
+    iphone_deck = iphone_window.locator("[data-djroxyplayer-window]")
     expect(iphone_deck.locator(PREFIX+"collection-name")).to_have_text("Engine collection",timeout=20000)
     expect(iphone_deck.locator(PREFIX+"volume")).to_have_attribute("hidden","")
     iphone_mute = button(iphone_deck,"volume")

@@ -35,20 +35,20 @@ class InstallerContract(unittest.TestCase):
             deploy.overwrite_link(deploy.Page(link), "downgrade-plugin")
 
     def test_target_plugin_only(self):
-        row = b'<table id="the-list"><tr class="active" data-plugin="roxyplayer-lite/roxyplayer-lite.php"><td><div class="plugin-version-author-uri">Version 0.0.1 | By RoxyPlayer</div><a href="plugins.php?action=deactivate&amp;plugin=roxyplayer-lite%2Froxyplayer-lite.php&amp;_wpnonce=abcdef1234">Deactivate</a></td></tr></table>'
+        row = b'<table id="the-list"><tr class="active" data-plugin="djroxyplayer-lite/djroxyplayer-lite.php"><td><div class="plugin-version-author-uri">Version 0.0.1 | By DJRoxy Player</div><a href="plugins.php?action=deactivate&amp;plugin=djroxyplayer-lite%2Fdjroxyplayer-lite.php&amp;_wpnonce=abcdef1234">Deactivate</a></td></tr></table>'
         current = deploy.state(deploy.Page(row))
         self.assertTrue(current["active"])
         self.assertEqual(current["version"], "0.0.1")
         self.assertIn("action=deactivate", deploy.action_link(current["links"], "deactivate"))
         with self.assertRaises(deploy.Stop):
-            deploy.action_link(deploy.Page(row.replace(b"roxyplayer-lite%2Froxyplayer-lite.php", b"unrelated%2Fplugin.php")).links, "deactivate")
+            deploy.action_link(deploy.Page(row.replace(b"djroxyplayer-lite%2Fdjroxyplayer-lite.php", b"unrelated%2Fplugin.php")).links, "deactivate")
 
     def test_archive_identity_and_checksum(self):
         with tempfile.TemporaryDirectory() as folder:
-            p = Path(folder) / f"roxyplayer-lite-{deploy.TARGET}.zip"
-            header = ("<?php\n * Plugin Name: RoxyPlayer Lite\n"
-                      f" * Version: {deploy.TARGET}\n * Text Domain: roxyplayer-lite\n")
-            entries = {"roxyplayer-lite/" + name: b"fixture" for name in deploy.runtime_files()}
+            p = Path(folder) / f"djroxyplayer-lite-{deploy.TARGET}.zip"
+            header = ("<?php\n * Plugin Name: DJRoxy Player Lite\n"
+                      f" * Version: {deploy.TARGET}\n * Text Domain: djroxyplayer-lite\n")
+            entries = {"djroxyplayer-lite/" + name: b"fixture" for name in deploy.runtime_files()}
             entries[deploy.PLUGIN] = header.encode()
             def write_zip(files):
                 with ZipFile(p, "w") as archive:
@@ -67,7 +67,7 @@ class InstallerContract(unittest.TestCase):
             write_zip({**entries, "other/plugin.php": b"<?php"})
             with self.assertRaises(deploy.Stop):
                 deploy.checked_zip(p, deploy.TARGET)
-            write_zip({**entries, deploy.PLUGIN: header.replace("RoxyPlayer Lite", "Other plugin").encode()})
+            write_zip({**entries, deploy.PLUGIN: header.replace("DJRoxy Player Lite", "Other plugin").encode()})
             with self.assertRaises(deploy.Stop):
                 deploy.checked_zip(p, deploy.TARGET)
             missing = dict(entries)

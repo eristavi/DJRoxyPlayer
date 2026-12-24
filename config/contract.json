@@ -1,5 +1,5 @@
 {
-  "RELEASE_VERSION": "1.0.11",
+  "RELEASE_VERSION": "1.1.0",
   "APPEARANCE_DEFAULTS": {
     "theme": "dark",
     "accent": "#F6CB49",
@@ -41,7 +41,7 @@
   "DURATION_TOLERANCE_MIN": 2,
   "DURATION_TOLERANCE_MAX": 5,
   "DURATION_TOLERANCE_FRACTION": 0.005,
-  "REST_NAMESPACE": "roxyplayer/v1",
+  "REST_NAMESPACE": "djroxyplayer/v1",
   "WAVEFORM_ROUTE": "/waveform",
   "MP3_MAX_TAG_BYTES": 16777216,
   "PEAK_HISTOGRAM_BINS": 8192,

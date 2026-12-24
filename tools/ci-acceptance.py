@@ -51,9 +51,9 @@ def digest(path):
 
 
 def package(directory):
-    matches = list(directory.glob("roxyplayer-lite-*.zip"))
+    matches = list(directory.glob("djroxyplayer-lite-*.zip"))
     require(len(matches) == 1 and matches[0].is_file()
-            and re.fullmatch(r"roxyplayer-lite-\d+\.\d+\.\d+\.zip", matches[0].name),
+            and re.fullmatch(r"djroxyplayer-lite-\d+\.\d+\.\d+\.zip", matches[0].name),
             "Expected exactly one versioned plugin ZIP.")
     return matches[0]
 
@@ -147,7 +147,7 @@ def select():
         jobs = api(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
         if not full_success(jobs["jobs"]):
             continue
-        name = f"roxyplayer-lite-acceptance-{attempt}"
+        name = f"djroxyplayer-lite-acceptance-{attempt}"
         artifacts = api(f"repos/{repo}/actions/runs/{run_id}/artifacts?name={name}&per_page=100")
         if not any(a["name"] == name and not a["expired"] for a in artifacts["artifacts"]):
             continue

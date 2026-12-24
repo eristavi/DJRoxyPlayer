@@ -15,8 +15,8 @@ REFERENCES = {
     "HANDOVER.md": "150656767ba9043361dd23023241a3a59ce771ad",
     "GUTENBERG-DESIGN.md": "93dcddd86bab66e8a8bfbbdc048457fb444f7750",
     "LICENSE": "f4e527df8c2411162e799eaeb76495f7eb214b7a",
-    "plugin/roxyplayer-lite/assets/brand.svg": "9ff971ab22f64e17efe329ff84121f1510473ebf",
-    "plugin/roxyplayer-lite/LICENSE-MIT.txt": "f4e527df8c2411162e799eaeb76495f7eb214b7a",
+    "plugin/djroxyplayer-lite/assets/brand.svg": "a7f9ef3b2c2982f8f72ea301c804e36398d24588",
+    "plugin/djroxyplayer-lite/LICENSE-MIT.txt": "f4e527df8c2411162e799eaeb76495f7eb214b7a",
 }
 
 

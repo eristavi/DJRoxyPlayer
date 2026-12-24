@@ -1,6 +1,6 @@
 {
-  "name": "eristavi/roxyplayer-development",
-  "description": "Development-only coding standard checks for RoxyPlayer Lite",
+  "name": "eristavi/djroxyplayer-development",
+  "description": "Development-only coding standard checks for DJRoxy Player Lite",
   "type": "project",
   "license": "GPL-2.0-or-later",
   "require-dev": {

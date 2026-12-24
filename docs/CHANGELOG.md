@@ -1,4 +1,11 @@
-# RoxyPlayer Lite — Changelog
+# DJRoxy Player Lite — Changelog
+
+## 1.1.0 — Complete DJRoxy rebrand
+
+* Rename the runtime plugin, namespace, text domain, public assets, blocks, REST routes and active tooling.
+* Add a site-local, resumable legacy storage migration and hidden block aliases; support both waveform encodings.
+* Preserve original design references, licenses, and historical release notes. See [migration instructions](REBRAND-MIGRATION.md).
+
 
 ## 1.0.11 — Manual inspection follow-up
 

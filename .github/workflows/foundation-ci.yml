@@ -71,9 +71,9 @@ jobs:
           status=0
           vendor/bin/phpcbf --standard=phpcs.xml.dist --report=summary || status=$?
           if [ "$status" -gt 2 ]; then exit "$status"; fi
-          git diff --binary -- plugin/roxyplayer-lite > /tmp/roxyplayer-format.patch
+          git diff --binary -- plugin/djroxyplayer-lite > /tmp/djroxyplayer-format.patch
           echo RP_CBF_PATCH_BEGIN
-          cat /tmp/roxyplayer-format.patch
+          cat /tmp/djroxyplayer-format.patch
           echo RP_CBF_PATCH_END
           vendor/bin/phpcs --standard=phpcs.xml.dist -s --report=full || true
         # The earlier strict lint result still fails the job. No source commit,
@@ -93,8 +93,8 @@ jobs:
         image: ${{ matrix.image }}
         env:
           MYSQL_ROOT_PASSWORD: ci_root_password
-          MYSQL_DATABASE: roxyplayer_test
-          MYSQL_USER: roxyplayer_test
+          MYSQL_DATABASE: djroxyplayer_test
+          MYSQL_USER: djroxyplayer_test
           MYSQL_PASSWORD: ci_fixture_password
         ports:
           - 3306/tcp
@@ -131,8 +131,8 @@ jobs:
         image: mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: ci_root_password
-          MYSQL_DATABASE: roxyplayer_test
-          MYSQL_USER: roxyplayer_test
+          MYSQL_DATABASE: djroxyplayer_test
+          MYSQL_USER: djroxyplayer_test
           MYSQL_PASSWORD: ci_fixture_password
         ports:
           - 3306/tcp
@@ -173,11 +173,11 @@ jobs:
             pulseaudio --start --exit-idle-time=-1
           fi
           pactl info >/dev/null
-          if ! pactl list short sinks | awk '{print $2}' | grep -Fxq roxyplayer_ci; then
-            pactl load-module module-null-sink sink_name=roxyplayer_ci rate=48000 channels=2
+          if ! pactl list short sinks | awk '{print $2}' | grep -Fxq djroxyplayer_ci; then
+            pactl load-module module-null-sink sink_name=djroxyplayer_ci rate=48000 channels=2
           fi
-          pactl set-default-sink roxyplayer_ci
-          pactl get-default-sink | grep -Fx roxyplayer_ci
+          pactl set-default-sink djroxyplayer_ci
+          pactl get-default-sink | grep -Fx djroxyplayer_ci
       - name: Real WordPress manager, design geometry and isolation
         env:
           WP_DB_HOST: 127.0.0.1:${{ job.services.database.ports[3306] }}
@@ -205,7 +205,7 @@ jobs:
         run: python3 tools/ci-acceptance.py record
       - uses: actions/upload-artifact@v4
         with:
-          name: roxyplayer-lite-acceptance-${{ github.run_attempt }}
+          name: djroxyplayer-lite-acceptance-${{ github.run_attempt }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -250,17 +250,17 @@ jobs:
           retention-days: 30
 
   demo-deploy:
-    name: Explicitly authorized native demo update
+    name: Explicitly authorized native demo update (historic)
     # Tests do not authorize deployment. Retain the exact batch/version gate.
     if: >-
-      github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
+      false && github.repository == 'eristavi/DJRoxyPlayer' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       startsWith(github.event.head_commit.message, 'RP-13.5: deploy v1.0.4 to btcy.eu for Gutenberg testing')
     needs: promotion
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: roxyplayer-btcy-eu-deployment
+      group: djroxyplayer-btcy-eu-deployment
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -280,12 +280,12 @@ jobs:
           set -euo pipefail
           version="$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')"
           test "$version" = 1.0.4
-          python3 tools/demo-deploy.py --target "verified-dist/roxyplayer-lite-$version.zip"
+          python3 tools/demo-deploy.py --target "verified-dist/djroxyplayer-lite-$version.zip"
 
   public-release:
-    name: Publish explicitly authorized v1.0.2
+    name: Publish explicitly authorized v1.0.2 (historic)
     if: >-
-      github.repository == 'eristavi/RoxyPlayer' && github.event_name == 'push' &&
+      false && github.repository == 'eristavi/DJRoxyPlayer' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       startsWith(github.event.head_commit.message, 'RP-13.3: publish v1.0.2 and deploy to btcy.eu')
     needs: promotion
@@ -306,13 +306,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$GITHUB_REPOSITORY" = "eristavi/RoxyPlayer"
+          test "$GITHUB_REPOSITORY" = "eristavi/DJRoxyPlayer"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
           version="$(python3 -c 'import json; print(json.load(open("config/contract.json"))["RELEASE_VERSION"])')"
           test "$version" = 1.0.2
           tag="v$version"
-          zip="roxyplayer-lite-$version.zip"
+          zip="djroxyplayer-lite-$version.zip"
           test -f "release-dist/$zip"
           test -f "release-dist/$zip.sha256"
           (cd release-dist && sha256sum -c "$zip.sha256")
@@ -327,7 +327,7 @@ jobs:
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft >/dev/null 2>&1; then
             gh release create "$tag" "release-dist/$zip" "release-dist/$zip.sha256" \
               --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-              --title "RoxyPlayer Lite $tag" --notes-file "docs/RELEASE-$version.md"
+              --title "DJRoxy Player Lite $tag" --notes-file "docs/RELEASE-$version.md"
           fi
           mkdir -p release-check
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release-check --pattern "$zip" --pattern "$zip.sha256"

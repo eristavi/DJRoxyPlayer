@@ -3,20 +3,20 @@
 import re
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[1] / "plugin" / "roxyplayer-lite" / "assets"
+root = Path(__file__).resolve().parents[1] / "plugin" / "djroxyplayer-lite" / "assets"
 # Exact owned roots introduced by the approved Studio, Gutenberg and queue batches.
 # Never permit arbitrary WordPress or document selectors.
 SCOPES = {
-    "engine.css": (".roxyplayer-engine",),
-    "playlists.css": (".roxyplayer-root",),
-    "admin.css": (".roxyplayer-admin",),
-    "settings.css": (".roxyplayer-settings",),
-    "waveform-queue.css": ("#roxyplayer-waveform-queue",),
-    "block.css": (".roxyplayer-launcher", ".wp-block-roxyplayer-single-player",
-                  ".wp-block-roxyplayer-playlist-player", ".wp-block-roxyplayer-popout-player"),
-    "block-editor.css": (".roxyplayer-block-inspector", ".roxyplayer-block-url-modal",
-                         ".roxyplayer-block-playlist-modal", ".wp-block-roxyplayer-single-player",
-                         ".wp-block-roxyplayer-playlist-player", ".wp-block-roxyplayer-popout-player"),
+    "engine.css": (".djroxyplayer-engine",),
+    "playlists.css": (".djroxyplayer-root",),
+    "admin.css": (".djroxyplayer-admin",),
+    "settings.css": (".djroxyplayer-settings",),
+    "waveform-queue.css": ("#djroxyplayer-waveform-queue",),
+    "block.css": (".djroxyplayer-launcher", ".wp-block-djroxyplayer-single-player",
+                  ".wp-block-djroxyplayer-playlist-player", ".wp-block-djroxyplayer-popout-player"),
+    "block-editor.css": (".djroxyplayer-block-inspector", ".djroxyplayer-block-url-modal",
+                         ".djroxyplayer-block-playlist-modal", ".wp-block-djroxyplayer-single-player",
+                         ".wp-block-djroxyplayer-playlist-player", ".wp-block-djroxyplayer-popout-player"),
 }
 
 
@@ -69,22 +69,22 @@ def scoped(selector, roots):
 for path in root.glob("*.css"):
     text = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
     for animation in re.finditer(r"@keyframes\s+([^\s{]+)\s*\{", text):
-        if not animation.group(1).startswith("roxyplayer-"):
+        if not animation.group(1).startswith("djroxyplayer-"):
             raise SystemExit(f"Unscoped keyframe in {path.name}")
-    text = re.sub(r"@keyframes\s+roxyplayer-[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}", "", text)
+    text = re.sub(r"@keyframes\s+djroxyplayer-[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}", "", text)
     if path.name not in SCOPES:
         raise SystemExit(f"Missing explicit owned scope for {path.name}")
     for match in re.finditer(r"([^{}]+)\{", text):
         selector = match.group(1).strip()
-        if selector.startswith(("@media", "@supports", "@container roxyplayer-")):
+        if selector.startswith(("@media", "@supports", "@container djroxyplayer-")):
             continue
         if not all(scoped(part, SCOPES[path.name]) for part in split_selectors(selector)):
             raise SystemExit(f"Unscoped selector in {path.name}: {selector}")
     # WordPress supplies its native admin accent; only read that external
     # property, never define or override it. All other properties stay owned.
-    if re.search(r"--(?!roxyplayer-)[a-z][\w-]*\s*:", text):
+    if re.search(r"--(?!djroxyplayer-)[a-z][\w-]*\s*:", text):
         raise SystemExit(f"Unnamespaced custom property declaration in {path.name}")
-    references = set(re.findall(r"--(?!roxyplayer-)[a-z][\w-]*", text))
+    references = set(re.findall(r"--(?!djroxyplayer-)[a-z][\w-]*", text))
     allowed = {"--wp-admin-theme-color"} if path.name in {"playlists.css", "settings.css"} else set()
     if references - allowed:
         raise SystemExit(f"Unnamespaced custom property reference in {path.name}: {references - allowed}")
@@ -95,8 +95,8 @@ for path in root.glob("*.js"):
     # manual and automatic generation. Permit only these exact writes in
     # their owning modules; all other global/prototype writes remain errors.
     owned_flags = {
-        "waveform-queue.js": "window.roxyplayerAutoWaveformBusy",
-        "waveforms-admin.js": "window.roxyplayerManualWaveformBusy",
+        "waveform-queue.js": "window.djroxyplayerAutoWaveformBusy",
+        "waveforms-admin.js": "window.djroxyplayerManualWaveformBusy",
     }
     for match in re.finditer(r"\b(?:window|document|globalThis)\.[\w.]+\s*=(?!=)|\.prototype\.[\w]+\s*=(?!=)", text):
         if match.group(0).rsplit("=", 1)[0].strip() != owned_flags.get(path.name):

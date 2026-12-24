@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "djroxyplayer/single-player",
+  "title": "DJRoxy Player — Single Player",
+  "category": "media",
+  "description": "Play one audio recording with the DJRoxy Player vinyl and waveform.",
+  "textdomain": "djroxyplayer-lite",
+  "keywords": [
+    "audio",
+    "music",
+    "vinyl"
+  ],
+  "attributes": {
+    "sourceType": {
+      "type": "string",
+      "enum": [
+        "",
+        "media",
+        "url"
+      ],
+      "default": ""
+    },
+    "audioId": {
+      "type": "integer",
+      "default": 0
+    },
+    "audioUrl": {
+      "type": "string",
+      "default": ""
+    },
+    "titleOverride": {
+      "type": "string"
+    },
+    "artistOverride": {
+      "type": "string"
+    },
+    "artworkId": {
+      "type": "integer",
+      "default": 0
+    },
+    "customize": {
+      "type": "boolean",
+      "default": false
+    },
+    "appearance": {
+      "type": "object",
+      "default": {}
+    }
+  },
+  "usesContext": [
+    "postId",
+    "postType"
+  ],
+  "supports": {
+    "align": [
+      "wide",
+      "full"
+    ],
+    "html": false
+  },
+  "editorScript": "djroxyplayer-block-editor",
+  "editorStyle": [
+    "djroxyplayer-block-style",
+    "djroxyplayer-block-editor"
+  ],
+  "viewScriptModule": "djroxyplayer/engine",
+  "viewStyle": [
+    "djroxyplayer-block-style"
+  ]
+}

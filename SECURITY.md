@@ -1,6 +1,6 @@
 # Security and responsible reporting
 
-RoxyPlayer Lite 1.0.0 is the first public GitHub release. No fixed support window, response-time commitment or independent security certification is promised.
+DJRoxy Player Lite 1.0.0 is the first public GitHub release. No fixed support window, response-time commitment or independent security certification is promised.
 
 ## Report privately
 

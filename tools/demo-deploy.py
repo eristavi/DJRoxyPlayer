@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One-batch native ZIP deployment, using the previously verified WP Internals
-native installer protocol. Only btcy.eu and roxyplayer-lite may be modified.
+native installer protocol. Only btcy.eu and djroxyplayer-lite may be modified.
 No credentials, session cookies, nonce values, raw pages or account data logged.
 """
 import argparse
@@ -20,7 +20,7 @@ import zipfile
 from runtime_inventory import runtime_files
 
 ORIGIN = "https://btcy.eu"
-PLUGIN = "roxyplayer-lite/roxyplayer-lite.php"
+PLUGIN = "djroxyplayer-lite/djroxyplayer-lite.php"
 TARGET = json.loads((Path(__file__).resolve().parents[1] / "config" / "contract.json").read_text())["RELEASE_VERSION"]
 # The native plugin list confirmed this version on the demo after RP-13.4.
 PREVIOUS = "1.0.3"
@@ -124,9 +124,9 @@ def state(page):
     require("the-list" in page.ids, "Authenticated native plugin list unavailable.")
     rows = [r for r in page.rows if r["attrs"].get("data-plugin") == PLUGIN
             and "plugin-update-tr" not in r["attrs"].get("class", "").split()]
-    require(len(rows) <= 1, "Ambiguous RoxyPlayer plugin row.")
+    require(len(rows) <= 1, "Ambiguous DJRoxy Player plugin row.")
     if not rows:
-        require(not any(r["attrs"].get("data-plugin", "").startswith("roxyplayer-lite/") for r in page.rows),
+        require(not any(r["attrs"].get("data-plugin", "").startswith("djroxyplayer-lite/") for r in page.rows),
                 "Unexpected plugin file in target directory.")
         return None
     r = rows[0]
@@ -172,7 +172,7 @@ def checked_zip(path, version):
             "Expected ZIP checksum sidecar unavailable.")
     require(checksum.read_text(encoding="ascii").strip() == actual + "  " + path.name,
             "ZIP SHA-256 mismatch.")
-    expected = {"roxyplayer-lite/" + name for name in runtime_files()}
+    expected = {"djroxyplayer-lite/" + name for name in runtime_files()}
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         entries = z.infolist()
         names = [entry.filename for entry in entries]
@@ -182,8 +182,8 @@ def checked_zip(path, version):
                 and sum(entry.file_size for entry in entries) <= LIMIT,
                 "Unexpected plugin archive contents.")
         header = z.read(PLUGIN)[:8192]
-        require(re.search(rb"(?m)^\s*\*\s*Plugin Name:\s*RoxyPlayer Lite\s*$", header)
-                and re.search(rb"(?m)^\s*\*\s*Text Domain:\s*roxyplayer-lite\s*$", header),
+        require(re.search(rb"(?m)^\s*\*\s*Plugin Name:\s*DJRoxy Player Lite\s*$", header)
+                and re.search(rb"(?m)^\s*\*\s*Text Domain:\s*djroxyplayer-lite\s*$", header),
                 "Native plugin identity missing from the first 8 KiB of the entry file.")
         require(re.search(rb"(?m)^\s*\*\s*Version:\s*" + re.escape(version.encode()) + rb"\s*$", header),
                 "Unexpected plugin version in ZIP.")
@@ -197,7 +197,7 @@ def checked_zip(path, version):
 
 
 def multipart(fields, filename, data):
-    b = "roxyplayer-" + secrets.token_hex(24)
+    b = "djroxyplayer-" + secrets.token_hex(24)
     parts = []
     for name, value in fields.items():
         parts.append(("--" + b + '\r\nContent-Disposition: form-data; name="' + name + '"\r\n\r\n' + value + "\r\n").encode())
@@ -215,7 +215,7 @@ class Client:
     def request(self, target, data=None, kind=None, referer=None, stage="Page request"):
         target = url(target)
         headers = {
-            "User-Agent": "RoxyPlayer-demo-deployer/1",
+            "User-Agent": "DJRoxy Player-demo-deployer/1",
             "Cache-Control": "no-cache",
             "Accept-Encoding": "identity",
         }
@@ -327,7 +327,7 @@ class Client:
         require(version == TARGET, "Only the authorized target version may be installed.")
         installer = "/wp-admin/plugin-install.php?tab=upload"
         form, fields = upload_form(Page(self.request(installer, stage="Load native upload form")))
-        body, kind = multipart(fields, "roxyplayer-lite-" + version + ".zip", raw)
+        body, kind = multipart(fields, "djroxyplayer-lite-" + version + ".zip", raw)
         print("Submitting native ZIP upload for " + version + ".", flush=True)
         upload_result = self.request(form, body, kind, referer=installer, stage="Native ZIP upload")
         page = Page(upload_result)
@@ -362,7 +362,7 @@ class Client:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Install the verified RoxyPlayer Lite package on the demo.")
+    parser = argparse.ArgumentParser(description="Install the verified DJRoxy Player Lite package on the demo.")
     parser.add_argument("--target", type=Path, required=True)
     args = parser.parse_args()
     require(os.environ.get("WP_WEBSITE", "").strip().rstrip("/") == ORIGIN,
@@ -384,7 +384,7 @@ def main():
     client.set_active(current, True)
     # Native installer/version/activation response only. No REST preflight,
     # live regression suite, asset probe, or automatic rollback.
-    print("DEMO UPDATE COMPLETE: RoxyPlayer Lite " + TARGET + " active on " + ORIGIN + ".", flush=True)
+    print("DEMO UPDATE COMPLETE: DJRoxy Player Lite " + TARGET + " active on " + ORIGIN + ".", flush=True)
 
 
 if __name__ == "__main__":

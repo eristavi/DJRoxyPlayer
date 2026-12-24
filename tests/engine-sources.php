@@ -3,9 +3,9 @@
  * Real WordPress source adapter and non-disclosure regression.
  */
 
-use RoxyPlayer\Engine_Source;
-use RoxyPlayer\Engine;
-use RoxyPlayer\Playlist_Writer;
+use DJRoxyPlayer\Engine_Source;
+use DJRoxyPlayer\Engine;
+use DJRoxyPlayer\Playlist_Writer;
 
 function rpci_engine_assert( bool $condition, string $message ): void {
 	if ( ! $condition ) {
@@ -70,7 +70,7 @@ $id = $writer->save( 0, array(
 rpci_engine_assert( is_int( $id ), 'Fixture save failed.' );
 $collection = $adapter->playlist( $id );
 rpci_engine_assert( is_array( $collection ) && count( $collection['tracks'] ) === 2 && 'First' === $collection['tracks'][0]['titleOverride'] && 'Second' === $collection['tracks'][1]['titleOverride'], 'Engine collection order or override mismatch.' );
-rpci_engine_assert( str_contains( Engine::popup_url(), 'roxyplayer_window=1' ), 'Native receiver URL missing.' );
+rpci_engine_assert( str_contains( Engine::popup_url(), 'djroxyplayer_window=1' ), 'Native receiver URL missing.' );
 $writer->delete( $id );
 wp_delete_post( $parent, true );
 wp_delete_attachment( $private, true );

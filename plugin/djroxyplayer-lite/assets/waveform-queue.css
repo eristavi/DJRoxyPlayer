@@ -1,0 +1,36 @@
+/* Admin-only, independent of the approved player and Studio layouts. */
+/* BEGIN GENERATED DJROXYPLAYER DESIGN TOKENS */
+#djroxyplayer-waveform-queue {
+	--djroxyplayer-token-admin-border:#c3c4c7;
+	--djroxyplayer-token-admin-primary-fallback:#2271b1;
+	--djroxyplayer-token-admin-secondary-text:#50575e;
+	--djroxyplayer-token-admin-surface:#fff;
+	--djroxyplayer-token-admin-text:#1d2327;
+	--djroxyplayer-token-font-size-13:13px;
+	--djroxyplayer-token-radius-6:6px;
+	--djroxyplayer-token-space-10:10px;
+	--djroxyplayer-token-space-14:14px;
+	--djroxyplayer-token-space-16:16px;
+	--djroxyplayer-token-space-4:4px;
+	--djroxyplayer-token-space-6:6px;
+	--djroxyplayer-token-space-8:8px;
+}
+/* END GENERATED DJROXYPLAYER DESIGN TOKENS */
+
+#djroxyplayer-waveform-queue[hidden],
+#djroxyplayer-waveform-queue [hidden] {display:none!important}
+#djroxyplayer-waveform-queue {
+	position:static;
+	width:100%;max-width:100%;box-sizing:border-box;margin:var(--djroxyplayer-token-space-10) 0;
+	padding:var(--djroxyplayer-token-space-14) var(--djroxyplayer-token-space-16);background:var(--djroxyplayer-token-admin-surface);color:var(--djroxyplayer-token-admin-text);
+	border:1px solid var(--djroxyplayer-token-admin-border);border-radius:var(--djroxyplayer-token-radius-6);
+	font-size:var(--djroxyplayer-token-font-size-13);line-height:1.45;
+}
+#djroxyplayer-waveform-queue .rpwq-title {font-weight:600;display:block;margin:0 0 var(--djroxyplayer-token-space-6)}
+#djroxyplayer-waveform-queue .rpwq-file {font-weight:500;overflow-wrap:anywhere;margin:0 0 var(--djroxyplayer-token-space-4)}
+#djroxyplayer-waveform-queue .rpwq-status {margin:0 0 var(--djroxyplayer-token-space-10);overflow-wrap:anywhere;color:var(--djroxyplayer-token-admin-secondary-text)}
+#djroxyplayer-waveform-queue .rpwq-progress {display:flex;align-items:center;gap:var(--djroxyplayer-token-space-8);margin:0 0 var(--djroxyplayer-token-space-10)}
+#djroxyplayer-waveform-queue progress {width:100%;height:10px;accent-color:var(--djroxyplayer-token-admin-primary-fallback)}
+#djroxyplayer-waveform-queue .rpwq-percent {min-width:3em;text-align:end;font-variant-numeric:tabular-nums}
+#djroxyplayer-waveform-queue .rpwq-actions {display:flex;align-items:center;gap:var(--djroxyplayer-token-space-10);flex-wrap:wrap}
+#djroxyplayer-waveform-queue a {overflow-wrap:anywhere}

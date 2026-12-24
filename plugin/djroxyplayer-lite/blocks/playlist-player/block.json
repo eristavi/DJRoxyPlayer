@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "djroxyplayer/playlist-player",
+  "title": "DJRoxy Player — Playlist Player",
+  "category": "media",
+  "description": "Play a saved playlist with the DJRoxy Player vinyl and waveform.",
+  "textdomain": "djroxyplayer-lite",
+  "keywords": [
+    "audio",
+    "music",
+    "playlist"
+  ],
+  "attributes": {
+    "playlistId": {
+      "type": "integer",
+      "default": 0
+    },
+    "showPlaylistName": {
+      "type": "boolean",
+      "default": true
+    },
+    "showPlaylistCover": {
+      "type": "boolean",
+      "default": true
+    },
+    "shuffleDefault": {
+      "type": "boolean",
+      "default": false
+    },
+    "customize": {
+      "type": "boolean",
+      "default": false
+    },
+    "appearance": {
+      "type": "object",
+      "default": {}
+    }
+  },
+  "usesContext": [
+    "postId",
+    "postType"
+  ],
+  "supports": {
+    "align": [
+      "wide",
+      "full"
+    ],
+    "html": false
+  },
+  "editorScript": "djroxyplayer-block-editor",
+  "editorStyle": [
+    "djroxyplayer-block-style",
+    "djroxyplayer-block-editor"
+  ],
+  "viewScriptModule": "djroxyplayer/engine",
+  "viewStyle": [
+    "djroxyplayer-block-style"
+  ]
+}

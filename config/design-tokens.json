@@ -83,7 +83,7 @@
   },
   "scopes": {
     "admin.css": {
-      "selector": ".roxyplayer-admin",
+      "selector": ".djroxyplayer-admin",
       "tokens": [
         "space-10",
         "space-12",
@@ -92,7 +92,7 @@
       ]
     },
     "block-editor.css": {
-      "selector": ".roxyplayer-block-inspector,\n.roxyplayer-block-url-modal,\n.roxyplayer-block-playlist-modal,\n:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player,.wp-block-roxyplayer-popout-player)",
+      "selector": ".djroxyplayer-block-inspector,\n.djroxyplayer-block-url-modal,\n.djroxyplayer-block-playlist-modal,\n:is(.wp-block-djroxyplayer-single-player,.wp-block-djroxyplayer-playlist-player,.wp-block-djroxyplayer-popout-player)",
       "tokens": [
         "admin-muted",
         "admin-soft-border",
@@ -121,7 +121,7 @@
       ]
     },
     "block.css": {
-      "selector": ".roxyplayer-launcher,\n:is(.wp-block-roxyplayer-single-player,.wp-block-roxyplayer-playlist-player,.wp-block-roxyplayer-popout-player)",
+      "selector": ".djroxyplayer-launcher,\n:is(.wp-block-djroxyplayer-single-player,.wp-block-djroxyplayer-playlist-player,.wp-block-djroxyplayer-popout-player)",
       "tokens": [
         "font-size-13",
         "font-size-14",
@@ -145,7 +145,7 @@
       ]
     },
     "engine.css": {
-      "selector": ".roxyplayer-engine",
+      "selector": ".djroxyplayer-engine",
       "tokens": [
         "font-size-10",
         "font-size-11",
@@ -185,7 +185,7 @@
       ]
     },
     "playlists.css": {
-      "selector": ".roxyplayer-root",
+      "selector": ".djroxyplayer-root",
       "tokens": [
         "admin-border",
         "admin-danger",
@@ -233,7 +233,7 @@
       ]
     },
     "settings.css": {
-      "selector": ".roxyplayer-settings",
+      "selector": ".djroxyplayer-settings",
       "tokens": [
         "admin-border",
         "admin-muted",
@@ -285,7 +285,7 @@
       ]
     },
     "waveform-queue.css": {
-      "selector": "#roxyplayer-waveform-queue",
+      "selector": "#djroxyplayer-waveform-queue",
       "tokens": [
         "admin-border",
         "admin-primary-fallback",

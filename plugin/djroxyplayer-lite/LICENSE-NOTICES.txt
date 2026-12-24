@@ -1,0 +1,31 @@
+DJRoxy Player Lite — distribution notices
+
+Copyright (c) 2026 Revaz Eristavi.
+
+The WordPress plugin declares GNU General Public License, version 2 or
+(at your option) any later version (GPL-2.0-or-later). The complete GPL
+version 2 text is included as LICENSE.txt.
+
+The original RoxyPlayer repository and design materials carry the original
+MIT notice, reproduced unchanged in LICENSE-MIT.txt. This notice is
+retained for the original materials reused in the plugin, including the
+approved vinyl identity. These notices do not revoke any previously
+granted MIT permissions.
+
+The package contains readable PHP, JavaScript, CSS, SVG and block metadata.
+The production inventory does not include third-party package-manager
+dependencies, a server-side decoder, a music library or the repository's
+development tools and test fixtures. Browser APIs and WordPress are used
+from the user's existing environment. Lite includes no optional local
+decoder or command-line processing provider.
+
+Repository and corresponding source:
+https://github.com/eristavi/RoxyPlayer
+
+Before stable publication, the maintainer must confirm the copyright and
+license provenance of all included original code and artwork, contributor
+permissions, and compatibility of any reused third-party material. This
+notice records the existing declared distribution license; it is not an
+independent legal or provenance certification.
+
+Do not remove the existing copyright and license notices when distributing.

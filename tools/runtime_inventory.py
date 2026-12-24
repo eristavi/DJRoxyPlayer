@@ -14,6 +14,6 @@ def runtime_files():
         for name in names
     ):
         raise SystemExit("Invalid runtime manifest.")
-    if names != sorted(set(names)) or "roxyplayer-lite.php" not in names:
+    if names != sorted(set(names)) or "djroxyplayer-lite.php" not in names:
         raise SystemExit("Invalid or duplicate production paths.")
     return set(names)
