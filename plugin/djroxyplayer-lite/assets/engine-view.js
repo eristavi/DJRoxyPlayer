@@ -2,8 +2,8 @@
  * Shared presentation from Baseline 01. Static approved markup and SVGs only.
  * Dynamic strings are escaped or set through textContent.
  */
-import { t } from './engine-messages.js?ver=1.1.1';
-import { N } from './engine-media.js?ver=1.1.1';
+import { t } from './engine-messages.js?ver=1.1.2';
+import { N } from './engine-media.js?ver=1.1.2';
 export const WAVEFORM_VIEW_WIDTH = 720;
 export const cls = name => 'djroxyplayer-' + name;
 export const sel = name => '.' + cls(name);
@@ -94,7 +94,7 @@ export function rowMarkup(t, i) {
 	].join('');
 }
 
-export { paintCover } from './engine-artwork.js?ver=1.1.1';
+export { paintCover } from './engine-artwork.js?ver=1.1.2';
 
 export function drawWave(wave, t, id, waveStyle) {
 	const uid = id + '-clip';
@@ -125,4 +125,4 @@ export function drawWave(wave, t, id, waveStyle) {
 	].join('');
 }
 
-export { palettes, defaults, appearanceOverrides, resolveAppearance, appearance, paintAppearance } from './engine-appearance.js?ver=1.1.1';
+export { palettes, defaults, appearanceOverrides, resolveAppearance, appearance, paintAppearance } from './engine-appearance.js?ver=1.1.2';

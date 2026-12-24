@@ -1,6 +1,6 @@
 /** Shared MP3 frame and file layout parsing. No decoder or network policy. */
-import { MP3_MAX_TAG_BYTES } from './contract.js?ver=1.1.1';
-import { matchesAscii, readSyncsafe } from './media-utils.js?ver=1.1.1';
+import { MP3_MAX_TAG_BYTES } from './contract.js?ver=1.1.2';
+import { matchesAscii, readSyncsafe } from './media-utils.js?ver=1.1.2';
 
 const fail = code => { throw new Error(code); };
 const HIGH = Object.freeze([0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0]);

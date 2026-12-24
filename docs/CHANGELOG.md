@@ -1,5 +1,9 @@
 # DJRoxy Player Lite — Changelog
 
+## 1.1.2 — Legacy waveform validation
+
+* Make strict Base64 decoding directly feed unsigned-byte unpacking and retain exact peak-count validation. Invalid input cannot produce a waveform. Existing hexadecimal and Base64 data remain readable; no schema or data changes.
+
 ## 1.1.1 — WordPress standards maintenance
 
 * Correct the two reported non-Yoda comparisons in persisted waveform validation; preserve strict comparison semantics and both supported encodings.
