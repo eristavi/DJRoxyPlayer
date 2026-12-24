@@ -388,8 +388,8 @@ final class Playlist_Writer {
 	/**
 	 * Delete precisely the omitted IDs in bounded, parent-scoped batches.
 	 *
-	 * @param int    $playlist_id Locked parent playlist.
-	 * @param array  $removed_ids Omitted IDs from the locked snapshot.
+	 * @param int   $playlist_id Locked parent playlist.
+	 * @param array $removed_ids Omitted IDs from the locked snapshot.
 	 * @return bool Whether every deletion succeeded.
 	 */
 	private static function delete_tracks( int $playlist_id, array $removed_ids ): bool {
@@ -444,7 +444,7 @@ final class Playlist_Writer {
 	/**
 	 * Insert validated new tracks inside the active transaction, preserving SQL NULL values.
 	 *
-	 * @param array  $rows  Validated normalized rows in playlist order.
+	 * @param array $rows Validated normalized rows in playlist order.
 	 * @return bool Whether all rows were inserted.
 	 */
 	private static function insert_tracks( array $rows ): bool {
