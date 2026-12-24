@@ -1096,7 +1096,7 @@ final class Waveforms {
 				$unpacked = is_string( $binary ) && self::POINTS === strlen( $binary ) ? \unpack( 'C*', $binary ) : false;
 			} else {
 				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Strictly decode legacy waveform bytes and immediately unpack unsigned peaks; invalid input becomes an empty array.
-				$unpacked = \unpack( 'C*', \base64_decode( $record['data'], true ) ?: '' );
+				$unpacked = \unpack( 'C*', (string) \base64_decode( $record['data'], true ) );
 			}
 			if ( is_array( $unpacked ) && self::POINTS === count( $unpacked ) ) {
 				$peaks = array_values( $unpacked );

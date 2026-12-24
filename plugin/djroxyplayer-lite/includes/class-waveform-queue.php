@@ -250,9 +250,9 @@ final class Waveform_Queue {
 		if ( ! $rows ) {
 			return array();
 		}
-		update_post_cache( $rows );
-		$ids = array_map( 'intval', wp_list_pluck( $rows, 'ID' ) );
-		update_meta_cache( 'post', $ids );
+		\update_post_cache( $rows );
+		$ids = \array_map( 'intval', \wp_list_pluck( $rows, 'ID' ) );
+		\update_meta_cache( 'post', $ids );
 		return $ids;
 	}
 

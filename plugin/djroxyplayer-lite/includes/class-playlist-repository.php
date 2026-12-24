@@ -11,6 +11,8 @@ use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-schema.php';
+
 /**
  * Shared data access contract. Write operations belong to RP-02.
  */

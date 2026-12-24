@@ -11,6 +11,8 @@ use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-schema.php';
+
 /**
  * Owns writes to the approved playlist and track tables only.
  *
@@ -366,11 +368,11 @@ final class Playlist_Writer {
 					}
 				}
 
-				if ( ! self::insert_tracks( $tables['tracks'], $new_rows ) ) {
+				if ( ! self::insert_tracks( $new_rows ) ) {
 					return self::failure();
 				}
 
-				if ( ! self::delete_tracks( $tables['tracks'], $id, array_keys( $existing ) ) ) {
+				if ( ! self::delete_tracks( $id, array_keys( $existing ) ) ) {
 					return self::failure();
 				}
 
@@ -386,20 +388,20 @@ final class Playlist_Writer {
 	/**
 	 * Delete precisely the omitted IDs in bounded, parent-scoped batches.
 	 *
-	 * @param string $table       Owned track table.
 	 * @param int    $playlist_id Locked parent playlist.
 	 * @param array  $removed_ids Omitted IDs from the locked snapshot.
 	 * @return bool Whether every deletion succeeded.
 	 */
-	private static function delete_tracks( string $table, int $playlist_id, array $removed_ids ): bool {
+	private static function delete_tracks( int $playlist_id, array $removed_ids ): bool {
 		global $wpdb;
+		$tables = Schema::tables();
 		foreach ( array_chunk( $removed_ids, Playlist_Repository::TRACK_BATCH_SIZE ) as $ids ) {
 			// A bounded, prepared ID list eliminates padding while preserving the ordered index lookup.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomic parent-scoped deletion of locked child rows; cache invalidated below and after commit.
 			$removed = $wpdb->query(
 				$wpdb->prepare(
-					sprintf( 'DELETE FROM %%i WHERE playlist_id = %%d AND id IN (%s)', implode( ',', array_fill( 0, count( $ids ), '%d' ) ) ),
-					array_merge( array( $table, $playlist_id ), $ids )
+					\sprintf( 'DELETE FROM %%i WHERE playlist_id = %%d AND id IN (%s)', \implode( ',', \array_fill( 0, \count( $ids ), '%d' ) ) ),
+					\array_merge( array( $tables['tracks'], $playlist_id ), $ids )
 				)
 			);
 			if ( count( $ids ) !== $removed ) {
@@ -442,12 +444,12 @@ final class Playlist_Writer {
 	/**
 	 * Insert validated new tracks inside the active transaction, preserving SQL NULL values.
 	 *
-	 * @param string $table Owned tracks table.
 	 * @param array  $rows  Validated normalized rows in playlist order.
 	 * @return bool Whether all rows were inserted.
 	 */
-	private static function insert_tracks( string $table, array $rows ): bool {
+	private static function insert_tracks( array $rows ): bool {
 		global $wpdb;
+		$tables = Schema::tables();
 
 		$formats = array( '%d', '%d', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s' );
 
@@ -467,7 +469,7 @@ final class Playlist_Writer {
 			);
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Owned track table insertion within transaction; native wpdb::insert preserves SQL NULL distinct from empty text.
-			$inserted = $wpdb->insert( $table, $data, $formats );
+			$inserted = $wpdb->insert( $tables['tracks'], $data, $formats );
 			if ( 1 !== $inserted ) {
 				return false;
 			}

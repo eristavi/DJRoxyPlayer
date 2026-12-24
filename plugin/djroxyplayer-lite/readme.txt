@@ -149,6 +149,7 @@ DJRoxy Player stores playlists, appearance preferences, compact waveform records
 = 1.1.2 =
 
 * Make strict legacy waveform decoding and unsigned-byte unpacking explicit, retaining the exact peak-count requirement and both waveform formats.
+* Resolve private playlist table identifiers at the point of mutation and require the WordPress uninstall context before removing owned tables.
 
 = 1.1.1 =
 
