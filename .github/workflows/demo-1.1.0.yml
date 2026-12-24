@@ -1,0 +1,134 @@
+name: DJRoxy Player Lite 1.1.0 demo migration
+
+on:
+  push:
+    branches: [djroxy-demo-1.1.0]
+    paths:
+      - '.github/workflows/demo-1.1.0.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roxyplayer-btcy-eu-deployment
+  cancel-in-progress: false
+
+jobs:
+  demo-deploy:
+    name: Install exact approved 1.1.0 and migrate the old plugin on btcy.eu
+    if: >-
+      github.repository == 'eristavi/DJRoxyPlayer' &&
+      github.ref == 'refs/heads/djroxy-demo-1.1.0' &&
+      github.event.head_commit.message == 'Deploy approved DJRoxy Player Lite v1.1.0 to btcy.eu without CI'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 18969e8496db27356a8f08f97b77a558092c675b
+          persist-credentials: false
+      - name: Build exact approved package without CI
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 18969e8496db27356a8f08f97b77a558092c675b
+          python3 tools/build-package.py
+          echo 'dd3f10e641512da814598e3d39eda8535da377a4a0cf2cab50fe29940c219d9e  dist/djroxyplayer-lite-1.1.0.zip' | sha256sum -c -
+      - name: Native installation, migration and activation verification
+        env:
+          WP_WEBSITE: ${{ secrets.WP_WEBSITE }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          WP_USER_EMAIL: ${{ secrets.WP_USER_EMAIL }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import importlib.util
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "tools")
+          spec = importlib.util.spec_from_file_location("demo_deploy", "tools/demo-deploy.py")
+          deploy = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(deploy)
+          LEGACY = "roxyplayer-lite/roxyplayer-lite.php"
+
+          def legacy_state(page):
+              deploy.require("the-list" in page.ids, "Authenticated native plugin list unavailable.")
+              for row in page.rows:
+                  deploy.require(not row["attrs"].get("data-plugin", "").startswith(("roxyplayer-pro/", "djroxyplayer-pro/")),
+                                 "Companion edition detected; migration refused.")
+              rows = [r for r in page.rows if r["attrs"].get("data-plugin") == LEGACY
+                      and "plugin-update-tr" not in r["attrs"].get("class", "").split()]
+              deploy.require(len(rows) == 1, "Expected legacy plugin row unavailable.")
+              row = rows[0]
+              classes = row["attrs"].get("class", "").split()
+              deploy.require(("active" in classes) != ("inactive" in classes), "Unknown legacy activation state.")
+              versions = re.findall(r"(?<![\d.])\d+\.\d+\.\d+(?![\d.])", "".join(row["meta"]).split("|")[0])
+              deploy.require(len(versions) == 1 and versions[0] in ("1.0.10", "1.0.11"),
+                             "Legacy version outside the authorized migration baseline.")
+              return {"version": versions[0], "active": "active" in classes, "links": row["links"]}
+
+          def legacy_deactivate_link(current):
+              previous = deploy.PLUGIN
+              try:
+                  deploy.PLUGIN = LEGACY
+                  return deploy.action_link(current["links"], "deactivate")
+              finally:
+                  deploy.PLUGIN = previous
+
+          def main():
+              deploy.require(os.environ.get("WP_WEBSITE", "").strip().rstrip("/") == deploy.ORIGIN,
+                             "WP_WEBSITE must identify only the authorized demo.")
+              deploy.require(deploy.TARGET == "1.1.0", "Unexpected candidate version.")
+              raw = deploy.checked_zip(Path("dist/djroxyplayer-lite-1.1.0.zip"), deploy.TARGET)
+              client = deploy.Client()
+              client.login()
+              page = client.plugin_page()
+              before = legacy_state(page)
+              deploy.require(before["active"], "Legacy plugin must be active at the confirmed baseline.")
+              deploy.require(deploy.state(page) is None, "Target already installed; no unknown files overwritten.")
+              legacy_deactivate_link(before)
+              print("PASS: verified old active plugin " + before["version"] + "; target absent; owner confirmed restorable backup.", flush=True)
+
+              # Upload without activation while the existing player is still active.
+              installed = client.install(deploy.TARGET, raw, None)
+              deploy.require(not installed["active"], "Unexpected activation after upload; stopped.")
+              page = client.plugin_page()
+              old = legacy_state(page)
+              new = deploy.state(page)
+              deploy.require(old["version"] == before["version"] and old["active"],
+                             "Legacy state changed concurrently.")
+              deploy.require(new and new["version"] == deploy.TARGET and not new["active"],
+                             "New inactive installation not confirmed.")
+              # Prove both native actions exist before interrupting the old player.
+              deploy.action_link(new["links"], "activate")
+              deactivate = legacy_deactivate_link(old)
+              client.request(deactivate, stage="Deactivate legacy plugin without uninstalling")
+              page = client.plugin_page()
+              old = legacy_state(page)
+              new = deploy.state(page)
+              deploy.require(old["version"] == before["version"] and not old["active"],
+                             "Legacy plugin deactivation not confirmed.")
+              deploy.require(new and new["version"] == deploy.TARGET and not new["active"],
+                             "Target state changed unexpectedly.")
+              print("PASS: old plugin inactive; old files retained. Beginning activation and storage migration.", flush=True)
+              # Do not automatically reactivate the old plugin after this point,
+              # because activation can migrate persistent storage before failing.
+              client.set_active(new, True)
+              page = client.plugin_page()
+              old = legacy_state(page)
+              new = deploy.state(page)
+              deploy.require(not old["active"] and new and new["active"] and new["version"] == deploy.TARGET,
+                             "Final activation state not confirmed.")
+              print("DEMO UPDATE COMPLETE: DJRoxy Player Lite 1.1.0 active; legacy plugin inactive and retained.", flush=True)
+              print("Native activation accepted; individual playlist, waveform and block behavior remains for manual verification.", flush=True)
+
+          try:
+              main()
+          except deploy.Stop as error:
+              raise SystemExit(str(error) + " No deletion or automatic rollback attempted.") from None
+          except Exception as error:
+              raise SystemExit("Deployment stopped: " + type(error).__name__ + ". No automatic rollback attempted.") from None
+          PY
