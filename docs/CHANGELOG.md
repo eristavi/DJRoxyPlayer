@@ -1,5 +1,10 @@
 # DJRoxy Player Lite — Changelog
 
+## 1.1.1 — WordPress standards maintenance
+
+* Correct the two reported non-Yoda comparisons in persisted waveform validation; preserve strict comparison semantics and both supported encodings.
+* Retain the 72 individually documented database and legacy Base64 inspection exceptions. No database architecture, storage, migration, playback or styling changes. Fresh official Plugin Check and manual functional verification remain separate.
+
 ## 1.1.0 — Complete DJRoxy rebrand
 
 * Rename the runtime plugin, namespace, text domain, public assets, blocks, REST routes and active tooling.

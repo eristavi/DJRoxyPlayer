@@ -262,9 +262,9 @@ final class Waveforms {
 		// format without rewriting existing data or invalidating signed references.
 		$data   = $value['data'];
 		$length = strlen( $data );
-		$hex    = 2 * self::POINTS === $length && $length === strspn( $data, '0123456789abcdef' );
+		$hex    = 2 * self::POINTS === $length && strspn( $data, '0123456789abcdef' ) === $length;
 		$base64 = 0 === self::POINTS % 3 && 4 * (int) ceil( self::POINTS / 3 ) === $length &&
-			$length === strspn( $data, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/' );
+			strspn( $data, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/' ) === $length;
 		if ( ! $hex && ! $base64 ) {
 			return null;
 		}
