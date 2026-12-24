@@ -70,7 +70,7 @@ final class Schema {
 
 			// Identifiers are derived exclusively from the trusted WP table prefix.
 			// dbDelta requires its canonical CREATE TABLE formatting.
-			dbDelta(
+			\dbDelta(
 				array(
 					"CREATE TABLE $playlists (
 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -232,6 +232,10 @@ KEY attachment_id (attachment_id)
 	 */
 	public static function drop(): bool {
 		global $wpdb;
+
+		if ( ! \defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			return false;
+		}
 
 		if ( self::newer() ) {
 			return false;

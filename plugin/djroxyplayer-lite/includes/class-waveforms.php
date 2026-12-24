@@ -1092,16 +1092,14 @@ final class Waveforms {
 		$peaks = null;
 		if ( $record ) {
 			if ( 2 * self::POINTS === strlen( $record['data'] ) ) {
-				$binary = hex2bin( $record['data'] );
+				$binary   = hex2bin( $record['data'] );
+				$unpacked = is_string( $binary ) && self::POINTS === strlen( $binary ) ? \unpack( 'C*', $binary ) : false;
 			} else {
-				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Fixed-length validated legacy binary waveform peaks only.
-				$binary = base64_decode( $record['data'], true );
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Strictly decode legacy waveform bytes and immediately unpack unsigned peaks; invalid input becomes an empty array.
+				$unpacked = \unpack( 'C*', (string) \base64_decode( $record['data'], true ) );
 			}
-			if ( is_string( $binary ) && strlen( $binary ) === self::POINTS ) {
-				$unpacked = unpack( 'C*', $binary );
-				if ( is_array( $unpacked ) ) {
-					$peaks = array_values( $unpacked );
-				}
+			if ( is_array( $unpacked ) && self::POINTS === count( $unpacked ) ) {
+				$peaks = array_values( $unpacked );
 			}
 		}
 		$response = $record && null !== $peaks ? new \WP_REST_Response(
